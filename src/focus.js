@@ -1,0 +1,138 @@
+import * as T from 'three';
+import { stages } from './arenas.js';
+
+// Draw only the arena through an inexpensive lens pass. Its depth buffer controls
+// the blur radius. The playing strip, feet and foreground effects remain sharp.
+const stageNames = new Set(stages.map((s) => s.name));
+const vertexShader = `
+  varying vec2 screenUV;
+  void main() {
+    screenUV = uv;
+    gl_Position = vec4(position.xy,0.,1.);
+  }`;
+
+const fragmentShader = `
+  uniform sampler2D plate;
+  uniform highp sampler2D distanceMap;
+  uniform mat4 fromClip;
+  uniform vec2 aperture;
+  varying vec2 screenUV;
+
+  void main(){
+    vec2 uv=screenUV;
+    float depth=texture2D(distanceMap,uv).r;
+    vec4 p=fromClip*vec4(uv*2.-1.,depth*2.-1.,1.);
+    float behind=-p.z/max(.00001,p.w);
+    float radius=1.-exp(-max(0.,behind-.64)*.232);
+    vec3 image=texture2D(plate,uv).rgb;
+    if(radius>.028){
+      // Vogel disk with a small bias toward bright points of light.
+      vec2 direction=vec2(.813,.582);
+      mat2 turn=mat2(-.737369,.67549,-.67549,-.737369);
+      vec3 sum=image;
+      float weight=1.;
+      for(int i=0;i<16;i++){
+        vec2 q=uv+aperture*direction*radius*sqrt((float(i)+.61)/16.);
+        vec3 tap=texture2D(plate,q).rgb;
+        float accent=1.+.69*max(max(tap.r,tap.g),tap.b);
+        sum+=tap*accent;
+        weight+=accent;
+        direction=turn*direction;
+      }
+      image=sum/weight;
+    }
+    gl_FragColor=vec4(image,1.);
+    #include <colorspace_fragment>
+  }`;
+
+export class Focus {
+  constructor(renderer, scene, camera) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.camera = camera;
+    this.size = new T.Vector2();
+    this.hidden = [];
+    this.target = new T.WebGLRenderTarget(1, 1, {
+      depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+      colorSpace: T.SRGBColorSpace,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+    });
+    this.uniforms = {
+      plate: { value: this.target.texture },
+      distanceMap: { value: this.target.depthTexture },
+      fromClip: { value: new T.Matrix4() },
+      aperture: { value: new T.Vector2() },
+    };
+    this.blit = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        uniforms: this.uniforms,
+        vertexShader,
+        fragmentShader,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        blending: T.NoBlending,
+      }),
+    );
+    this.blit.frustumCulled = false;
+    this.blit.layers.enableAll();
+    this.hide = (o) => {
+      if (o.isMesh || o.isLine || o.isPoints || o.isSprite) this.hidden.push(o);
+    };
+  }
+
+  render(amount = 1) {
+    const { renderer, scene, camera, target, hidden, uniforms } = this;
+    const arena = scene.children.find((o) => stageNames.has(o.name));
+    if (!arena?.visible || amount <= 0 || renderer.getRenderTarget()) {
+      renderer.render(scene, camera);
+      return;
+    }
+
+    renderer.getDrawingBufferSize(this.size);
+    const { x: w, y: h } = this.size;
+    if (w <= 0 || h <= 0) return;
+    // Maximize GPU time spent drawing the pets instead of far scenery.
+    const scale = Math.min(0.86, 1360 / w, 840 / h);
+    target.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+    const radius = 0.0094 * Math.min(amount, 1);
+    uniforms.aperture.value.set((radius * h) / w, radius);
+    const bg = scene.background,
+      auto = renderer.autoClear;
+    try {
+      // Traverse only visible foreground drawables, retaining all scene lights
+      // and parent rig transforms for both renders.
+      arena.visible = false;
+      scene.traverseVisible(this.hide);
+      for (const mesh of hidden) mesh.visible = false;
+      arena.visible = true;
+      renderer.autoClear = true;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      uniforms.fromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+
+      renderer.setRenderTarget(null);
+      renderer.render(this.blit, camera);
+      renderer.autoClear = false;
+      scene.background = null;
+      arena.visible = false;
+      for (const mesh of hidden) mesh.visible = true;
+      renderer.render(scene, camera);
+    } finally {
+      renderer.setRenderTarget(null);
+      renderer.autoClear = auto;
+      for (const mesh of hidden) mesh.visible = true;
+      hidden.length = 0;
+      scene.background = bg;
+      arena.visible = true;
+    }
+  }
+
+  dispose() {
+    this.target.dispose();
+    this.blit.geometry.dispose();
+    this.blit.material.dispose();
+  }
+}

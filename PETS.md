@@ -4,7 +4,7 @@ Six internet pets and two guests from the zoo and aquarium inspired the first ro
 
 | Fighter | What to look for | Sources |
 | --- | --- | --- |
-| Winstony | Five Crazy Cats’ white and ginger Oriental Shorthair has one blue eye, one amber eye and a tiny honk reserved for passing birds. | [Five Crazy Cats’ close-up](https://www.lemon8-app.com/@fivecrazycats/7463964619741086251?region=us) · [PetHelpful on his seagull watch](https://pethelpful.com/pet-news/oriental-shorthair-honking-seagull) |
+| Winstony | Five Crazy Cats’ white and ginger Oriental Shorthair has one blue eye, one amber eye and a tiny honk. | [Five Crazy Cats’ close-up](https://www.lemon8-app.com/@fivecrazycats/7463964619741086251?region=us) · [PetHelpful on his seagull watch](https://pethelpful.com/pet-news/oriental-shorthair-honking-seagull) |
 | Emmy | Gio’s cream-colored Chihuahua can deliver a whole comeback with a sideways look. | [Gio and Emmy on Instagram](https://www.instagram.com/trashygas1/) · [Their original shorts](https://www.youtube.com/@trashygas/shorts) |
 | Bender | The Melbourne cat with the little black fringe was meowing in the original clip. A later edit added the puzzled “Huh?” | [SBS News visits Bender and Nellie Cage](https://www.sbs.com.au/news/article/we-met-huh-cat-and-heres-how-the-melbourne-feline-became-a-major-internet-meme/0fyauilgs) |
 | Kabosu | Crossed paws and a sidelong glance turned Atsuko Sato’s 2010 photo of her Shiba Inu into the Doge meme. | [TIME on the original photo](https://time.com/6981968/shiba-inu-kabosu-dies-doge-meme/) |
@@ -28,11 +28,31 @@ These notes describe the animals in the linked clips. Timings are approximate in
 | Moo Deng | Watch the reversal at 0:29–0:31. Her front feet plant wide, her snout swings around first, and her round body follows with a flurry of tiny steps that kick up dust. | [Khao Kheow Open Zoo](https://www.youtube.com/watch?v=GMJApu0wN3s&t=29s) |
 | Pesto | In the opening waddle, he rocks sideways and sticks a flipper out for balance. At rest his flippers hang against his sides and his head almost disappears into the down. His long dark beak tilts up as he blinks. | [SEA LIFE footage via The Guardian](https://www.youtube.com/watch?v=9zY_lbxkVJw) · [ABC News close-up](https://www.youtube.com/watch?v=fWk2ixE8Gzw&t=3s) |
 
+## From a cat’s voice to a signature move
+
+The [voice credits](audio/README.md) list the recordings of other animals used to create these sounds. The linked videos show the pets who inspired the fighters.
+
+- **Winstony** answers his owner in [HONK](https://www.youtube.com/shorts/inpvvW2e_8c). She calls Winston’s name, he pauses for a beat and answers with a pitched honk. She replies and he honks again. The game borrows that rhythm, with original dialogue and a different voice for his owner. He barely makes a sound when [a gull lands on the car](https://paradepets.com/pet-news/oriental-shorthair-cat-starts-beef-with-seagull). A tap gives him that tiny honk. Holding the button turns it into a blast. His watchful pause inspired Observe, the perfect guard that fills his meter.
+- **Bender** was meowing to Nellie by the fridge. [She told SBS](https://www.sbs.com.au/news/article/we-met-huh-cat-and-heres-how-the-melbourne-feline-became-a-major-internet-meme/0fyauilgs) he sometimes turns away just as she starts filming. His game call rises like a question. Blank Stare makes the opponent freeze for a moment when Head Tilt opens a combo.
+- **Oatmeal** watches a bug and chirps. Listen for the gap between calls. A [study of three cats watching birds](https://lucris.lub.lu.se/ws/portalfiles/portal/5454179/4252044.pdf) distinguishes short voiced chirps from the clicking of chattering jaws. The game adds the pop and rewards Bug Snap for catching an opponent in the air.
+- **Tardar Sauce** lifts her chin for a scratch even while wearing her famous frown. [Her manager described a calm cat](https://www.startribune.com/she-s-a-very-chill-cat-the-backstories-of-grumpy-and-henri-le-chat-noir/220743721). The game gives her a low trill and plays up the frown with Grudge, a faster heavy strike after a block.
+
+For a cuddle animation, give the cat a chance to move first. In [a study of slow blinking](https://pmc.ncbi.nlm.nih.gov/articles/PMC7536207/), cats were more likely to approach an unfamiliar person’s hand after the person blinked slowly. Try a pause, a slow blink, then a [cheek rub with relaxed shoulders](https://www.cats.org.uk/help-and-advice/cat-behaviour/cat-body-language).
+
 ## Designing attacks around real movement
 
 Start with the part of the animal that moves first. Give the pose a moment to register, then exaggerate the movement for combat. The examples here are animation choices. The linked studies and clips describe real animals.
 
-- **Cat gait.** A walking cat plants a hind paw before the front paw on the same side. The [locomotion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the stagger between the hip and shoulder controls in the walking cycle. Faster dashes bring the diagonal paws closer together in time.
+### From sitting to sprinting
+
+Compare Winstony’s [seated portrait](https://www.instagram.com/five_crazy_cats/p/DgnRqOXMq2l/) with his [tabletop honks](https://www.instagram.com/five_crazy_cats/reel/DghqhBiOqNt/) and the [side view](https://www.instagram.com/five_crazy_cats/reel/Dg48jD3uMtO/). The triangle is clearest from the side. His chest sits high above nearly straight forelegs, his back slopes to his seated haunches, and the hind paws fold forward beside them. From the front, his wrists can be closer together than his shoulders. Keep the front paws planted as his head pivots.
+
+For a [walking cat](https://journals.physiology.org/doi/10.1152/jn.1998.79.4.1687), show four distinct contacts. Start with the right hind paw, then right front, left hind and left front. This [locomotion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the stagger between the hip and shoulder controls. Faster dashes bring diagonal paws closer together in time. A [trotting dog](https://era.ed.ac.uk/server/api/core/bitstreams/c78b9bde-1b48-44bc-9983-0c917897361a/content#page=114) brings opposite diagonal pairs down together. In both cases the planted paw should stay fixed on the floor while the body moves past it.
+
+In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring.
+
+### Signature gestures
+
 - **Cat jumps and swipes.** A [study of cats jumping for height](https://pubmed.ncbi.nlm.nih.gov/7241037/) measured a launch lasting about 0.15 seconds, with muscles near the hip activating first. Start a pounce low, push from the hips and let the front legs absorb the landing. [Landing measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC6857581/) show higher peak forces on the forelegs. Before a swipe, [shift the weight](https://pubmed.ncbi.nlm.nih.gov/7435273/) off the paw that is about to lift.
 - **Winstony, Bender and Oatmeal.** A cat can [turn its ears toward a sound](https://pmc.ncbi.nlm.nih.gov/articles/PMC6792787/). Let one of Winstony’s [oversized ears](https://cfa.org/breed/oriental/) lead his long neck stretch. For Bender’s Head Tilt, keep the paws planted and let the jaw drop midway through the turn. Oatmeal’s Bug Snap starts with his eyes tracking upward, then a quick [chattering motion](https://www.cats.org.uk/cats-blog/why-do-cats-chatter-and-chirp-at-birds) of the jaw.
 - **Tardar Sauce and Micky.** Both get low for a charge. On Vacuum Ride, Tardar Sauce keeps her chin level while the base swivels, as in the clip above. For Loaf Roll, Micky first pulls his paws under his chest in his family’s familiar guard pose.
@@ -45,4 +65,4 @@ Tell us who the pet is and which real habit inspired its pose or move. If the pe
 
 ## In memory of Micky
 
-He was a good cat. The biggest cat in the house had the tiniest meow and a long, long purr. When he faced a bigger dog, he tucked into a loaf and stood his ground. That is how he guards in Meme Versus. His portrait is a new illustration based on his family's photo. His voice is synthesized from their description.
+He was a good cat. The biggest cat in the house had the tiniest meow and a long, long purr. When he faced a bigger dog, he tucked into a loaf and stood his ground. That is how he guards in Meme Versus. High Note turns his little meow into eight gentle pulses of healing. His portrait is a new illustration based on his family’s photo. His family’s memories guided the choice of [kitten and cat recordings](audio/README.md) for his voice.

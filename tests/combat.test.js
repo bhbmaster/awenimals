@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, specials, moveData, moveCost } from '../src/combat.js';
+import { Match, STEP, EDGE, MAX_GAP, specials, moveData, moveCost } from '../src/combat.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 
@@ -283,7 +283,8 @@ test('a double-tap dashes and both fighters stay inside the arena', () => {
   assert.ok(a.dash > 0 && a.x < -0.9);
   other.axis = 1;
   tick(3, { axis: -1 });
-  assert.ok(a.x >= -3.68 && b.x <= 3.68 && b.x - a.x <= 5.091);
+  assert.ok(a.x >= -EDGE && b.x <= EDGE);
+  assert.ok(b.x - a.x > 7.7 && b.x - a.x <= MAX_GAP + 1e-6);
 });
 
 test('a timer tie enters sudden cuddle and the next hit ends the match once', () => {

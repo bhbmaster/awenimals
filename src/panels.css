@@ -85,8 +85,8 @@
   display: flex;
   align-items: center;
   gap: 0.8em;
-  background: var(--paper);
-  color: var(--dark);
+  background: var(--metal);
+  color: var(--paper);
   padding: 0.68em 0.96em;
   text-align: left;
   font: normal 1.36em/1.1 Tall;
@@ -182,9 +182,9 @@
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 114%;
+  width: 100%;
   aspect-ratio: 1;
-  background-size: 201%;
+  background-size: 200%;
   background-repeat: no-repeat;
 }
 .guide-hero {
@@ -243,8 +243,8 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
   min-width: 0;
-  background: var(--paper);
-  color: var(--dark);
+  background: var(--metal);
+  color: var(--paper);
 }
 .guide-top,
 .guide-tabs,
@@ -308,7 +308,7 @@
   flex-direction: column;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--dark) transparent;
+  scrollbar-color: #818790 transparent;
   overscroll-behavior: contain;
   padding: 0 1.55em;
 }
@@ -324,7 +324,7 @@
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.28em 0.5em;
-  border-bottom: 1px solid var(--dark);
+  border-bottom: 1px solid var(--line);
   padding: 0.64em 0;
 }
 .technique:last-child,
@@ -336,7 +336,7 @@
   grid-column: 1/-1;
   margin: 0;
   line-height: 1.32;
-  color: #373738;
+  color: #ccd1d9;
 }
 .technique > div:first-child,
 .routes strong {
@@ -350,7 +350,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.22em;
-  color: var(--dark);
+  color: var(--gold);
   border: 1px solid currentColor;
   padding: 0.14em 0.33em;
   letter-spacing: 0;
@@ -359,6 +359,9 @@
 .routes span svg {
   width: 0.87em;
   height: 0.93em;
+}
+.routes .signature-route strong {
+  color: var(--gold);
 }
 .routes strong {
   font-size: 1.26em;
@@ -376,7 +379,7 @@
 }
 .chord i {
   font: normal 1.5em/1 Tall;
-  color: #696861;
+  color: #aeafb5;
 }
 #overlay .chord kbd {
   min-width: 2em;
@@ -386,7 +389,7 @@
   text-wrap: balance;
   flex: none;
   padding: 0.85em 0 1em;
-  border-top: var(--rule) solid var(--dark);
+  border-top: var(--rule) solid var(--line);
   line-height: 1.35;
   font-size: 0.94em;
 }
@@ -396,6 +399,7 @@
   letter-spacing: 0.03em;
   text-transform: uppercase;
   background: var(--gold);
+  color: var(--dark);
   padding: 0.12em 0.36em;
   margin-right: 0.25em;
 }
@@ -424,13 +428,13 @@
   line-height: 1.2;
 }
 .control-list tr:not(:last-child) td {
-  border-bottom: 1px solid #15151555;
+  border-bottom: 1px solid var(--line);
 }
 .control-list th {
   font: 600 max(11px, 0.84em)/1.2 Mono;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  border-bottom: var(--rule) solid var(--dark);
+  border-bottom: var(--rule) solid var(--line);
   padding-block: 0.9em;
 }
 .control-list td:first-child,
@@ -529,7 +533,7 @@
     display: flex;
     align-items: center;
     border: 0;
-    border-bottom: var(--rule) solid var(--dark);
+    border-bottom: var(--rule) solid var(--line);
     background: var(--dark);
   }
   .guide-photo {
@@ -627,6 +631,17 @@
   }
   .guide-content {
     height: 100%;
+  }
+}
+@media (max-width: 840px) and (pointer: coarse) {
+  .routes > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .routes .chord {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 }
 @media (max-width: 380px) and (pointer: coarse) {

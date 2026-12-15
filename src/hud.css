@@ -9,6 +9,10 @@
   touch-action: none;
 }
 #world {
+  height: min(100%, 113vw);
+  top: 43%;
+  bottom: auto;
+  transform: translateY(-43%);
   background: var(--dark);
 }
 #hud {
@@ -21,7 +25,10 @@
   color: var(--paper);
   text-transform: uppercase;
   pointer-events: none;
-  font: normal var(--rail)/1 Title, Impact, sans-serif;
+  font:
+    normal var(--rail)/1 Title,
+    Impact,
+    sans-serif;
 }
 #hud button {
   pointer-events: auto;
@@ -38,7 +45,7 @@
   right: var(--inset);
   display: flex;
   justify-content: space-between;
-  outline: var(--stroke) solid var(--paper);
+  outline: var(--stroke) solid #50545c;
   box-shadow: 0 0.045em 0 var(--dark);
 }
 #bars .fighter {
@@ -59,7 +66,8 @@
 }
 #bars .avatar {
   width: calc(var(--rail) - var(--rim) * 2);
-  height: 100%;
+  aspect-ratio: 1;
+  align-self: center;
   background-size: 200%;
   background-color: #26282c;
 }
@@ -68,7 +76,7 @@
 }
 #bars .fighter > div + div {
   display: grid;
-  grid-template-columns: 42% minmax(0,1fr);
+  grid-template-columns: 42% minmax(0, 1fr);
   grid-template-rows: 37% 31% 32%;
   align-items: center;
   min-width: 0;
@@ -79,14 +87,18 @@
   display: flex;
   align-items: center;
   gap: 0.36em;
-  font: normal 0.256em/1 Title, sans-serif;
+  font:
+    normal 0.256em/1 Title,
+    sans-serif;
   letter-spacing: 0.035em;
   white-space: nowrap;
   margin-inline-end: 1.48em;
   overflow: hidden;
 }
 #bars h2 i {
-  font: normal 0.7em/1.26 Mono, monospace;
+  font:
+    normal 0.7em/1.26 Mono,
+    monospace;
   color: #090a0c;
   background: var(--c);
   padding: 0 0.32em;
@@ -129,10 +141,16 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(to right, transparent 0 calc(25% - var(--rim)), var(--dark) 0 25%);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(25% - var(--rim)),
+    var(--dark) 0 25%
+  );
 }
 #bars .power {
-  font: normal max(11px, 0.164em)/1 Mono, monospace;
+  font:
+    normal max(11px, 0.164em)/1 Mono,
+    monospace;
   text-align: right;
   direction: ltr;
   white-space: nowrap;
@@ -151,7 +169,9 @@
   left: 50%;
   transform: translateX(-50%);
   width: var(--timer);
-  font: normal 0.68em/1 Title, sans-serif;
+  font:
+    normal 0.68em/1 Title,
+    sans-serif;
   letter-spacing: 0.025em;
   border-inline: var(--stroke) solid var(--paper);
   font-variant-numeric: tabular-nums;
@@ -196,7 +216,9 @@
   justify-content: space-between;
 }
 #combos aside:not(:empty) {
-  font: normal 0.38em/1 Title, sans-serif;
+  font:
+    normal 0.38em/1 Title,
+    sans-serif;
   background: var(--dark);
   border-inline-start: 0.17em solid var(--a);
   padding: 0.24em 0.45em;
@@ -210,7 +232,9 @@
 #combos small {
   margin-top: 0.46em;
   display: block;
-  font: normal 0.48em/1 Mono, monospace;
+  font:
+    normal 0.48em/1 Mono,
+    monospace;
   color: var(--paper);
 }
 #banner:not(:empty),
@@ -247,8 +271,12 @@
   display: none;
 }
 @keyframes hud-in {
-  from { transform: translateY(-0.19em); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(-0.19em);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 #buttons {
   position: absolute;
@@ -265,7 +293,9 @@
   color: var(--paper);
   background: var(--dark);
   border-top: 1px solid #45474b;
-  font: normal clamp(11px, 1.13vw, 21px)/1 Tall, sans-serif;
+  font:
+    normal clamp(11px, 1.13vw, 21px)/1 Tall,
+    sans-serif;
   letter-spacing: 0.04em;
 }
 #buttons span {
@@ -310,11 +340,8 @@
   #hud {
     --rail: 56px;
   }
-  #bars .fighter {
-    grid-template-columns: minmax(0,1fr);
-  }
   #bars .avatar {
-    display: none;
+    width: min(7vw, calc(var(--rail) - var(--rim) * 2));
   }
   #bars .fighter > div + div {
     grid-template-columns: 32% 1fr;
@@ -334,15 +361,25 @@
     grid-template-columns: 1fr;
     grid-template-rows: 32% 28% 17% 23%;
   }
+  #bars .avatar {
+    width: min(11vw, 53px);
+  }
+  #bars .fighter {
+    gap: 0.05em;
+    padding-inline: 0.04em;
+  }
+  #bars .fighter + .fighter {
+    padding-inline: 0.04em;
+  }
   #bars h2 {
-    font-size: 15px;
+    font-size: min(4vw, 15px);
     margin: 0;
   }
   #bars h2::after {
     display: none;
   }
   #bars .power {
-    font-size: clamp(9px, 2.55vw, 11px);
+    font-size: clamp(8px, 2.32vw, 11px);
     letter-spacing: -0.035em;
   }
   #bars .power,
@@ -374,7 +411,7 @@
     display: none;
   }
   #touch {
-    --pad: clamp(40px, min(15.8vw,13.2vh), 72px);
+    --pad: clamp(40px, min(15.8vw, 13.2vh), 72px);
     position: absolute;
     display: flex;
     bottom: max(2.7vh, env(safe-area-inset-bottom));
@@ -396,10 +433,15 @@
     background: #121315d9;
     border: 1px solid var(--paper);
     text-transform: uppercase;
-    font: normal calc(var(--pad) * 0.255)/1 Tall, sans-serif;
+    font:
+      normal calc(var(--pad) * 0.255)/1 Tall,
+      sans-serif;
   }
-  #touch button:is([data-action='up'], [data-action='left'], [data-action='down'], [data-action='right']) {
-    font: normal calc(var(--pad) * 0.42)/1 Mono, monospace;
+  #touch
+    button:is([data-action='up'], [data-action='left'], [data-action='down'], [data-action='right']) {
+    font:
+      normal calc(var(--pad) * 0.42)/1 Mono,
+      monospace;
   }
   #touch button:is([data-action='modifier'], [data-action='special']) {
     color: var(--gold);
@@ -413,7 +455,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #hud *, #hud :is(#banner, #call) {
+  #hud *,
+  #hud :is(#banner, #call) {
     transition: none;
     animation: none;
   }

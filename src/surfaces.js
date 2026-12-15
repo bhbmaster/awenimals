@@ -18,6 +18,31 @@ const backPigment = [
   '#513526',
   '#755e4b',
 ];
+// Guard length, lift from the skin, scale of the undercoat and relative density.
+// The long, soft breast of a Shiba and a penguin chick's down need different
+// profiles from the close coat of the Oriental shorthair or Chihuahua.
+const coats = [
+  [0.023, 0.21, 1.32, 0.73],
+  [0.021, 0.19, 1.41, 0.69],
+  [0.038, 0.31, 1.08, 0.98],
+  [0.045, 0.36, 0.83, 1.06],
+  [0.048, 0.383, 0.89, 1.08],
+  [0.033, 0.27, 1.13, 0.93],
+  [0, 0, 1, 0],
+  [0.061, 0.49, 0.71, 1.14],
+  [0.041, 0.334, 0.94, 1],
+];
+const bibPigment = [
+  '#ecdbc5',
+  '#eadcc9',
+  '#eee6de',
+  '#ebd8c4',
+  '#e8dbd0',
+  '#f5e3d4',
+  '#694945',
+  '#402a21',
+  '#eee3da',
+];
 
 // Estimate short-range contact shadows in the bind pose. Each vertex owns one third
 // of its adjacent surface area. Accumulate the solid angle of nearby surface patches
@@ -140,6 +165,21 @@ function shadeNeck(meshes, model) {
     radius = bounds.getSize(vec()).x * 0.5;
   const center = head.worldToLocal(origin.clone());
   const v = vec();
+  const nape = model.getObjectByName('nape');
+  const rib = model.getObjectByName('rib');
+  if (nape && rib) {
+    // A short capsule between the skull base and sternum approximates the
+    // moving throat where the two surfaces intersect. No depth pass required.
+    const neck = { top: new T.Vector3(), base: new T.Vector3(), radius: new T.Vector3() };
+    head.material.userData.neck = neck;
+    head.onBeforeRender = (renderer, scene, camera, geometry, material) => {
+      if (material !== head.material) return;
+      neck.top.setFromMatrixPosition(nape.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      neck.base.setFromMatrixPosition(rib.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      const r = radius * head.matrixWorld.getMaxScaleOnAxis();
+      neck.radius.set(1 / r, 0.69, 1.09);
+    };
+  }
   for (const o of meshes) {
     if (o.isSkinnedMesh) {
       // Track the skull in view space, so its soft occlusion follows head
@@ -242,12 +282,13 @@ function guardHairs(o, id, rand, mobile) {
   const { position, normal, color, uv } = g.attributes;
   const joint = jointOf(o),
     head = joint === 'head' || kindOf(o) === 'face',
-    tail = joint === 'tail';
+    ear = joint.startsWith('ear');
   if (joint === 'jaw') return;
-  const density = (head ? 3630 : tail ? 3170 : 1950) * (mobile ? 0.51 : 1) * (id === 7 ? 1.37 : 1);
-  const length = [0.021, 0.027, 0.027, 0.029, 0.034, 0.024, 0, 0.051][id] ?? 0.024;
+  const [length, lift, , densityScale] = coats[id] ?? coats[2];
+  const density = (ear ? 2960 : head ? 5050 : 3630) * (mobile ? 0.35 : 1) * densityScale;
   if (!length) return;
   const skin = o.isSkinnedMesh ? hairSkin(o) : null;
+  const tails = o.skeleton?.bones.map((bone) => bone.name.startsWith('tail'));
   // Blend jaw displacement at each root, using the same live weights as the
   // expression rig. The three hair vertices receive a single translation.
   const morphs = (g.morphAttributes.position || []).map((attr) => ({ attr, delta: [] }));
@@ -283,7 +324,12 @@ function guardHairs(o, id, rand, mobile) {
     a.fromBufferAttribute(position, A);
     b.fromBufferAttribute(position, B).sub(a);
     c.fromBufferAttribute(position, C).sub(a);
-    const count = Math.floor(point.crossVectors(b, c).length() * 0.5 * density + rand());
+    const tail = joint === 'tail' || tails?.[g.attributes.skinIndex.getX(A)];
+    const ruff = head && !ear ? 1 - T.MathUtils.smoothstep(a.y, -0.06, 0.19) : 0;
+    const count = Math.floor(
+      point.crossVectors(b, c).length() * 0.5 * density * (1 + ruff * 2.53 + (tail ? 0.48 : 0)) +
+        rand(),
+    );
     for (let j = 0; j < count; j++) {
       let u = rand(),
         v = rand();
@@ -310,22 +356,42 @@ function guardHairs(o, id, rand, mobile) {
         const t = uv.getY(A) * w + uv.getY(B) * u + uv.getY(C) * v;
         st.push(s, t, s, t, s, t);
       }
-      const l = length * (0.58 + 0.9 * rand()) * (head || tail ? 1 : 0.69);
-      const width = (0.00113 + 0.00165 * rand()) * (mobile ? 1.24 : 1);
-      shaft.set((rand() - 0.5) * 0.52, rand() * 0.44 - 0.37, rand() * 0.53 - 0.34);
-      if (head) {
-        shaft.x += root.x * 0.94;
-        shaft.y += root.y - 0.42;
-        shaft.z -= 0.39;
-      } else if (tail) shaft.y += 0.36;
-      else if (skin) {
+      const { x, y, z } = root;
+      const ripple = Math.sin(43 * x + 19 * z - 15 * y) * Math.sin(20 * y + 17 * z);
+      const lock = Math.sin(79 * x + 54 * y - 63 * z + ripple * 2.7);
+      const mantle = T.MathUtils.smoothstep(y, 0.12, 0.76);
+      const bib = mantle * T.MathUtils.smoothstep(z, 0.22, 0.74);
+      const region = ear
+        ? 0.43
+        : head
+          ? 0.59 + 0.81 * ruff
+          : tail
+            ? 0.94
+            : 0.45 + 0.38 * mantle + 0.39 * bib;
+      const l = length * region * (0.61 + 0.73 * rand() + 0.22 * ripple + 0.09 * lock);
+      const width = (0.00118 + 0.00185 * rand()) * (mobile ? 1.26 : 1);
+      shaft.set(
+        (rand() - 0.5) * 0.26 + 0.18 * ripple,
+        (rand() - 0.5) * 0.26,
+        (rand() - 0.5) * 0.29 + 0.12 * lock,
+      );
+      if (ear) shaft.y += 0.75;
+      else if (head) {
+        shaft.x += x * 1.43;
+        shaft.y += y - 0.235 - 0.41 * ruff;
+        shaft.z -= 0.61;
+      } else if (tail) {
+        shaft.y += 0.68;
+        shaft.z -= 0.34;
+      } else if (skin) {
         // Lay the coat back along the ribs, then down toward the paws.
-        const flank = T.MathUtils.smoothstep(root.y, 0.37, 1.13);
-        shaft.y -= 0.59 - 0.38 * flank;
-        shaft.z -= 0.69 * flank;
+        const flank = T.MathUtils.smoothstep(y, 0.37, 1.13) * (1 - 0.86 * bib);
+        shaft.x += x * (0.29 + 0.54 * bib);
+        shaft.y -= 0.74 - 0.51 * flank;
+        shaft.z -= 0.87 * flank;
       }
       shaft
-        .addScaledVector(nw, 0.57 - shaft.dot(nw))
+        .addScaledVector(nw, lift * (0.69 + 0.48 * rand()) - shaft.dot(nw))
         .normalize()
         .multiplyScalar(l);
       side
@@ -333,11 +399,11 @@ function guardHairs(o, id, rand, mobile) {
         .cross(shaft)
         .normalize()
         .multiplyScalar(width);
-      tint.multiplyScalar(0.765 + 0.305 * rand());
-      root.addScaledVector(nw, -0.0024);
-      vertex(point.copy(root).sub(side), 0.77);
-      vertex(point.copy(root).add(side), 0.76);
-      vertex(point.copy(root).add(shaft), 1.25);
+      tint.multiplyScalar(0.838 + 0.258 * rand() + 0.091 * ripple);
+      root.addScaledVector(nw, -0.0019);
+      vertex(point.copy(root).sub(side), 0.81);
+      vertex(point.copy(root).add(side), 0.84);
+      vertex(point.copy(root).add(shaft), 1.17);
     }
   }
   if (!p.length) return;
@@ -359,6 +425,8 @@ function guardHairs(o, id, rand, mobile) {
   });
   mat.name = 'wisp';
   mat.userData.petCutout = o.material.userData.petCutout;
+  mat.userData.chin = o.material.userData.chin;
+  mat.userData.neck = joint === 'head' ? o.material.userData.neck : null;
   mat.userData.petBack = joint === 'head' && kindOf(o) === 'face';
   const hair = skin ? skin.bind(geo, mat) : new T.Mesh(geo, mat);
   if (morphs.length) hair.morphTargetInfluences = o.morphTargetInfluences;
@@ -390,28 +458,32 @@ const noiseGLSL = `
 // projections in the bind pose to avoid stretched fur over a shoulder or knee.
 const coatMap = `
   vec3 groom = vLocalPet;
-  groom += .007 * sin(17. * groom.yzx + 21. * groom.zxy);
-  groom += .0029 * sin(63. * groom.zxy - 34. * groom);
+  float bib=smoothstep(.13,.71,groom.z)*smoothstep(.2,.79,groom.y);
+  groom += .011 * sin(17. * groom.yzx + 21. * groom.zxy);
+  groom += .0043 * sin(63. * groom.zxy - 34. * groom);
   float upper = smoothstep(.26,1.26,groom.y);
-  vec2 sideUV = vec2(groom.z-.62*upper*groom.y,groom.y+.43*groom.z);
-  vec2 frontUV = vec2(groom.x*(1.+.36*groom.y),groom.y+.32*abs(groom.x));
+  float scale = petCoatScale;
+  vec2 sideUV = vec2(groom.z-.77*upper*groom.y*(1.-bib),groom.y+.43*groom.z);
+  vec2 frontUV = vec2(groom.x*(1.+.51*groom.y),groom.y+.32*abs(groom.x));
   vec3 mats = vec3(
-    texture2D(map, sideUV * vec2(.35,.59)).g,
-    texture2D(map, groom.xz * vec2(.42,.56)).g,
-    texture2D(map, frontUV * vec2(.376,.6)).g
+    texture2D(map, sideUV * vec2(.254,.72)*scale).g,
+    texture2D(map, groom.xz * vec2(.29,.66)*scale).g,
+    texture2D(map, frontUV * vec2(.282,.79)*scale).g
   );
   vec3 blend = vCoatBlend / max(.0001,dot(vCoatBlend,vec3(1.)));
   float undercoat = texture2D(map, vMapUv * .35).g - .857;
-  float grain = dot(mats,blend) - .857 + .37 * undercoat;
-  diffuseColor.rgb *= clamp(.936 + 3.08 * grain, .38, 1.34);
+  float grain = dot(mats,blend) - .857 + .44 * undercoat;
+  float ticking = petNoise(groom*vec3(68.,26.,57.)) - .5;
+  float tickingWeight=mix(.199,.094,smoothstep(.87,1.32,scale));
+  diffuseColor.rgb *= clamp(.94 + 3.16 * grain + tickingWeight*ticking, .39, 1.44);
 `;
 
 const treatment = {
   coat: `
     // Keep the fibers attached to the animated skin even through a twist.
     vec2 slope=vec2(dFdx(grain),dFdy(grain));
-    normal=normalize(normal+vec3(clamp(slope*.94,vec2(-.13),vec2(.13)),0.));
-    roughnessFactor=clamp(.858+.34*grain,.69,.96);`,
+    normal=normalize(normal+vec3(clamp(slope*.79,vec2(-.125),vec2(.125)),0.));
+    roughnessFactor=clamp(.911+.34*grain,.78,.98);`,
   fur: `
     vec3 flow=vLocalPet-vec3(0.,.19,.461);
     vec3 groom=flow*(.177+.382*inversesqrt(.032+dot(flow,flow)));
@@ -451,23 +523,22 @@ const treatment = {
 };
 
 const velvet = `
-  float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.96);
+  float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.24);
   float up=smoothstep(-.87,.93,normal.y);
-  vec3 rim=mix(vec3(1.,.56,.372),vec3(.34,.74,1.),normal.x*.5+.5);
-  outgoingLight+=edge*(.39+.61*up)*rim*(.18+.33*sqrt(max(diffuseColor.rgb,vec3(0.))));
+  vec3 rim=mix(vec3(1.,.735,.51),vec3(.78,.84,1.),normal.x*.5+.5);
+  outgoingLight+=edge*(.22+.78*up)*rim*(.046+.194*sqrt(max(diffuseColor.rgb,vec3(0.))));
 `;
 
 const finish = {
   fur:
     velvet +
     `
-    outgoingLight*=.974+.124*up;
-    outgoingLight+=vec3(.168,.071,.046)*pow(max(0.,dot(normal,normalize(vec3(-1.,.75,-.24)))),4.1);
+    outgoingLight*=.981+.084*up;
   `,
   face:
     velvet +
     `
-    outgoingLight=mix(outgoingLight,diffuseColor.rgb+totalEmissiveRadiance,.24);
+    outgoingLight=mix(outgoingLight,diffuseColor.rgb+totalEmissiveRadiance,.32);
   `,
   cloth:
     velvet +
@@ -506,8 +577,24 @@ const wet = `
 const chinShade = `
   float skullDistance=length(vViewPosition+petSkull.xyz)/max(.001,petSkull.w);
   float pigment=smoothstep(.071,.41,max3(diffuseColor.rgb));
-  outgoingLight*=mix(mix(vec3(.67,.62,.63),vec3(.38,.33,.35),pigment),
-                     vec3(1.),smoothstep(.8,1.56,skullDistance));
+  outgoingLight*=mix(mix(vec3(.72,.66,.64),vec3(.53,.466,.437),pigment),
+                     vec3(1.),smoothstep(.83,1.55,skullDistance));
+`;
+
+const throatBlend = `
+  vec3 axis=petBase-petNape;
+  vec3 relative=-vViewPosition-petNape;
+  float u=clamp(dot(relative,axis)/max(.00001,dot(axis,axis)),0.,1.);
+  vec3 outward=relative-axis*u;
+  float distanceToRuff=length(outward)*petRadii.x-mix(petRadii.y,petRadii.z,u);
+  float underside=(1.-smoothstep(-.066,.154+.24*petHide,vLocalPet.y))
+                 *(1.-smoothstep(.11,.25+.12*petHide,vLocalPet.z));
+  float ruff=underside*(1.-smoothstep(-.09,.34,distanceToRuff-.25*petHide));
+  float cheek=smoothstep(.291,.419,abs(vLocalPet.x))*(1.-smoothstep(.103,.314,vLocalPet.z));
+  ruff=max(ruff,.88*petHide*cheek);
+  diffuseColor.rgb=mix(diffuseColor.rgb,petBib,ruff*(.65+.32*petHide));
+  vec3 surface=outward*inversesqrt(max(.00001,dot(outward,outward)));
+  normal=normalize(mix(normal,surface,ruff*.59));
 `;
 function style(mat, kind, id) {
   if (id === 7 && (kind === 'fur' || kind === 'face'))
@@ -530,7 +617,14 @@ function style(mat, kind, id) {
   const cutout = mat.userData.petCutout;
   const back = kind === 'face' || mat.userData.petBack;
   const chin = mat.userData.chin;
-  const after = '{\n' + finish[kind] + (damp ? wet : '') + (chin ? chinShade : '') + '\n}\n';
+  const neck = mat.userData.neck;
+  const after =
+    '{\n' +
+    finish[kind] +
+    (damp ? wet : '') +
+    (chin ? chinShade : '') +
+    (neck ? 'outgoingLight*=1.-.31*ruff;' : '') +
+    '\n}\n';
   mat.customProgramCacheKey = () =>
     'pet-surface-2-' +
     kind +
@@ -538,7 +632,8 @@ function style(mat, kind, id) {
     (cutout ? '-cutout' : '') +
     (back ? '-back' : '') +
     (coat ? '-fibers' : '') +
-    (chin ? '-chin' : '');
+    (chin ? '-chin' : '') +
+    (neck ? '-neck' : '');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 vLocalPet;\n' +
@@ -551,14 +646,25 @@ function style(mat, kind, id) {
       shader.fragmentShader
         .replace(
           '#include <normal_fragment_maps>',
-          '#include <normal_fragment_maps>\n{\n' + texture + '\n}\n',
+          '#include <normal_fragment_maps>\n{\n' + texture + '\n}\n' + (neck ? throatBlend : ''),
         )
         .replace('#include <opaque_fragment>', after + '\n#include <opaque_fragment>');
     if (chin) {
       shader.uniforms.petSkull = { value: chin };
       shader.fragmentShader = 'uniform vec4 petSkull;\n' + shader.fragmentShader;
     }
+    if (neck) {
+      shader.uniforms.petNape = { value: neck.top };
+      shader.uniforms.petBase = { value: neck.base };
+      shader.uniforms.petRadii = { value: neck.radius };
+      shader.uniforms.petBib = { value: new T.Color(bibPigment[id] ?? '#ddc3b4') };
+      shader.uniforms.petHide = { value: id === 6 ? 1 : 0 };
+      shader.fragmentShader =
+        'uniform vec3 petNape,petBase,petRadii,petBib; uniform float petHide;\n' +
+        shader.fragmentShader;
+    }
     if (coat) {
+      shader.uniforms.petCoatScale = { value: coats[id]?.[2] ?? 1 };
       shader.vertexShader =
         'varying vec3 vCoatBlend;\n' +
         shader.vertexShader.replace(
@@ -566,13 +672,16 @@ function style(mat, kind, id) {
           '#include <begin_vertex>\nvCoatBlend=normal*normal;',
         );
       shader.fragmentShader =
-        'varying vec3 vCoatBlend;\n' +
+        'uniform float petCoatScale; varying vec3 vCoatBlend;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', coatMap);
     }
     if (cutout)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\nif(max3(diffuseColor.rgb)<.086)discard;',
+        `#include <map_fragment>
+          float edgeValue=max3(diffuseColor.rgb);
+          if(edgeValue<.048)discard;
+          diffuseColor.rgb=mix(vec3(.27,.126,.079),diffuseColor.rgb,smoothstep(.048,.163,edgeValue));`,
       );
     if (back) {
       shader.uniforms.petBackColor = { value: new T.Color(backPigment[id] ?? '#ad937a') };
@@ -605,12 +714,12 @@ export function dress(model, id) {
     if (!o.isMesh || !Object.hasOwn(finish, kindOf(o)) || !o.geometry.index) return;
     const attrs = o.geometry.attributes;
     if (!attrs.normal || !attrs.position) return;
-    // Two light-colored pets' long ears extend into the dark sheet background.
-    // Cut only the ear primitives, keeping dark pupils on the shared face atlas.
-    if (id <= 1 && kindOf(o) === 'face' && jointOf(o).startsWith('ear') && o.material.map) {
+    // Isolate the ears from the eye/neck shader. Only the paler ones can
+    // safely drop the dark background without cutting out real markings.
+    if (kindOf(o) === 'face' && jointOf(o).startsWith('ear') && o.material.map) {
       if (!earCopies.has(o.material)) earCopies.set(o.material, o.material.clone());
       o.material = earCopies.get(o.material);
-      o.material.userData.petCutout = true;
+      o.material.userData.petCutout = [0, 1, 3, 5].includes(id);
     }
     // glTF can omit an all-white vertex color set on an image-textured primitive.
     if (!attrs.color) {

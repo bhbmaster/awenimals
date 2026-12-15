@@ -14,6 +14,8 @@ Nine pets, five arenas and one rule for the winner. Cuddle your rival until they
 
 Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through Neon Heights, Sakura Steps, Couch Kingdom, Moonlit Cove and Spring.
 
+Fighters appear about 25% smaller at the opening bell. Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash. CPU opponents have individual habits and can try their signature combos.
+
 Win by emptying your rival’s health bar or having more health after 60 seconds. A tie sends both pets into an eight-second tiebreaker with one health each. Choose **Next arena** to face another opponent.
 
 ### Choose a fighter
@@ -29,6 +31,8 @@ Win by emptying your rival’s health bar or having more health after 60 seconds
 | Fight or confirm | Enter or Space | A | Cross |
 
 Pair your controller and press a button while the browser tab is focused. On a touch screen, tap a pet and use the on-screen controls in the arena. Landscape gives you more space.
+
+The **Voice** button beside the speaker controls occasional ringside calls for Winstony. Try **I** when standing still, then listen to his answer. Toggle the voice from the pause menu to keep music and animal sounds on their own.
 
 ### In the arena
 
@@ -66,7 +70,23 @@ The bar below health starts full. Each of the four segments holds 25 points. Lan
 | Moo Deng | Knee Nibble | Zoomies | U-Turn | Splash Zone |
 | Pesto | Flipper Flick | Belly Flop | Ice Slide | Snow Day |
 
-**Winstony** can tap special for a tiny honk or hold it for a louder one. A perfect guard fills his meter for **Hakai**. **Micky** recovers up to eight health when **High Note** connects. His loaf guard stops chip damage and pushback.
+### Signature combos and traits
+
+Press **C** and choose **Combos** for your current input device. The yellow entry belongs to your fighter. Get close, start with full meter and press the next button as the previous move lands. Hold toward the opponent when chasing into the air. Wait for the second hit of **Double Bounce** or **Very Air** before jumping.
+
+| Pet | Keyboard combo | What to try |
+| --- | --- | --- |
+| Micky | **Bonk & Purr** · J → J → I → L | His loaf stops chip damage and pushback. High Note restores up to eight health on a clean hit. |
+| Winstony | **Honk Twice** · J → J → Shift+I | Tap L for a tiny honk, hold L for a big one. A parry fills his meter for Hakai. |
+| Emmy | **Sky Bounce** · Shift+I → W → J → K | On a double jump, land a light strike to unlock a third jump. |
+| Bender | **What Now?** · I → K → L | Start with Head Tilt to freeze a rival in place for longer. |
+| Kabosu | **Such Air** · J → J → Shift+L → W → J → K | Evade a strike, then jump within a second to bound toward your rival. |
+| Grumpy Cat | **Evil Eye** · J → I → K | Block a hit and your next standing heavy starts faster for two seconds. |
+| Pop Cat | **Double Snap** · I → W → J → I | Catch a jumping rival with Bug Snap for 15 extra meter. |
+| Moo Deng | **Knee Chase** · I → L → W → J → K | Land beside a standing rival to push them back. Guard stops the splash. |
+| Pesto | **Snowstorm** · J → I → Shift+L | Double jump to float down, then attack to end the float. |
+
+**Emmy’s flips** work with Shift+W, LT+A on Xbox or L2+Cross on PlayStation. Hold away from your rival for a backflip. Her second jump also flips. Try her Tiny Tornado with Shift+L for five quick hits.
 
 ## Run locally
 
@@ -79,7 +99,7 @@ npm run build
 open dist/index.html
 ```
 
-The last command is for macOS. You can also double-click the built HTML file. It contains the models, textures, fonts, game logic and synthesized sound. Once built, it plays offline.
+The last command is for macOS. You can also double-click the built HTML file. It contains the models, textures, fonts, game logic, recordings and music. Once built, it plays offline.
 
 ## Add a pet
 
@@ -94,6 +114,6 @@ open blender/micky.blend
 
 ## Credits
 
-The game uses Three.js, animated Blender rigs, original stages and synthesized voices. The [art notes](art/PROMPTS.md) describe the generated portraits, coat texture and Spring backdrop. This is an unofficial fan project. The original pet accounts and institutions have not endorsed it.
+The game uses Three.js, animated Blender rigs, original stages, edited animal recordings and synthesized music and effects. The recordings are stand-ins for the pets. Micky’s voice mixes a three-week-old kitten’s call with a cat’s meow. The optional ringside lines use a stock synthetic voice with original dialogue. See the [audio credits](audio/README.md). The [art notes](art/PROMPTS.md) describe the generated portraits, coat texture and Spring backdrop. This is an unofficial fan project. The original pet accounts and institutions have not endorsed it.
 
 Three.js is distributed under its [MIT license](THREE-LICENSE.txt). [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt), [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) and [IBM Plex Mono](fonts/ibm-plex-mono-LICENSE.txt) are distributed under the SIL Open Font License.

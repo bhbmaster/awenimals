@@ -2,6 +2,7 @@
 
 import bpy, bmesh, numpy as np
 from math import pi
+from conformation import PROFILES, PAW, trunk, limb, feline_tail
 from mathutils import Vector as V, Quaternion
 
 
@@ -111,6 +112,7 @@ class Skeleton:
         self.neck = V(neck)
         self.tail = []
         self.chains = []
+        self.ankles = {}
         self.bird = k == 7
         self.emmy = k == 1
         self.hip = k == 6
@@ -139,12 +141,14 @@ class Skeleton:
 
     def body(self):
         k = self.k
-        self.radius = B = [0.219, 0.216, 0.303, 0.319, 0.324, 0.272, 0.445, 0.489, 0.336][k]
-        self.H = H = [0.884, 0.709, 0.8, 0.883, 0.695, 0.807, 0.708, 0.742, 0.831][k]
-        self.length = L = [0.602, 0.14, 0.566, 0.621, 0.492, 0.553, 0.569, 0.18, 0.616][k]
+        self.radius = B = PROFILES[k][0]
+        self.H = H = PROFILES[k][1]
+        self.length = L = PROFILES[k][2]
+        if self.emmy:
+            self.bone("somersault", (0, 0.726, 0.028))
         self.bone("pelvis", (0, H - 0.02, -L * 0.84))
         self.bone("lumbar", (0, H, 0))
-        self.bone("rib", (0, H, L * 0.68))
+        self.bone("rib", (0, H - (0.048 if k in [0, 2, 4, 5, 8] else 0.013 if k == 3 else 0), L * 0.68))
         self.bone("nape", self.neck)
         if self.bird:
             self.muscle("lumbar", (0, 0.724, -0.018), (0.487, 0.649, 0.482))
@@ -152,10 +156,12 @@ class Skeleton:
             self.muscle("rib", (0, 1.063, 0.023), (0.414, 0.452, 0.384))
             self.bridge("rib", (0, 0.982, 0.042), self.neck + V((0, 0.18, 0.02)), 0.317)
         elif self.emmy:
-            self.muscle("pelvis", (0, 0.526, -0.118), (0.184, 0.232, 0.192), 0.05)
-            self.muscle("lumbar", (0, 0.722, -0.048), (0.168, 0.258, 0.177), 0.41)
-            self.muscle("rib", (0, 0.887, 0.057), (0.222, 0.28, 0.218), 0.38)
+            self.muscle("pelvis", (0, 0.526, -0.118), (0.167, 0.226, 0.18), 0.05)
+            self.muscle("lumbar", (0, 0.722, -0.048), (0.155, 0.258, 0.169), 0.41)
+            self.muscle("rib", (0, 0.887, 0.057), (0.196, 0.277, 0.21), 0.38)
             self.bridge("rib", (0, 0.975, 0.064), self.neck + V((0, 0.139, 0.003)), 0.144)
+        elif not self.hip:
+            trunk(self)
         else:
             rear = 0.965 if not self.hip else 1.0
             self.muscle("pelvis", (0, H - 0.016, -L * 0.87), (B * rear, B * 1.072, B * 1.09), -0.118)
@@ -194,16 +200,15 @@ class Skeleton:
                         "arm" + l, (s * 0.543, 0.804, -0.044), (s * 0.561, 0.378, -0.17), 0.107, 0.635
                     )
                     continue
+                if not self.bird and not self.hip:
+                    limb(self, front, s, l)
+                    continue
                 r = [0.066, 0.055, 0.082, 0.079, 0.085, 0.073, 0.145, 0.08, 0.086][k]
                 if self.bird:
                     side = s * 0.185
                     A = V((side, 0.422, -0.129))
                     E = V((side, 0.262, -0.03))
                     W = V((side, 0.086, -0.023))
-                elif self.emmy:
-                    A = V((s * 0.137, 0.573, -0.115))
-                    E = V((s * 0.156, 0.369, 0.031))
-                    W = V((s * 0.156, 0.091, -0.051))
                 elif front:
                     # Scapula, elbow behind the chest, metacarpus forward.
                     A = V((side, H + 0.067, L * 0.756))
@@ -269,22 +274,13 @@ class Skeleton:
                     (0.084, 0.235, 0.016),
                 ]
             else:
-                path = [
-                    (0, 0, 0),
-                    (-0.023, -0.011, -0.197),
-                    (-0.051, 0.031, -0.352),
-                    (-0.079, 0.159, -0.487),
-                    (-0.105, 0.381, -0.526),
-                    (-0.14, 0.621, -0.471),
-                    (-0.151, 0.758, -0.35),
-                    (-0.181, 0.806, -0.216),
-                ]
+                path = feline_tail(k)
             prev = ctr
             for i, pt in enumerate(path):
                 point = ctr + V(pt)
                 name = self.bone("tail%02d" % i, point)
                 self.tail.append(name)
-                rad = [0.064, 0.043, 0.087, 0.142, 0.105, 0.078, 0, 0, 0.093][k] * (
+                rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086][k] * (
                     1.0 - 0.33 * i / len(path)
                 )
                 if i:
@@ -303,6 +299,8 @@ class Skeleton:
         # constrains the two-bone leg chains, so the soles can stay planted.
         for name, p in self.origin.items():
             b = arm.edit_bones.new(name)
+            if self.emmy and name != "somersault":
+                b.parent = arm.edit_bones["somersault"]
             b.head = local(p)
             b.tail = b.head + V((0, 0, 0.092))
             b.align_roll(V((0, -1, 0)))
@@ -323,8 +321,8 @@ class Skeleton:
         # The sculpt is a smooth union. Only sample narrow bands around each
         # muscle. Crossing cells get one shared vertex and quads along their edges.
         k = self.k
-        step = 0.021 if k not in [1, 6, 7] else (0.0168 if self.emmy else 0.0245)
-        lo = np.array([-0.824, -0.13, -1.59])
+        step = 0.0195 if k not in [1, 6, 7] else (0.0168 if self.emmy else 0.0245)
+        lo = np.array([-0.824, -0.13, -1.78])
         hi = np.array([0.824, 2.21, 1.18])
         shape = np.ceil((hi - lo) / step).astype(int)
         field = np.full(shape, 2.0, dtype=np.float32)
@@ -398,13 +396,25 @@ class Skeleton:
             value = (np.linalg.norm(((points - p) @ R) / r, axis=1) - 1.0) * np.min(r)
             f = (
                 0.038
-                if group.startswith(("tail", "paw", "toe"))
-                else 0.059
+                if group.startswith(("tail", "paw", "toe", "wrist", "hock"))
+                else 0.052
                 if group.startswith(("arm", "foot", "elbow", "shin"))
-                else 0.088
+                else 0.067
             )
             col = names.index(group)
             weights[:, col] = np.maximum(weights[:, col], np.exp(-value / f))
+        # Relax the binding along the actual surface. Vertices on opposite
+        # sides of the armpit can be close in space but far along the skin.
+        # Use face edges to soften abrupt creases at wrists and folded knees.
+        weights /= np.maximum(1e-8, weights.sum(axis=1, keepdims=True))
+        src = polys.ravel()
+        dst = np.roll(polys, 1, axis=1).ravel()
+        degree = np.bincount(src, minlength=len(points))
+        for _ in range(9):
+            for col in range(weights.shape[1]):
+                values = weights[:, col]
+                adjacent = np.bincount(src, weights=values[dst], minlength=len(points))
+                values[:] = 0.32 * values + 0.68 * (adjacent / np.maximum(1, degree))
         picks = np.argsort(-weights, axis=1)[:, :4]
         vals = np.take_along_axis(weights, picks, axis=1)
         vals /= np.sum(vals, axis=1, keepdims=True)
@@ -427,10 +437,7 @@ class Skeleton:
         for front, side, a, e, w in self.chains:
             pad = self.origin[w]
             x, y, z = points.T
-            line = np.cos(
-                (x - pad.x)
-                * (2 * pi / ([0.066, 0.055, 0.082, 0.079, 0.085, 0.073, 0.145, 0.08, 0.086][k] * 0.583))
-            )
+            line = np.cos((x - pad.x) * (2 * pi / (PAW[k] * 0.586)))
             crease = (
                 ramp(0.29, 1, line)
                 * ramp(0.117, 0.054, y)

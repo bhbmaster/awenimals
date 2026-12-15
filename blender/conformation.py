@@ -1,0 +1,119 @@
+"""Species-specific rib cage, shoulder, leg and spine landmarks in Y-up space."""
+
+from mathutils import Vector as V
+
+# Width of half the rib cage, hip height, trunk half-length, head Y and Z.
+# The cat's withers sit just below the hips when walking. Orientals have a
+# lighter build, long straight legs and a fine whip-like tail.
+PROFILES = [
+    (0.201, 1.136, 0.672, 1.535, 0.841),
+    (0.203, 0.689, 0.140, 1.200, 0.216),
+    (0.277, 0.813, 0.623, 1.159, 0.762),
+    (0.301, 0.952, 0.674, 1.372, 0.801),
+    (0.319, 0.692, 0.552, 1.064, 0.673),
+    (0.254, 0.847, 0.607, 1.189, 0.735),
+    (0.445, 0.708, 0.569, 1.013, 0.714),
+    (0.489, 0.742, 0.180, 1.414, 0.128),
+    (0.326, 0.851, 0.694, 1.219, 0.817),
+]
+PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073]
+
+
+def trunk(b):
+    k, B, H, L = b.k, b.radius, b.H, b.length
+    # Keep the top line of the spine continuous, with a narrower loin behind
+    # the floating ribs, a sternum below the shoulder and a supple throat.
+    hip = b.origin["pelvis"]
+    fore = b.origin["rib"]
+    withers = fore.y
+    tuck = 0.078 if b.dog else 0.045 if k in (0, 5) else 0.012
+    b.muscle("pelvis", hip + V((0, 0.009, -0.018)), (0.91 * B, 1.018 * B, 0.505 * L), -0.074)
+    b.muscle("lumbar", (0, H + 0.046, -0.248 * L), (0.817 * B, 0.828 * B, 0.861 * L), 0.072)
+    b.muscle("lumbar", (0, H - 0.024 + tuck, -0.088 * L), (0.89 * B, 0.965 * B, 0.922 * L), 0.137)
+    b.muscle("rib", (0, withers + 0.011, L * 0.35), (0.986 * B, 1.14 * B, 0.717 * L), 0.052)
+    b.muscle("rib", (0, withers + 0.039, L * 0.674), (0.83 * B, 1.043 * B, 0.526 * L), 0.264)
+    b.muscle("rib", (0, withers - 0.109, L * 0.766), (0.62 * B, 0.857 * B, 0.31 * L), 0.13)
+    b.bridge(
+        "rib", (0, withers + 0.103, L * 0.255), b.neck + V((0, 0.145, -0.085)), 0.725 * B, 0.95, 0.867
+    )
+    b.bridge(
+        "nape", (0, withers + 0.055, L * 0.793), b.neck + V((0, 0.164, 0.012)), 0.681 * B, 1.047, 0.78
+    )
+    b.bridge("nape", (0, withers + 0.04, L * 0.923), b.neck + V((0, 0.046, 0.13)), 0.56 * B, 1.039)
+    # Two moving shoulder blades slide backward over the outer ribs.
+    for sign, label in ((-1, "L"), (1, "R")):
+        scap = (sign * B * 0.577, withers + 0.79 * B, L * 0.437)
+        shoulder = (sign * B * 0.668, withers - 0.034, L * 0.83)
+        b.bridge("arm" + label, scap, shoulder, 0.432 * B, 0.72, 0.8)
+
+
+def limb(b, front, sign, label):
+    B, H, L, R = b.radius, b.H, b.length, PAW[b.k]
+    hip = b.origin["pelvis"]
+    rib = b.origin["rib"]
+    if b.emmy:
+        a = V((sign * 0.119, 0.524, -0.102))
+        e = V((sign * 0.13, 0.367, 0.061))
+        h = V((sign * 0.124, 0.166, -0.068))
+        p = V((sign * 0.125, 0.081, 0.012))
+    elif front:
+        x = sign * B * 0.679
+        a = V((x, rib.y + 0.062, L * 0.783))
+        e = V((x * 1.056, rib.y * 0.613, L * 0.604))
+        h = V((x * 0.96, 0.192 if b.k != 0 else 0.221, L * 0.737))
+        p = V((x * 0.959, 0.089, L * 0.811))
+    else:
+        x = sign * B * 0.694
+        a = V((x, hip.y + 0.084, -L * 0.872))
+        e = V((x * 1.025, H * 0.554, -L * 0.554))
+        h = V((x * 0.956, H * 0.291, -L * 1.101))
+        p = V((x * 0.935, 0.094, -L * 0.982))
+    arm = b.bone(("arm" if front else "foot") + label, a)
+    mid = b.bone(("elbow" if front else "shin") + label, e)
+    end = b.bone(("paw" if front else "toe") + label, p)
+    flex = b.bone(("wrist" if front else "hock") + label, h)
+    b.chains.append((front, sign, arm, mid, end))
+    b.ankles[end] = flex
+    upper = 1.57 if front else 1.948
+    b.bridge(arm, a + V((0, 0.049, -0.012)), e, R * upper, 0.895, 0.865)
+    if front:
+        b.muscle(arm, a + V((0, -0.088, 0.036)), (R * 1.47, R * 2.38, R * 1.478), 0.218)
+        b.bridge(mid, e + V((0, 0.034, 0)), h, R * 0.94, 0.937, 1.05)
+        b.bridge(mid, e, e.lerp(h, 0.55), R * 1.058, 0.932)
+        b.muscle(flex, h, (0.849 * R, 1.18 * R, 0.921 * R))
+    else:
+        # The haunch is broad at the top and narrows above the hock. The
+        # gaskin and metatarsal each rotate about their own joint.
+        if b.k == 0:
+            b.muscle(arm, a.lerp(e, 0.399), (R * 2.236, R * 4.08, R * 2.739), -0.386)
+        else:
+            b.muscle(arm, a.lerp(e, 0.36), (R * 1.972, R * 3.224, R * 2.409), -0.318)
+        b.bridge(arm, a + V((0, -0.033, -R * 1.399)), e, R * 1.338, 0.923)
+        b.bridge(mid, e, h, R * 1.074, 0.878, 1.02)
+        b.bridge(mid, e + V((0, 0.063, 0)), e.lerp(h, 0.71), R * 1.199, 0.871)
+        b.muscle(flex, h, (R * 0.834, R * 1.024, R * 0.851))
+    b.bridge(flex, h, p, R * 0.79, 0.937, 1.075)
+    b.muscle(flex, p + V((0, 0.012, 0.011)), (R * 0.872, R * 1.16, R * 0.94))
+    b.muscle(end, p + V((0, -p.y + R * 0.863, 0.041)), (R * 1.16, R * 0.818, R * 1.36), -0.05)
+    for i in range(4):
+        d = i - 1.5
+        b.muscle(
+            end,
+            (p.x + d * R * 0.586, R * 0.622, p.z + 0.047 + R * (1.16 - 0.183 * abs(d))),
+            (R * 0.382, R * 0.637, R * 0.791),
+        )
+
+
+def feline_tail(k):
+    # Cubic centerlines vary with temperament, from an alert hook to a loose
+    # question mark. More rings keep a waving tail smooth in silhouette.
+    paths = {
+        0: [(0, 0, 0), (-0.035, -0.108, -0.616), (0.012, 0.678, -0.776), (0.164, 0.683, -0.544)],
+        2: [(0, 0, 0), (-0.07, 0.028, -0.471), (-0.278, 0.948, -0.457), (-0.4, 0.763, -0.103)],
+        4: [(0, 0, 0), (-0.044, -0.07, -0.588), (-0.234, 0.492, -0.749), (-0.214, 0.549, -0.509)],
+        5: [(0, 0, 0), (-0.11, 0.09, -0.522), (-0.086, 1.062, -0.437), (-0.125, 0.852, -0.028)],
+        8: [(0, 0, 0), (-0.056, -0.19, -0.599), (-0.156, 0.861, -0.797), (-0.286, 0.751, -0.479)],
+    }
+    a, b, c, d = map(V, paths[k])
+    ts = [i / 13 for i in range(14)]
+    return [a * (1 - t) ** 3 + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t**3 * d for t in ts]

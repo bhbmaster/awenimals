@@ -7,7 +7,7 @@ import { Focus } from './focus.js';
 import { Effects } from './fx.js';
 import { Love } from './love.js';
 import { pets } from './pets.js';
-import { clamp, specials } from './combat.js';
+import { clamp, specials, START_GAP } from './combat.js';
 
 const { sin, cos, exp, abs, PI, max, min } = Math;
 const sat = (x) => clamp(x, 0, 1),
@@ -16,6 +16,16 @@ const ease = (a, b, x) => {
   let u = sat((x - a) / (b - a));
   return u * u * (3 - 2 * u);
 };
+// Keep the close-up scale. At the bell a fighter takes up 75% of
+// its previous on-screen height, with room to track a longer retreat.
+export function cameraDistance(dist, aspect, air = 0) {
+  const wide = ease(1.32, START_GAP, dist);
+  const ground = 5.23 + max(0, min(dist, 3.04) - 1.49) * 0.482;
+  // Trim horizontal padding on portrait screens where width limits the view.
+  const margin = blend(2.7, 3.17 + 1.39 * wide, ease(0.9, 1.55, aspect));
+  const frame = (dist + margin) / (aspect * 0.533);
+  return max(ground / (1 - 0.25 * wide) + max(0, dist - START_GAP) * 0.78, 5.1 + 2.27 * air, frame);
+}
 const pulse = (x, a, b, c, d) => ease(a, b, x) * (1 - ease(c, d, x));
 const eyes = [
   [259, 228, 407, 228, 34, 24],
@@ -140,7 +150,9 @@ async function loadPet(p) {
 function rigPlayer(nodes, animation) {
   const times = JSON.parse(nodes.Rig.userData.timings);
   const tracks = animation.tracks
-    .filter((track) => !track.name.endsWith('.scale'))
+    // Blender preview shape keys can be present on contributor exports.
+    // The live expression layer owns jaw weight and eyelids.
+    .filter((track) => track.name.endsWith('.position') || track.name.endsWith('.quaternion'))
     .map((track) => {
       const { nodeName, propertyName } = T.PropertyBinding.parseTrackName(track.name);
       const to = nodes[nodeName][propertyName];
@@ -171,7 +183,7 @@ function rigPlayer(nodes, animation) {
   };
 }
 
-const revolutions = { curl: 1, orbit: 2, leap: 1, rebound: 2 };
+const revolutions = { curl: 1, orbit: 2, leap: 1 };
 const voice = {
   honk: 1,
   loud: 1,
@@ -187,7 +199,7 @@ const voice = {
   snap: 1,
   bubble: 1,
 };
-function pose(r, p, t, dt, intro, end, won) {
+function pose(r, p, t, dt, intro, end, won, answer) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -207,7 +219,9 @@ function pose(r, p, t, dt, intro, end, won) {
     airborne = p.y > 0.008 || p.vy > 0.04;
   const hurt = done ? 0 : sat(p.stun * 8),
     struck = done ? 0 : sat(p.flash * 7);
-  const speed = p.dash ? 3.95 : em ? 3.94 : pen ? 3.188 : hip ? 2.87 : micky ? 2.56 : 2.91;
+  const speed = p.dash
+    ? 3.95
+    : abs(p.walk) / (p.pet.size * (em ? 1.14 : pen ? 0.89 : hip ? 1.05 : id === 3 ? 1.34 : 1.18));
   r.step = (1 + r.step + dt * speed * (p.walk * d >= 0 ? 1 : -1)) % 1;
   const action = done
     ? won
@@ -217,7 +231,11 @@ function pose(r, p, t, dt, intro, end, won) {
       (p.stun
         ? 'hit'
         : airborne
-          ? 'jump'
+          ? p.flip
+            ? p.flip > 0
+              ? 'flip'
+              : 'backflip'
+            : 'jump'
           : p.guard
             ? 'guard'
             : p.duck
@@ -242,6 +260,9 @@ function pose(r, p, t, dt, intro, end, won) {
   } else if (action === 'hit') {
     phase = 0.4 + 0.6 * sat(p.hitAgo / 0.36);
     transition = 0.043;
+  } else if (action === 'flip' || action === 'backflip') {
+    phase = sat(p.flipAge / p.flipDuration);
+    transition = 0.054;
   } else if (action === 'jump') {
     phase = 0.5 - p.vy * 0.079;
   } else if (action === 'guard' || action === 'duck') {
@@ -249,10 +270,10 @@ function pose(r, p, t, dt, intro, end, won) {
     transition = action === 'duck' ? 0.099 : 0.156;
   } else if (jogging) {
     phase = r.step;
-    transition = p.dash ? 0.045 : 0.099;
+    transition = p.dash ? 0.045 : id === 0 ? 0.143 : 0.099;
   } else {
     phase = (t * (em ? 0.92 : hip ? 0.78 : micky ? 0.54 : 0.675) + id * 0.12) % 1;
-    transition = 0.132;
+    transition = id === 0 ? 0.24 : 0.132;
   }
   r.play(action, phase, dt, transition);
   const cycle = (t + id * 0.51) % 4.15;
@@ -261,13 +282,18 @@ function pose(r, p, t, dt, intro, end, won) {
   const twirl = (revolutions[n] || 0) * 2 * PI * ease(0.03, 0.951, u);
   const pulseN = voice[n] || 0;
   const voiceBeat = pulseN <= 1 ? beat : sin(PI * pulseN * u) ** 2;
-  const vocal = pulseN
-    ? voiceBeat
-    : action === 'idle' && id === 2
-      ? pulse(cycle, 0.26, 0.41, 0.55, 0.786) * 0.82
-      : action === 'idle' && id === 5
-        ? pulse(cycle, 0.3, 0.53, 1.04, 1.19) * (0.49 + 0.38 * sin(33 * t))
-        : 0;
+  // The response to a ringside call follows the actual recorded chirp.
+  // Never interrupt a strike or a cuddle with the secondary animation.
+  const answering = id === 0 && action === 'idle' ? pulse(answer, 0.02, 0.27, 0.52, 0.83) : 0;
+  const vocal =
+    answering ||
+    (pulseN
+      ? voiceBeat
+      : action === 'idle' && id === 2
+        ? pulse(cycle, 0.26, 0.41, 0.55, 0.786) * 0.82
+        : action === 'idle' && id === 5
+          ? pulse(cycle, 0.3, 0.53, 1.04, 1.19) * (0.49 + 0.38 * sin(33 * t))
+          : 0);
   const rhythm = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2][id] ?? 8;
   const nod = snuggle * (won ? sin((end - 1.18) * rhythm) * (micky ? 0.052 : 0.095) : 0.061);
   const angle = em ? 0.716 : pen ? 0.854 : hip ? 1.086 : 1.076;
@@ -291,7 +317,7 @@ function pose(r, p, t, dt, intro, end, won) {
   let py = p.y;
   if (em) {
     py += attack * (n === 'upper' || n === 'breaker' ? 0.31 : 0.145);
-    if (n === 'blitz' || n === 'rebound') py += 0.158 * abs(sin(u * PI * (n === 'blitz' ? 3 : 5)));
+    if (n === 'blitz') py += 0.158 * abs(sin(u * PI * 3));
   }
   if (n === 'vacuum') py += 0.072 * sin(PI * u);
   if (done) {
@@ -316,7 +342,8 @@ function pose(r, p, t, dt, intro, end, won) {
     0.049 * sin(t * 1.84);
   if (id === 0) {
     pitch += 0.127 * scan - 0.167 * pulse(cycle, 1.53, 1.97, 2.1, 2.59);
-    turn -= p.charge * 0.62;
+    turn -= p.charge * 0.62 + answering * 0.23;
+    pitch -= answering * 0.155;
     if (n === 'peek') pitch += 0.13 * beat;
   }
   if (em) {
@@ -372,7 +399,7 @@ function pose(r, p, t, dt, intro, end, won) {
         (0.039 * sin(4 * t + s) +
           0.161 * hurt +
           0.174 * flick +
-          (id === 0 && s < 0 ? 0.292 * scan : 0) +
+          (id === 0 && s < 0 ? 0.292 * scan + 0.18 * answering : 0) +
           0.211 * sleep);
       ear.rotation.x = -0.138 * flick - 0.181 * attack;
     }
@@ -402,7 +429,7 @@ export class World {
     this.match = match;
     this.t = 0;
     this.cx = 0;
-    this.cz = max(6.35, 5.85 / ((innerWidth / innerHeight) * 0.533));
+    this.cz = cameraDistance(START_GAP, innerWidth / min(innerHeight, innerWidth * 1.13));
     this.jolt = 0;
     this.w = 0;
     this.h = 0;
@@ -425,12 +452,13 @@ export class World {
     if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     if (type === 'parry') this.jolt = 0.027;
   }
-  render(dt, intro, end) {
+  render(dt, intro, end, answer = 0) {
     const { cam, scene, match, rigs } = this;
     const width = innerWidth,
-      height = innerHeight;
+      height = min(innerHeight, Math.round(innerWidth * 1.13));
     if (this.w !== width || this.h !== height) {
       this.r.setSize(width, height, false);
+      if (this.w) this.cz = cameraDistance(abs(match.players[0].x - match.players[1].x), width / height);
       cam.aspect = width / height;
       cam.updateProjectionMatrix();
       this.w = width;
@@ -443,11 +471,7 @@ export class World {
       dist = abs(a.x - b.x);
     const close = done ? ease(0.14, 1.68, end) : 0;
     const air = max(a.y, b.y) * (1 - close);
-    const cz = max(
-      5.23 + max(0, dist - 1.49) * 0.482,
-      5.1 + 2.27 * air,
-      (dist + 3.17) / (cam.aspect * 0.533),
-    );
+    const cz = cameraDistance(dist, cam.aspect, air);
     this.cx = blend(this.cx, mid * (1 - close), 1 - exp(-dt * 7));
     this.cz = blend(
       this.cz,
@@ -464,7 +488,7 @@ export class World {
     );
     cam.lookAt(this.cx, 1.1 + lift - 0.16 * close, 0);
     this.stage.update(t, dt);
-    rigs.forEach((rig, i) => pose(rig, match.players[i], t, dt, intro, end, match.winner === i));
+    rigs.forEach((rig, i) => pose(rig, match.players[i], t, dt, intro, end, match.winner === i, answer));
     scene.updateMatrixWorld();
     this.lights.update(rigs);
     this.fx.update(dt, match);

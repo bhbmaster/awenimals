@@ -45,7 +45,7 @@ The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all n
 - **Texture.** The editable scene for Kabosu uses a quadrant of a shared portrait sheet. Replace its face image with your own square WebP. Remap the head and ears to the **whole square** in the UV Editor. Project the front view and align the eyes, nose and ear tips. Check the profile for stray patches of background. The browser assigns the portrait at runtime.
 - **Motion.** Scrub the timeline markers in the `Choreography` action. The scene runs at 24 fps. Keep the frame range, keyframes and `timings` custom property on `Rig`. It maps each clip name to a start frame and duration in frames. For Clover, inspect `curl`, `wow`, `leap` and `orbit` as well as `guard`, `duck`, `hug` and `nap`. When changing a gesture, keep the paws planted through the windup and time the contact pose to the move.
 
-The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py) [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
+The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py), [individual proportions and limb landmarks](blender/conformation.py), [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
 
 To check the full coat, press **F12** in Blender. The dense `Guard coat`, `Cheek down` and `Studio floor` objects are hidden in the viewport to keep posing responsive. The web version grows lightweight guard hairs directly from the moving skin. Moo Deng uses a wet skin shader.
 
@@ -74,6 +74,9 @@ Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the ori
   portrait: 'clover.webp',
   eyes: [273, 277, 438, 267, 31, 22],
   style: 'All-rounder',
+  physics: { jump: 1.04, airControl: 1.03, gravity: 1, weight: 1, dash: 1.08 },
+  tactics: { guard: 0.95, jump: 1.2, retreat: 0.8 },
+  combo: { name: 'Couch Flip', keys: ['light', 'light', 'ultimate', 'up', 'light', 'heavy'], cost: 100 },
   color: '#83ecca',
   speed: 3.5,
   power: 1,
@@ -88,6 +91,11 @@ Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the ori
 - `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder.
 - `eyes` controls blinking and sleep. Enter each eye center in viewer order, left x, left y, right x, right y, then one eye’s horizontal and vertical radii. Measure from the top left on a 627 × 627 grid. For a larger square, multiply every measurement by 627 divided by the image width.
 - `move` is the displayed name of the signature move. `kind` chooses its behavior. Reusing a built-in kind gives the new pet that fighter’s skill, enhanced skill and enhanced special through [src/moves.js](src/moves.js). Match the kind to the rig you adapted. Clover uses Kabosu’s `leap`, so the corresponding clips are already present.
+
+- Optional `physics` values multiply jump speed, air steering, gravity, weight and dash speed. Start each at 1. Heavier pets travel less on impact. Optional `tactics` control the CPU’s willingness to guard, jump or retreat.
+- `combo` supplies the highlighted entry in **Combos** and the sequence the CPU attempts. Use `light`, `heavy`, `skill`, `special` and `up` for normal inputs. Use `tech`, `ultimate` and `upper` for enhanced skill, enhanced special and crouching heavy. List the total cost and test that every hit connects using [the combo tests](tests/routes.test.js).
+- For a unique ability, add a `trait` with `name` and `description` and register a matching ID in [src/traits.js](src/traits.js). Use the jump, land, guard, evade, parry, start, hit or tick events. Keep any state on the individual fighter and cover interruption and expiry in [the trait tests](tests/traits.test.js).
+- Add an optional short CC0 pet call following the [audio guide](audio/README.md). Name the WAV after the fighter ID.
 
 For unique moves, add a matching entry in [src/moves.js](src/moves.js) in roster order. New signature behaviors need matching rules in [src/combat.js](src/combat.js). Keep move names consistent with the Blender timeline and add any custom rendering in [src/fx.js](src/fx.js). The [combat tests](tests/combat.test.js) exercise every roster entry.
 
@@ -107,7 +115,7 @@ The last command in the block opens the game on a Mac. On other systems open `di
 - Press **C** to see the move list. Test **I**, **L**, **Shift + I** and **Shift + L**. Confirm that **S** ducks and **Space** guards.
 - Play through a win, a loss and a rematch. Watch the final cuddle from both sides and check that the sleeping pet’s eyes close.
 
-Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Use artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, recordings and source footage out of the repository and pull request. A public reference link is enough.
+Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Use artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
 
 Stage the new files and any intentional source edits. Leave generated changes to the template fighter, editable Blender files, build output and dependencies out of the commit.
 

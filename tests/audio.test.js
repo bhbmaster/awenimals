@@ -1,0 +1,189 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { pets } from '../src/pets.js';
+import { Soundtrack } from '../src/audio.js';
+
+const dir = new URL('../audio/', import.meta.url);
+const read = (file) => readFileSync(new URL(file, dir));
+const clips = readdirSync(dir).filter((f) => f.endsWith('.wav'));
+const voices = Object.fromEntries(
+  clips.map((f) => [f.slice(0, -4), read(f).subarray(44).toString('base64')]),
+);
+
+test('every original pet has an individual call and Micky has a full four-second purr', () => {
+  const calls = pets.slice(0, 9).map(({ id }) => voices[id]);
+  assert.ok(calls.every(Boolean));
+  assert.equal(new Set(calls).size, 9);
+  assert.equal(read('purr.wav').length - 44, 24000 * 2 * 4);
+});
+
+test('audio credits cover every file and PCM edits have clean endpoints and headroom', () => {
+  const credits = read('README.md').toString();
+  for (const file of clips) {
+    const data = read(file);
+    assert.ok(credits.includes('`' + file + '`'), file);
+    assert.equal(data.toString('ascii', 8, 16), 'WAVEfmt ', file);
+    assert.equal(data.readUInt16LE(20), 1, file);
+    assert.equal(data.readUInt16LE(22), 1, file);
+    assert.equal(data.readUInt32LE(24), 24000, file);
+    assert.equal(data.readUInt16LE(34), 16, file);
+    assert.equal(data.toString('ascii', 36, 40), 'data', file);
+    assert.equal(data.readUInt32LE(40), data.length - 44, file);
+    assert.ok(Math.abs(data.readInt16LE(44)) < 64, file);
+    assert.ok(Math.abs(data.readInt16LE(data.length - 2)) < 64, file);
+    let peak = 0;
+    for (let i = 44; i < data.length; i += 2) peak = Math.max(peak, Math.abs(data.readInt16LE(i)));
+    assert.ok(peak > 3000 && peak < 32000, file);
+  }
+});
+
+// Only emulate the nodes used for PCM calls. Web Audio timing is in seconds.
+function samplePlayer(pack = voices) {
+  const s = new Soundtrack(pack);
+  const starts = [];
+  s.ctx = {
+    currentTime: 0,
+    createBuffer(channels, frames, rate) {
+      const samples = new Float32Array(frames);
+      assert.equal(channels, 1);
+      return { duration: frames / rate, getChannelData: () => samples };
+    },
+    createBufferSource: () => ({
+      playbackRate: {},
+      connect: (out) => out,
+      start(t) {
+        const name = [...s.buffers.keys()].find((key) => s.buffers.get(key) === this.buffer);
+        starts.push({ name, t, end: t + this.buffer.duration / this.playbackRate.value });
+      },
+      stop() {},
+    }),
+    createGain: () => ({
+      gain: {
+        setValueAtTime() {},
+        linearRampToValueAtTime() {},
+        setTargetAtTime(value) {
+          this.value = value;
+        },
+      },
+      connect: (out) => out,
+    }),
+  };
+  s.master = s.ctx.createGain();
+  s._note = s._score = () => {};
+  s.mode = 'fight';
+  s.commentary = true;
+  return { s, starts };
+}
+
+test('PCM decoder preserves signs, reuses buffers and accepts pets with no sample', () => {
+  const { s } = samplePlayer({ sample: Buffer.from([0, 128, 0, 0, 255, 127]).toString('base64') });
+  assert.equal(s._voice(0, 'sample'), true);
+  const clip = s.buffers.get('sample');
+  assert.deepEqual([...clip.getChannelData(0)], [-1, 0, 32767 / 32768]);
+  s._voice(1, 'sample');
+  assert.equal(s.buffers.get('sample'), clip);
+  let played = false;
+  s._note = () => {
+    played = true;
+  };
+  s._call(2, 8);
+  assert.equal(played, true);
+});
+
+test('Long Look waits for the speaker to finish and keeps repeated pokes out of the reply', () => {
+  const { s, starts } = samplePlayer();
+  s.play('peek', 0);
+  s.ctx.currentTime = 0.48;
+  assert.equal(s.answerPhase(), 0);
+  s.play('peek', 0);
+  assert.deepEqual(
+    starts.map((v) => v.name),
+    ['call-winston', 'winstony'],
+  );
+  assert.ok(starts[1].t > starts[0].end && starts[1].t < starts[0].end + 0.2);
+  s.ctx.currentTime = (starts[1].t + starts[1].end) / 2;
+  assert.ok(Math.abs(s.answerPhase() - 0.5) < 0.0001);
+  s.ctx.currentTime = 2;
+  assert.equal(s.answerPhase(), 0);
+  s.play('peek', 0);
+  assert.equal(starts.at(-1).name, 'honk');
+  s.ctx.currentTime = 11;
+  s.play('peek', 0);
+  assert.equal(starts.at(-2).name, 'call-hey');
+});
+
+test('Winstony gets alternating, spaced replies during a fight only', () => {
+  const { s, starts } = samplePlayer();
+  s.setMode('select');
+  s.play('quiet', 0);
+  s.setMode('fight');
+  s.ctx.currentTime = 1;
+  s.play('quiet', 8);
+  for (const [i, id] of ['quiet', 'loud', 'echo', 'nova'].entries()) {
+    s.ctx.currentTime = 2 + i * 30;
+    s.play(id, 0);
+    s.ctx.currentTime += 9;
+    s.play('quiet', 0);
+    s.ctx.currentTime += 2;
+    s.play(id, 0);
+  }
+  const lines = starts.filter((v) => v.name.startsWith('call-')).map((v) => v.name);
+  assert.deepEqual(lines, [
+    'call-ask',
+    'call-heard',
+    'call-now',
+    'call-tell',
+    'call-turkey',
+    'call-bird',
+    'call-whoa',
+    'call-tell',
+  ]);
+});
+
+test('mute, pause and finish silence scheduled speech and responses', () => {
+  for (const mode of ['mute', 'pause', 'win']) {
+    const { s } = samplePlayer();
+    s.play('peek', 0);
+    s.ctx.currentTime = 1;
+    assert.ok(s.answerPhase() > 0);
+    const bus = s.ringside;
+    if (mode === 'mute') s.setMuted(true);
+    else s.setMode(mode);
+    assert.equal(bus.gain.value, 0);
+    assert.equal(s.ringside, null);
+    assert.equal(s.answerPhase(), 0);
+  }
+});
+
+test('speaker switch persists separately, works without storage and leaves pet calls enabled', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const storage = new Map();
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    });
+    const { s, starts } = samplePlayer();
+    s.play('loud', 0);
+    const bus = s.ringside;
+    s.setCommentary(false);
+    assert.equal(bus.gain.value, 0);
+    assert.equal(new Soundtrack().commentary, false);
+    s.ctx.currentTime = 12;
+    s.play('peek', 0);
+    assert.equal(starts.at(-1).name, 'honk');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw Error();
+      },
+    });
+    const offline = new Soundtrack();
+    offline.setCommentary(false);
+    assert.equal(offline.commentary, false);
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete globalThis.localStorage;
+  }
+});

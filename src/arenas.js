@@ -217,17 +217,45 @@ function studio(group, seed) {
       painter(c);
       grain(c, rand, 5);
     });
-    plane(tex, 0, 1.65, -42, 88, 38.4, { fog: false });
+    // Preserve the center of the painted skyline and continue it at the
+    // margins of ultrawide monitors.
+    tex.wrapS = THREE.MirroredRepeatWrapping;
+    tex.repeat.x = 2;
+    tex.offset.x = -0.5;
+    plane(tex, 0, 1.65, -42, 176, 38.4, { fog: false });
   }
-  function surface(painter, noise = 11) {
+  // Only repeat the near edge of a floor texture. This preserves the single
+  // central emblem, shoreline or shadow in the playable area at any zoom.
+  function floor(map, width, depth, z, y, band = 1.06) {
+    map.wrapS = THREE.MirroredRepeatWrapping;
+    const geometry = new THREE.PlaneGeometry(54, depth, 1, 21);
+    const { position, uv } = geometry.attributes;
+    const colors = [];
+    for (let i = 0; i < position.count; i++) {
+      const row = Math.floor(i / 2);
+      const d = row === 0 ? -depth / 2 : depth / 2 + (row - 1) * band;
+      position.setY(i, -d);
+      uv.setXY(i, position.getX(i) / width + 0.5, row === 0 ? 1 : (((row - 1) % 2) * band) / depth);
+      const tone = 1 - 0.62 * THREE.MathUtils.smoothstep(d, depth / 2, depth / 2 + 12);
+      colors.push(tone, tone, tone);
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, vertexColors: true }));
+    mesh.rotation.x = -PI / 2;
+    mesh.position.set(0, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  function surface(painter, noise = 11, extend = true) {
     const map = paint(2160, 720, (c, w, h) => {
       c.translate(1080, 360);
       painter(c);
       grain(c, rand, noise);
     });
-    const floor = plane(map, 0, 0, 0, 18, 6);
-    floor.rotation.x = -PI / 2;
-    return floor;
+    if (extend) return floor(map, 18, 6, 0, 0);
+    const rug = plane(map, 0, 0, 0, 18, 6);
+    rug.rotation.x = -PI / 2;
+    return rug;
   }
   function particles(mode, n) {
     const petals = mode === 'petals',
@@ -312,6 +340,7 @@ function studio(group, seed) {
     shadow,
     sky,
     surface,
+    floor,
     particles,
     finish,
   };
@@ -488,15 +517,15 @@ function neon(s) {
   lightTrain(1.2, -6.3, 1, '#3df5ff');
   lightTrain(1.5, -5.4, -1, '#ffc5fb');
   // Silhouette rail with cyan runway markers and pulsing edge lamps.
-  for (let j = -8; j <= 8; j++) {
+  for (let j = -19; j <= 19; j++) {
     box('#0b0d20', j, -0.055, -2.3, 0.11, 1.2, 0.11);
     box('#4e526d', j, 0.49, -2.3, 0.13, 0.09, 0.15);
     box('#86ecff', j, 0.53, -2.21, 0.08, 0.045, 0.02, true);
-    if (j % 2 === 0) glow(j, 0.53, -2.18, '#4698ff', 0.86, 0.4, 0.6);
+    if (j % 2 === 0 && Math.abs(j) <= 10) glow(j, 0.53, -2.18, '#4698ff', 0.86, 0.4, 0.6);
     box('#0a0a20', j, 0.06, -2.3, 0.96, 0.16, 0.26);
     box(j < 0 ? '#ff4998' : '#22cbff', j, 0.104, -2.148, 0.85, 0.033, 0.026, true);
   }
-  for (const y of [0.2, 0.32, 0.49]) box('#0a112d', 0, y, -2.3, 17, y === 0.49 ? 0.055 : 0.016, 0.04);
+  for (const y of [0.2, 0.32, 0.49]) box('#0a112d', 0, y, -2.3, 39, y === 0.49 ? 0.055 : 0.016, 0.04);
   surface((c) => {
     c.fillStyle = gradient(c.createLinearGradient(-800, 0, 800, 0), [
       [0, '#1b1a3e'],
@@ -730,9 +759,9 @@ function shrine(s) {
   tree(1, -4.14, -0.18, -2.46, 1.18);
   tree(-1, 4.38, -0.2, -2.8, 1.18);
   // Bridge rail, brass caps and ribbed lanterns.
-  for (const y of [0.18, 0.49]) box(red, 0, y, -2.17, 16, y > 0.2 ? 0.095 : 0.067, 0.13);
-  box(ink, 0, 0.55, -2.17, 16, 0.051, 0.166);
-  for (let i = -8; i <= 8; i++) {
+  for (const y of [0.18, 0.49]) box(red, 0, y, -2.17, 39, y > 0.2 ? 0.095 : 0.067, 0.13);
+  box(ink, 0, 0.55, -2.17, 39, 0.051, 0.166);
+  for (let i = -14; i <= 14; i++) {
     const x = i * 1.42;
     box(red, x, 0.27, -2.17, 0.128, 0.77, 0.131);
     box(ink, x, 0.67, -2.17, 0.167, 0.085, 0.169);
@@ -831,9 +860,17 @@ function home(s) {
     light(c, 621, 276, 462, '#ffe695c9');
     grain(c, rand, 10);
   });
-  plane(wall, 0, 3, -6, 17, 6);
-  box('#dca366', 0, 0.19, -5.95, 17, 0.38, 0.14);
-  box('#f8e2aa', 0, 0.387, -5.87, 17, 0.066, 0.156);
+  wall.wrapS = THREE.MirroredRepeatWrapping;
+  wall.repeat.x = 3;
+  wall.offset.x = -1;
+  plane(wall, 0, 3, -6, 51, 6);
+  box('#dca366', 0, 0.19, -5.95, 51, 0.38, 0.14);
+  box('#f8e2aa', 0, 0.387, -5.87, 51, 0.066, 0.156);
+  // Crown molding and exposed joists enter frame on a wide retreat.
+  box('#f6d597', 0, 5.92, -5.94, 51, 0.18, 0.23);
+  box('#a57e50', 0, 5.82, -5.88, 51, 0.05, 0.27);
+  box('#b59578', 0, 6.09, 10, 51, 0.19, 33, true);
+  for (let i = -8; i <= 8; i++) box('#654833', 3 * i, 5.93, 10, 0.193, 0.17, 33, true);
   const outside = paint(720, 720, (c) => {
     c.fillStyle = gradient(c.createLinearGradient(0, 0, 0, 720), [
       [0, '#72b4c9'],
@@ -959,7 +996,7 @@ function home(s) {
     light(c, 562, 239, 326, '#f9c768c2');
     grain(c, rand, 13);
   });
-  plane(boards, 0, -0.012, -1.8, 17, 9.6).rotation.x = -PI / 2;
+  s.floor(boards, 17, 9.6, -1.8, -0.012, 2.1);
   // Plush velvet sofa with welt seams and overstuffed cushions.
   const teal = '#2d6669',
     deep = '#1f3f4a',
@@ -1079,7 +1116,7 @@ function home(s) {
       poly(c, '#ffd97037', x - 196, -320, x - 65, -320, x + 178, 211, x + 42, 211);
     }
     c.globalCompositeOperation = 'source-over';
-  }, 25).material.alphaTest = 0.45;
+  }, 25, false).material.alphaTest = 0.45;
   function yarn(x, z, r, col) {
     const ball = paint(384, 256, (c) => {
       c.fillStyle = col;
@@ -1113,13 +1150,35 @@ function home(s) {
     const pos = (t) => V(-2.94 + t * 1.62, 0.021, -1.36 + 0.213 * sin(t * TAU * 1.38));
     pole('#9e3545', pos(i / 37), pos((i + 1) / 37), 0.021);
   }
+  // A floor lamp and a sisal cat tower frame the corners of the room.
+  shadow(6.65, -4.5, 2.45, 1.56, 0.84, -0.006);
+  cyl('#593b2d', 6.65, 0.07, -4.5, 0.52, 0.15, 0.35, 24);
+  cyl('#ac6c38', 6.65, 1.76, -4.5, 0.054, 3.42);
+  sph('#7a4327', 6.65, 3.34, -4.5, 0.17, 0.23, 0.17);
+  cyl('#ffda87', 6.65, 3.86, -4.5, 0.84, 1.09, 0.52, 24, true);
+  for (const i of [-1, 1])
+    cyl('#af603a', 6.65, 3.86 + 0.528 * i, -4.5, 0.69 - i * 0.16, 0.058, undefined, 24);
+  glow(6.65, 3.72, -4.2, '#ffb564', 4.15, 4.15, 0.37);
+  shadow(-7.2, -4, 4.8, 1.98, 0.76, -0.006);
+  cushion('#8d5340', -7.2, 0.116, -4, 2.32, 0.226, 1.44, 0.085);
+  for (const [x, h] of [
+    [-7.7, 2.98],
+    [-6.62, 1.54],
+  ]) {
+    cyl('#c79460', x, h * 0.5, -4, 0.177, h);
+    for (let y = 0.25; y < h; y += 0.117) cyl('#af7546', x, y, -4, 0.183, 0.036);
+    cushion('#864438', x, h, -4, 1.49, 0.21, 1.42, 0.101);
+    cushion('#e4ad76', x, h + 0.124, -4, 1.43, 0.17, 1.37, 0.084);
+  }
+  cyl('#694234', -7.17, 2.56, -3.67, 0.024, 0.74);
+  sph('#b94031', -7.17, 2.18, -3.67, 0.163);
   s.particles('dust', 190);
   return ['#83584c', new THREE.FogExp2('#e1965a', 0.037)];
 }
 // Surface ripples, the line of moonlight, and a moving band of glowing shore foam.
 // Coordinates are in world units to keep the shimmer fixed as the camera trucks.
 function ocean(s) {
-  const g = new THREE.PlaneGeometry(52, 33);
+  const g = new THREE.PlaneGeometry(120, 33);
   const mat = new THREE.ShaderMaterial({
     uniforms: { clock: { value: 0 } },
     vertexShader: `
@@ -1467,7 +1526,8 @@ function cove(s) {
       [0.21, '#15a49f'],
       [0.33, '#6e96a1'],
       [0.46, '#9b817b'],
-      [1, '#5b4051'],
+      [0.809, '#644952'],
+      [1, '#644952'],
     ]);
     c.fillRect(-1080, -360, 2160, 720);
     light(c, 317, -132, 283, '#ff9731cf');
@@ -1508,16 +1568,32 @@ function cove(s) {
   return ['#18194d', new THREE.FogExp2('#28589c', 0.041)];
 }
 
+// Keep the atmospheric haze anchored to the far scenery as the camera retreats.
+function stageFog(shader) {
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <fog_vertex>',
+    `#include <fog_vertex>
+     #ifdef USE_FOG
+       vFogDepth = max(0.,vFogDepth-max(0.,cameraPosition.z-7.5));
+     #endif`,
+  );
+}
+
 export function makeArena(index) {
   const group = new THREE.Group();
   group.name = stages[index].name;
   const s = studio(group, 1337 + index);
   const [color, fog] = [neon, shrine, home, cove, spring][index](s);
+  const update = s.finish();
+  if (fog)
+    group.traverse((o) => {
+      if (o.material?.fog) o.material.onBeforeCompile = stageFog;
+    });
   return {
     group,
     background: new THREE.Color(color),
     fog,
-    update: s.finish(),
+    update,
     dispose() {
       const resources = new Set();
       group.traverse((o) => {

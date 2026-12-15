@@ -1,6 +1,10 @@
 // Fixed-step match simulation. The renderer, sound and input never decide hits.
 import { pets } from './pets.js';
 import { moves } from './moves.js';
+import { trait } from './traits.js';
+export const EDGE = 5.1;
+export const MAX_GAP = 7.8;
+export const START_GAP = 3.72;
 export const STEP = 1 / 120;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const r = Math.random;
@@ -73,7 +77,13 @@ function player(id, side) {
     id,
     pet: pets[id],
     side,
-    x: side === 0 ? -1.52 : 1.52,
+    x: (side - 0.5) * START_GAP,
+    physics: pets[id].physics ?? {},
+    traitTime: 0,
+    traitLabel: '',
+    flip: 0,
+    flipAge: 0,
+    flipDuration: 0,
     dir: side === 0 ? 1 : -1,
     y: 0,
     vy: 0,
@@ -110,6 +120,7 @@ function player(id, side) {
     slip: 0,
     hold: 0,
     follow: 0,
+    route: null,
     purr: 0,
     healAt: 0,
   };
@@ -140,7 +151,7 @@ export class Match {
         !p.dash &&
         !p.guard
       ) {
-        p.vx = 6.9 * d;
+        p.vx = 6.9 * d * (p.physics.dash ?? 1);
         p.dash = 0.18;
         p.tap = -1;
         this.emit('dash', p);
@@ -155,14 +166,20 @@ export class Match {
         p.queue.push({ action, modifier, down, expires: this.time + 0.33 + 0.12 * p.queue.length });
     }
   }
-  attack(p, { action, modifier, down }) {
+  attack(p, { action, modifier, down }, axis = 0) {
     const m = p.move;
     if (p.charge || p.stun || (m && !canCancel(m, action))) return false;
     const air = p.y > 0.03 || p.vy > 0.2;
     if (action === 'up') {
       if (air && !p.airHop) return true;
       if (air) p.airHop = false;
-      p.vy = m && launches(m.name) ? 6.63 : 6.26;
+      p.vy = (m && launches(m.name) ? 6.63 : 6.26) * (p.physics.jump ?? 1);
+      if (p.pet.id === 'emmy' && (air || modifier)) {
+        p.flip = axis * p.dir < 0 ? -1 : 1;
+        p.flipAge = 0;
+        p.flipDuration = (2 * p.vy) / (19.6 * (p.physics.gravity ?? 1));
+      }
+      trait('jump', p, this.players[1 - p.side], { air });
       p.move = null;
       this.emit('jump', p);
       return true;
@@ -205,6 +222,8 @@ export class Match {
     p.charge = 0;
     p.meter = Math.max(0, p.meter - moveCost(name));
     p.move = { name, start, dur, age: 0, landed: false, n: 0, boost: false };
+    p.flip = 0;
+    trait('start', p, this.players[1 - p.side], { name });
     if (spec?.hop) p.vy = spec.hop;
     if (name === 'dive') p.vy = -4;
     if (['jab', 'cross', 'heavy', 'upper', 'slap', 'dive', 'air', 'breaker'].includes(name))
@@ -228,6 +247,7 @@ export class Match {
       if (b.evade) {
         b.evade = 0;
         b.meter = Math.min(100, b.meter + 12);
+        trait('evade', b, p);
         this.emit('evade', b);
       }
       if (m.shot) m.slipped = true;
@@ -237,6 +257,7 @@ export class Match {
       b.move.boost = true;
       b.move.age = b.move.start - 0.097;
       b.meter = Math.min(100, b.meter + 14);
+      trait('parry', b, p);
       this.emit('parry', b);
       b.parry = 0.28;
       return true;
@@ -247,7 +268,7 @@ export class Match {
       b.vx = loaf(b) ? 0 : p.dir * (just ? 0.16 : 1.55);
       if (just) {
         b.parry = 0.32;
-        b.meter = b.pet.kind === 'nova' ? 100 : Math.min(100, b.meter + 42);
+        b.meter = Math.min(100, b.meter + 42);
         if (!m.shot) {
           p.stun = 0.38;
           p.move = null;
@@ -256,6 +277,7 @@ export class Match {
       } else b.meter = Math.min(100, b.meter + 7);
       if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - 2);
       this.freeze = just ? 0.072 : 0.037;
+      trait(just ? 'parry' : 'guard', b, p);
       this.emit(just ? 'parry' : 'block', b);
       return true;
     }
@@ -266,6 +288,7 @@ export class Match {
       b.guard = b.duck = false;
       b.evade = 0;
       b.dash = 0;
+      b.flip = 0;
     }
     const continuing = b.hitAgo < 0.67 && p.combo > 0;
     p.combo = continuing ? p.combo + 1 : 1;
@@ -306,13 +329,28 @@ export class Match {
         b.vx = facing * 8.65;
         b.vy = 4.41;
       }
+      b.vx /= b.physics.weight ?? 1;
+      b.vy /= Math.sqrt(b.physics.weight ?? 1);
     }
+    trait('hit', p, b, { name, m, damage, continuing });
     // A projectile in flight can connect while its owner is still stunned.
     m.landed = true;
     m.lastHit = m.age;
     this.freeze = pow >= 12 ? 0.082 : 0.043;
     this.emit('hit', b, { name, damage, power: pow, by: p });
     return true;
+  }
+  // Commit to one input at a time. A blocked opener, interruption, or
+  // whiff ends the attempt and leaves the CPU in normal recovery.
+  nextLink(p) {
+    const key = p.route.shift();
+    if (key === 'up') p.want = p.dir;
+    if (key === 'tech') this.cmd('skill', p.side, true);
+    else if (key === 'ultimate') this.cmd('special', p.side, true);
+    else if (key === 'upper') this.cmd('heavy', p.side, false, true);
+    else this.cmd(key, p.side);
+    p.routeJump = key === 'up';
+    if (!p.route.length) p.route = null;
   }
   cpu(a, b, dt) {
     const lv = this.level;
@@ -321,6 +359,19 @@ export class Match {
     a.def -= dt;
     a.slip -= dt;
     a.hold -= dt;
+    const pref = a.pet.tactics ?? { guard: 1, jump: 1, retreat: 1 };
+    // A hit can arrive between a confirmed opener and processing the
+    // buffered follow-up, even after the last link has left the route.
+    if (a.stun) {
+      a.route = null;
+      a.follow = 0;
+      a.queue.length = 0;
+    }
+    if (a.route && !a.queue.length) {
+      const m = a.move;
+      if (!m && !(a.routeJump && a.vy > 0)) a.route = null;
+      else if (!m || (m.landed && m.n >= (props[m.name]?.hits ?? 1))) this.nextLink(a);
+    }
     if (a.brain <= 0 && !a.move && !a.stun && !a.charge && !a.queue.length) {
       a.brain = 0.19 + r() * 0.26 + (2 - lv) * 0.119;
       a.want = 0;
@@ -328,15 +379,34 @@ export class Match {
       const kit = moves[a.id];
       const danger = b.move || b.charge || this.shots.some((s) => s.p === b);
       const enhanced = a.meter >= 25 && r() < 0.1 + lv * 0.08;
-      if (danger && r() < 0.13 + 0.2 * lv && a.y < 0.04) {
+      if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger) {
+        // Moo can finish the jump for a push instead of always diving.
+        a.want = dist > 1.6 ? a.dir : 0;
+        a.brain = 0.17;
+      } else if (danger && r() < (0.13 + 0.18 * lv) * pref.guard && a.y < 0.04) {
         if (r() < 0.27 && !a.evadeCD) a.slip = 0.16;
         else a.def = 0.22 + r() * 0.35;
+      } else if (
+        a.pet.combo &&
+        dist < 1.44 &&
+        !a.y &&
+        !b.y &&
+        a.meter >= a.pet.combo.cost &&
+        r() < 0.033 + 0.091 * lv
+      ) {
+        a.route = [...a.pet.combo.keys];
+        this.nextLink(a);
+      } else if (a.pet.id === 'grumpy' && a.traitTime > 0 && dist < 1.85 && r() < 0.64) {
+        this.cmd('heavy', a.side);
+      } else if (a.pet.id === 'kabosu' && a.traitTime > 0 && dist > 1.65) {
+        a.want = a.dir;
+        this.cmd('up', a.side);
       } else if (a.pet.kind === 'pop' && dist > 2 && a.meter >= 50 && r() < 0.16) {
         // Pop Cat works best at a distance. A ducking rival can slip the
         // high barrage so mix in the low bounce.
         if (a.meter < 100 || b.duck) this.cmd('skill', a.side, true);
         else this.cmd('special', a.side, r() < 0.35);
-      } else if (r() < 0.16 - 0.052 * lv) {
+      } else if (dist < 3.7 && r() < (0.16 - 0.052 * lv) * pref.retreat) {
         a.want = -a.dir;
       } else if (
         a.meter >= 100 &&
@@ -355,7 +425,12 @@ export class Match {
         a.follow = r() < 0.15 + lv * 0.23 ? 1 : 0;
       } else if (dist > 1.57) {
         a.want = a.dir;
-        if (b.y > 0.3 || r() < 0.068 * (lv + 1)) this.cmd('up', a.side);
+        if (b.y > 0.3 || r() < 0.068 * (lv + 1) * pref.jump) this.cmd('up', a.side, a.pet.id === 'emmy');
+        else if (dist > 4 && r() < 0.14 + lv * 0.12) {
+          const direction = a.dir > 0 ? 'right' : 'left';
+          this.cmd(direction, a.side);
+          this.cmd(direction, a.side);
+        }
       } else {
         this.cmd(r() < 0.45 ? 'heavy' : 'light', a.side, enhanced, b.duck || r() < 0.19);
         a.follow = r() < 0.17 + lv * 0.27 ? 2 : 0;
@@ -368,7 +443,7 @@ export class Match {
         a.follow--;
       }
     }
-    if (Math.abs(a.x) > 3.35 && a.want * a.x > 0) a.want = 0;
+    if (Math.abs(a.x) > EDGE - 0.35 && a.want * a.x > 0) a.want = 0;
     return { axis: a.want, guard: a.def > 0, down: a.slip > 0, special: a.hold > 0 };
   }
   prepare(p, b, i, dt) {
@@ -386,6 +461,7 @@ export class Match {
       p[k] = Math.max(0, p[k] - dt);
     p.meter = Math.min(100, p.meter + dt * 4);
     p.hitAgo += dt;
+    trait('tick', p, b, { dt });
     if (p.purr > 0 && this.time + 1e-8 >= p.healAt) {
       p.purr--;
       p.healAt += 0.25;
@@ -395,7 +471,7 @@ export class Match {
       }
     }
     if (!p.comboTime) p.combo = 0;
-    if (!p.move && !p.stun && Math.abs(b.x - p.x) > 0.08) p.dir = Math.sign(b.x - p.x);
+    if (!p.move && !p.flip && !p.stun && Math.abs(b.x - p.x) > 0.08) p.dir = Math.sign(b.x - p.x);
     if (p.charge) {
       p.charge += dt;
       if (!i.special || p.charge >= 0.47)
@@ -403,7 +479,7 @@ export class Match {
     }
     while (p.queue.length && p.queue[0].expires < this.time) p.queue.shift();
     const q = p.queue[0];
-    if (q && this.attack(p, q)) p.queue.shift();
+    if (q && this.attack(p, q, i.axis || 0)) p.queue.shift();
     const free = !p.stun && !p.move && !p.charge && !p.dash && p.y <= 0.01 && p.vy <= 0;
     p.guard = !!(i.guard && free);
     p.duck = !!(i.down && free && !p.guard);
@@ -416,7 +492,10 @@ export class Match {
     if (loaf(p)) p.vx = 0;
     p.guardTime = p.guard ? p.guardTime + dt : 0;
     const speed = p.move?.name === 'air' ? 0.9 : p.move ? 0.24 : p.duck ? 0.33 : 1;
-    p.walk = p.stun || p.guard || p.charge || p.dash ? 0 : (i.axis || 0) * p.pet.speed * speed;
+    p.walk =
+      p.stun || p.guard || p.charge || p.dash
+        ? 0
+        : (i.axis || 0) * p.pet.speed * speed * (p.y > 0 ? (p.physics.airControl ?? 1) : 1);
   }
   animateAttack(p, b, m, dt) {
     m.age += dt;
@@ -454,16 +533,21 @@ export class Match {
   }
   updatePlayer(p, b, dt) {
     if (p.move) this.animateAttack(p, b, p.move, dt);
-    p.x = clamp(p.x + (p.walk + p.vx) * dt, -3.68, 3.68);
+    p.x = clamp(p.x + (p.walk + p.vx) * dt, -EDGE, EDGE);
     if (!p.dash) p.vx *= Math.exp(-(p.y > 0.01 ? 3.3 : 7) * dt);
     const was = p.y;
-    p.vy -= 19.6 * dt;
+    if (p.flip) p.flipAge += dt;
+    p.vy -= 19.6 * (p.physics.gravity ?? 1) * dt;
     p.y += p.vy * dt;
     if (p.y < 0) {
       p.y = 0;
       p.vy = 0;
       p.airHop = true;
-      if (was > 0) this.emit('land', p);
+      p.flip = 0;
+      if (was > 0) {
+        trait('land', p, b);
+        this.emit('land', p);
+      }
     }
   }
   step(input, dt = STEP) {
@@ -484,12 +568,12 @@ export class Match {
     this.updatePlayer(b, p, dt);
     const dx = b.x - p.x,
       ad = Math.abs(dx);
-    if ((ad < 1.026 && Math.abs(b.y - p.y) < 0.87) || ad > 5.09) {
-      const adjust = Math.sign(dx || p.dir) * ((ad < 1.026 ? 1.026 : 5.09) - ad);
+    if ((ad < 1.026 && Math.abs(b.y - p.y) < 0.87) || ad > MAX_GAP) {
+      const adjust = Math.sign(dx || p.dir) * ((ad < 1.026 ? 1.026 : MAX_GAP) - ad);
       // A planted loaf stays put. The other fighter absorbs the separation.
       const share = loaf(p) ? 0 : loaf(b) ? 1 : 0.5;
-      p.x = clamp(p.x - adjust * share, -3.68, 3.68);
-      b.x = clamp(b.x + adjust * (1 - share), -3.68, 3.68);
+      p.x = clamp(p.x - adjust * share, -EDGE, EDGE);
+      b.x = clamp(b.x + adjust * (1 - share), -EDGE, EDGE);
     }
     this.shots = this.shots.filter((s) => {
       s.x += s.dir * 6.55 * dt;
@@ -497,8 +581,8 @@ export class Match {
       const other = s.p === p ? b : p;
       if (s.m.name === 'bubble') s.y = 0.42 + 0.31 * Math.abs(Math.sin(s.age * 14));
       return (
-        s.age < 0.96 &&
-        Math.abs(s.x) < 4.3 &&
+        s.age < 1.17 &&
+        Math.abs(s.x) < EDGE + 0.6 &&
         !(
           !s.m.slipped &&
           Math.abs(s.x - other.x) < 0.55 &&

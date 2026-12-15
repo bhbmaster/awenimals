@@ -6,7 +6,7 @@ const palettes = [
   [0xc7ccff, 0xffb079, 0xff7b71, 0.58, 0.65], // shrine
   [0xcde5ff, 0xffdfac, 0xffc372, 0.88, 0.44], // window
   [0x8ccfff, 0x74efff, 0xffad6f, 0.61, 0.52], // moonlight
-  [0xd6edff, 0xffe7b3, 0xffca76, 0.73, 0.35], // afternoon sun on the spring
+  [0xfff8ed, 0xffe3b7, 0xffd792, 0.73, 0.35], // afternoon sun on the spring
 ];
 
 // Main light color and intensity, in linear space after the sRGB conversion.
@@ -15,7 +15,7 @@ const keyLights = [
   [0xffd39c, 2.34],
   [0xffe1b8, 2.12],
   [0xd1eaff, 2.02],
-  [0xffe5bd, 2.44],
+  [0xffe4bd, 2.16],
 ];
 
 // WebGLRenderer selects lights per camera, not per mesh. On layer 1, use the
@@ -34,29 +34,51 @@ const studio = /* glsl */ `
   vec3 clearcoatRadiance = vec3(0.);
   vec3 petN = inverseTransformDirection(normal, viewMatrix);
   vec3 irradiance = mix(vec3(.49,.41,.53), vec3(1.12,1.21,1.41), .5 + .5*petN.y);
+  // A broad blue sky, warm ground reflection and soft frontal skylight.
+  // Diffuse fill wraps under the jaw. Keep direct highlights off the eyes.
+  vec3 daylight = mix(vec3(.79,.655,.53), vec3(1.32,1.45,1.66), .5+.5*petN.y);
+  daylight += vec3(.22,.215,.201)*max(0.,petN.z);
+  irradiance = mix(irradiance, daylight, petDaylight);
   IncidentLight lamp;
   lamp.visible = true;
   lamp.direction = mat3(viewMatrix) * petKeyDirection;
   lamp.color = petSun;
   RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   lamp.direction = mat3(viewMatrix) * normalize(vec3(.9,.2,.56));
-  lamp.color = petFill * .91;
+  lamp.color = petFill * mix(.91,.74,petDaylight);
   RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   lamp.direction = mat3(viewMatrix) * normalize(vec3(.69,.46,-.75));
-  lamp.color = petRim * 2.55;
+  lamp.color = petRim * mix(2.47,1.46,petDaylight);
   RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+`;
+
+// The eye locations and lid amount are shared with the expression shader.
+// The reflection moves a fraction of the iris radius as the animal turns.
+const catchlight = /* glsl */ `
+  {
+    vec2 at=(vMapUv-rectE.xy)/rectE.zw*627.;
+    vec2 iris=(at-(at.x<325.?centers.xy:centers.zw))/radiusE;
+    float shown=(1.-smoothstep(.03,.68,blink))*smoothstep(.042,.126,vLocalPet.z);
+    if(dot(iris,iris)<.93&&shown>.005) {
+      vec2 offset=iris+vec2(.227,.243)+normal.xy*vec2(.126,-.093);
+      float sun=exp(-dot(offset,offset)*76.);
+      vec2 strip=(offset-vec2(.045,.107))*vec2(2.,5.);
+      float sky=exp(-dot(strip,strip));
+      outgoingLight+=shown*(sun*.51*mix(vec3(1.),petEdge,.18)+sky*.082*petFill);
+    }
+  }
 `;
 
 const finish = /* glsl */ `
   {
   // Grazing highlights stay visible even on dark fur. Let the contact points
   // shade into the floor and roll off bright white coats before display.
-  float edge = pow(1. - saturate(dot(geometryViewDir,normal)), 2.45);
+  float edge = pow(1. - saturate(dot(geometryViewDir,normal)), 3.23);
   float above = cameraPosition.y - dot(viewMatrix[1].xyz, vViewPosition);
   vec3 glint = petEdge * saturate(dot(petN, vec3(-.88,.52,.02)))
              + petRim  * saturate(dot(petN, vec3( .86,.44,.02)));
-  outgoingLight += glint * edge * .52;
-  outgoingLight *= mix(.50, 1., smoothstep(0.,.32,above));
+  outgoingLight += glint * edge * mix(.407,.137,petDaylight);
+  outgoingLight *= mix(.53, 1., smoothstep(0.,.26,above));
   float top = max3(outgoingLight);
   if(top>.78) outgoingLight *= (1. - .22/(1.+(top-.78)/.22)) / top;
   }
@@ -255,6 +277,7 @@ export class Lighting {
       petFill: { value: new THREE.Color(fill) },
       petRim: { value: new THREE.Color(rim) },
       petEdge: { value: new THREE.Color(edge) },
+      petDaylight: { value: stageIndex === 4 ? 1 : 0 },
       petSun: { value: new THREE.Color(key).multiplyScalar(intensity) },
       petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };
@@ -289,11 +312,16 @@ export class Lighting {
       mat.onBeforeCompile = (shader, renderer) => {
         onBeforeCompile.call(mat, shader, renderer);
         Object.assign(shader.uniforms, this.uniforms);
+        const eyes =
+          shader.uniforms.centers &&
+          shader.uniforms.rectE &&
+          shader.uniforms.radiusE &&
+          shader.uniforms.blink;
         shader.fragmentShader =
-          'uniform vec3 petFill, petRim, petEdge, petSun, petKeyDirection;\n' +
+          'uniform vec3 petFill, petRim, petEdge, petSun, petKeyDirection; uniform float petDaylight;\n' +
           shader.fragmentShader
             .replace('#include <lights_fragment_begin>', studio)
-            .replace('#include <opaque_fragment>', finish);
+            .replace('#include <opaque_fragment>', (eyes ? catchlight : '') + finish);
       };
       mat.needsUpdate = true;
     }

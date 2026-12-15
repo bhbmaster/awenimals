@@ -1,5 +1,15 @@
-// All music and effects are synthesized locally. Call unlock() on a user gesture.
+// Recorded animal calls and a local Web Audio score. Unlock on a user gesture.
+import { pets } from './pets.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+const commentaryKey = 'meme-versus.commentary';
+// The speaker answers a honk, or calls for Winston to chirp back on Long Look.
+const replies = {
+  quiet: [0.34, 'ask', 'heard'],
+  loud: [0.56, 'now', 'tell'],
+  echo: [0.73, 'turkey', 'bird'],
+  peek: [0, 'winston', 'hey'],
+  nova: [0.79, 'whoa', 'tell'],
+};
 const chords = [
   // Bass, then close voicings of Dm9, Bbmaj7, Fmaj7, Cadd9, Gm7, A7.
   [38, 53, 57, 60, 64],
@@ -25,62 +35,23 @@ const tune = [
   [76, 73, 69, 61],
 ];
 
-// Original synthesized voice for Micky. Form the vowels with changing harmonics
-// and soft breath noise. The purr uses irregular pulses over two slow breaths.
-function mickyVoice(ctx, purring) {
-  const rate = 24000,
-    duration = purring ? 4 : 0.64;
-  const buffer = ctx.createBuffer(1, duration * rate, rate);
-  const samples = buffer.getChannelData(0);
-  const tau = Math.PI * 2,
-    sin = Math.sin;
-  let phase = 0,
-    air = 0,
-    chest = 0,
-    pulse = 1,
-    grain = 1;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate;
-    air += 0.16 * (Math.random() * 2 - 1 - air);
-    if (purring) {
-      const breath = sin(tau * (0.47 * t + 0.023 * sin(4.7 * t)));
-      const speed = (24.9 + 1.8 * breath + 0.84 * sin(9 * t) + 0.39 * sin(18.7 * t)) * grain;
-      phase += speed / rate;
-      if (phase >= 1) {
-        phase--;
-        pulse = 0.68 + Math.random() * 0.6;
-        grain = 0.927 + Math.random() * 0.144;
-      }
-      const shape = sin(Math.PI * phase) * Math.exp(-3.7 * phase) * 3.6;
-      const ripple = sin(tau * phase * 3.8) + 0.44 * sin(tau * phase * 7.6 + 0.6 * breath);
-      chest += 0.044 * (air - chest);
-      const rumble = 0.162 * ripple + 0.111 * sin(tau * phase * 2) + 0.59 * chest;
-      const volume = (0.13 + 0.84 * Math.abs(breath)) * Math.min(1, t * 8, (4 - t) * 3);
-      samples[i] = volume * (pulse * shape * (rumble + 0.105 * air) + 0.23 * chest);
-    } else {
-      const rise = Math.min(1, t / 0.19),
-        fall = Math.max(0, (t - 0.24) / 0.4);
-      const pitch = 382 + 371 * sin((rise * Math.PI) / 2) ** 2 - 426 * fall ** 1.44 + 8 * sin(52 * t);
-      phase += (tau * (pitch + 46 * air)) / rate;
-      const vowel = Math.max(0, sin((Math.PI * (t - 0.07)) / 0.48));
-      const tone =
-        sin(phase) +
-        (0.15 + 0.57 * vowel) * sin(phase * 2) +
-        0.51 * vowel * sin(phase * 3) +
-        0.14 * (1 - fall) * sin(4 * phase) +
-        0.13 * air;
-      const volume = Math.min(t * 11, 1, (duration - t) * 4.6);
-      samples[i] = 0.102 * tone * volume * (0.56 + 0.44 * vowel);
-    }
-  }
-  return buffer;
-}
-
 export class Soundtrack {
-  constructor() {
+  constructor(voices = globalThis.files?.voices) {
+    this.voices = voices;
+    this.buffers = new Map();
     this.mode = 'select';
     this.muted = false;
     this.last = {};
+    this.commentary = true;
+    this.nextReply = 0;
+    this.answerAt = 0;
+    this.answerEnd = 0;
+    this.replyIndex = {};
+    try {
+      this.commentary = globalThis.localStorage?.getItem(commentaryKey) !== 'false';
+    } catch {
+      // Some browsers block storage for local files.
+    }
   }
 
   unlock() {
@@ -122,6 +93,7 @@ export class Soundtrack {
   setMuted(on) {
     if (this.muted === !!on) return;
     this.muted = !!on;
+    if (this.muted) this._hush();
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(on ? 0 : 0.84, this.ctx.currentTime, 0.012);
     this._score();
@@ -129,8 +101,55 @@ export class Soundtrack {
 
   setMode(mode) {
     if (this.mode === mode) return;
+    this._hush();
     this.mode = mode;
     if (this.ctx) this._score();
+  }
+
+  setCommentary(on) {
+    this.commentary = !!on;
+    if (!this.commentary) this._hush();
+    try {
+      globalThis.localStorage?.setItem(commentaryKey, String(this.commentary));
+    } catch {
+      // Keep the selection for this session if writing is unavailable.
+    }
+  }
+
+  // Track only the cat's answering chirp, using the speaker clock where available.
+  answerPhase() {
+    if (!this.answerEnd || !this.commentary || this.muted || this.mode !== 'fight') return 0;
+    const now = this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime;
+    if (now < this.answerAt || now >= this.answerEnd) return 0;
+    return (now - this.answerAt) / (this.answerEnd - this.answerAt);
+  }
+
+  _hush() {
+    if (!this.ringside) return;
+    this.ringside.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
+    this.ringside = null;
+    this.answerEnd = 0;
+  }
+
+  _reply(t, id) {
+    if (!this.commentary || this.mode !== 'fight' || t < this.nextReply) return;
+    const [delay, first, second] = replies[id];
+    let line = this.replyIndex[id] || first;
+    if (line === this.lastReply) line = line === first ? second : first;
+    const bus = this.ctx.createGain();
+    if (!this._voice(t + delay, 'call-' + line, 1, 0.34, 0, bus)) return;
+    if (id === 'peek') {
+      const answer = t + this.buffers.get('call-' + line).duration + 0.03;
+      if (this._voice(answer, 'winstony', 1.12, 0.54, 0, bus)) {
+        this.answerAt = answer;
+        this.answerEnd = answer + this.buffers.get('winstony').duration / 1.12;
+      }
+    }
+    bus.connect(this.master);
+    this.ringside = bus;
+    this.nextReply = t + 10;
+    this.lastReply = line;
+    this.replyIndex[id] = line === first ? second : first;
   }
 
   // Use the audio clock for note timing. Replace the entire backing track bus
@@ -230,14 +249,7 @@ export class Soundtrack {
     if (fight) {
       if (beat % 2 === 0) {
         const index = [1, 2, 3, 4, 3, 2, 4, 2][beat / 2];
-        n(
-          'keys',
-          hz(chord[index] + (bar % 4 === 3 ? 12 : 0)),
-          s * 2.7,
-          0.07,
-          0.008,
-          beat % 4 ? 0.3 : -0.3,
-        );
+        n('keys', hz(chord[index] + (bar % 4 === 3 ? 12 : 0)), s * 2.7, 0.07, 0.008, beat % 4 ? 0.3 : -0.3);
       }
     } else {
       const i = [0, 3, 7, 10].indexOf(beat);
@@ -248,12 +260,24 @@ export class Soundtrack {
     }
   }
 
-  // Reuse the two synthesized voices. Short takes fade down before stopping.
-  _voice(t, purr, rate = 1, level = 1, length = 0) {
+  // The offline packer stores little-endian 24 kHz mono PCM. Decode each
+  // clip once into a reusable buffer, even if a pet calls during selection.
+  _voice(t, name, rate = 1, level = 0.57, length = 0, bus = this.master) {
+    let buffer = this.buffers.get(name);
+    if (!buffer) {
+      const packed = this.voices?.[name];
+      if (typeof packed !== 'string') return false;
+      const raw = atob(packed);
+      buffer = this.ctx.createBuffer(1, raw.length / 2, 24000);
+      const out = buffer.getChannelData(0);
+      for (let i = 0, j = 0; i < out.length; i++, j += 2) {
+        const sample = raw.charCodeAt(j) | (raw.charCodeAt(j + 1) << 8);
+        out[i] = (sample >= 32768 ? sample - 65536 : sample) / 32768;
+      }
+      this.buffers.set(name, buffer);
+    }
     const source = this.ctx.createBufferSource();
-    source.buffer = purr
-      ? (this.purrBuffer ??= mickyVoice(this.ctx, true))
-      : (this.meowBuffer ??= mickyVoice(this.ctx, false));
+    source.buffer = buffer;
     source.playbackRate.value = rate;
     const gain = this.ctx.createGain();
     gain.gain.value = level;
@@ -261,55 +285,15 @@ export class Soundtrack {
       gain.gain.setValueAtTime(level, t + length * 0.65);
       gain.gain.linearRampToValueAtTime(0, t + length);
     }
-    source.connect(gain).connect(this.master);
+    source.connect(gain).connect(bus);
     source.start(t);
     if (length) source.stop(t + length + 0.002);
+    return true;
   }
 
-  // Short character calls, in roster order. Pitch and formants distinguish
-  // Winstony's honk, Emmy's yip, Bender's question, and the other voices.
   _call(t, variant) {
-    const n = (delay, ...args) => this._note(this.master, t + delay, ...args);
-    switch (variant) {
-      case 0:
-        n(0, 'reed', [268, 404, 372, 290], 0.24, 0.14, 0.026);
-        n(0.055, 'reed', [398, 378, 302], 0.2, 0.057, 0.012);
-        break;
-      case 1:
-        n(0, 'reed', [460, 730, 356], 0.117, 0.119);
-        n(0.128, 'reed', [585, 813, 341], 0.14, 0.104);
-        break;
-      case 2:
-        n(0, 'noise', [880, 2100], 0.1, 0.09);
-        n(0.025, 'purr', [214, 185, 272, 395, 462], 0.26, 0.176, 0.092);
-        break;
-      case 3:
-        n(0, 'noise', [1520, 540], 0.19, 0.125);
-        n(0.01, 'purr', [277, 370, 188, 94], 0.25, 0.17, 0.016);
-        break;
-      case 4:
-        n(0, 'purr', [162, 147, 115, 91], 0.39, 0.165, 0.065);
-        n(0.02, 'noise', [500, 310], 0.3, 0.125, 0.03);
-        break;
-      case 5:
-        n(0, 'sine', [455, 1260, 1880], 0.086, 0.24);
-        n(0.128, 'sine', [320, 884, 1400], 0.102, 0.214);
-        break;
-      case 6:
-        n(0, 'noise', [1000, 383], 0.22, 0.19, 0.06);
-        n(0, 'purr', [108, 165, 88], 0.28, 0.22, 0.05);
-        n(0.15, 'purr', [119, 93, 61], 0.17, 0.125);
-        break;
-      case 7:
-        n(0, 'reed', [430, 686, 570], 0.19, 0.115, 0.05);
-        n(0.17, 'reed', [404, 515, 390], 0.22, 0.112, 0.06);
-        break;
-      case 8:
-        this._voice(t, false);
-        break;
-      default:
-        n(0, 'keys', [352, 586, 514, 325], 0.29, 0.14, 0.039);
-    }
+    const name = pets[variant]?.id;
+    if (!this._voice(t, name)) this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
   play(id, variant = 0) {
@@ -317,6 +301,7 @@ export class Soundtrack {
     const t = this.ctx.currentTime + 0.003;
     if (t - this.last[id] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[id] = t;
+    if (pets[variant]?.id === 'winstony' && replies[id]) this._reply(t, id);
     const n = (delay, ...args) => this._note(this.master, t + delay, ...args);
     const chime = (notes, spacing, vol, delay = 0) =>
       notes.forEach((note, i) => {
@@ -331,8 +316,8 @@ export class Soundtrack {
         n(0, 'noise', 3600, 0.036, 0.054);
         break;
       case 'select':
-        n(0, 'sine', [254, 105, 61], 0.17, 0.21);
-        chime([74, 81], 0.056, 0.08);
+        n(0, 'sine', [254, 105, 61], 0.17, 0.158);
+        chime([74, 81], 0.056, 0.052);
         this._call(t + 0.074, variant);
         break;
       case 'back':
@@ -365,13 +350,7 @@ export class Soundtrack {
         const heavy = id === 'heavy',
           rate = 0.94 + Math.random() * 0.12;
         n(0, 'noise', [3980, 657], heavy ? 0.19 : 0.108, heavy ? 0.24 : 0.19, 0.002);
-        n(
-          0,
-          'bass',
-          [rate * (heavy ? 182 : 234), 78, 49, 36],
-          heavy ? 0.35 : 0.208,
-          heavy ? 0.4 : 0.296,
-        );
+        n(0, 'bass', [rate * (heavy ? 182 : 234), 78, 49, 36], heavy ? 0.35 : 0.208, heavy ? 0.4 : 0.296);
         n(0.012, 'sine', [506 * rate, 102], 0.078, 0.128);
         if (heavy) n(0.046, 'noise', [968, 226], 0.334, 0.28);
         break;
@@ -383,17 +362,20 @@ export class Soundtrack {
         n(0.006, 'bass', [110, 60], 0.167, 0.2);
         break;
       case 'quiet':
+        this._voice(t, 'honk', 1.12, 0.32, 0.245);
         n(0, 'noise', [610, 1810, 790], 0.176, 0.042, 0.043);
-        n(0.012, 'honk', [276, 342, 405, 399, 351], 0.22, 0.103, 0.048);
-        n(0.027, 'sine', [301, 382, 404, 354], 0.196, 0.038, 0.029);
+        n(0.012, 'honk', [276, 342, 405, 399, 351], 0.22, 0.048, 0.048);
+        n(0.027, 'sine', [301, 382, 404, 354], 0.196, 0.017, 0.029);
         break;
       case 'loud':
+        this._voice(t, 'honk', 0.92, 0.6);
         n(0, 'noise', [704, 2650, 966], 0.192, 0.088, 0.035);
-        n(0.003, 'honk', [257, 402, 437, 416, 406, 352, 242], 0.422, 0.243, 0.043);
-        n(0.042, 'reed', [356, 438, 423, 410, 333, 234], 0.374, 0.105, 0.033);
-        n(0.019, 'bass', [154, 211, 207, 162], 0.281, 0.117, 0.028);
+        n(0.003, 'honk', [257, 402, 437, 416, 406, 352, 242], 0.422, 0.087, 0.043);
+        n(0.042, 'reed', [356, 438, 423, 410, 333, 234], 0.374, 0.038, 0.033);
+        n(0.019, 'bass', [154, 211, 207, 162], 0.281, 0.075, 0.028);
         break;
       case 'nova':
+        this._voice(t, 'honk', 0.91, 0.54, 0.32);
         // Converging tones focus the charge before the bass drops.
         n(0, 'keys', [147, 294, 587, 880], 0.237, 0.132, 0.157, -0.51);
         n(0.019, 'sine', [1760, 1175, 880], 0.193, 0.088, 0.134, 0.51);
@@ -421,48 +403,48 @@ export class Soundtrack {
         break;
       case 'peek':
         n(0, 'noise', [680, 1480], 0.14, 0.086, 0.053);
-        n(0.033, 'honk', [306, 469, 508], 0.122, 0.092, 0.048);
+        if (t >= this.answerEnd) this._voice(t, 'honk', 1.19, 0.42, 0.195);
         break;
       case 'echo':
         for (const d of [0, 0.21, 0.42]) {
-          const gain = d === 0.42 ? 0.034 : 0.133;
-          n(d, 'honk', [264, 397, 418, 321], 0.233, gain, 0.049, d === 0.21 ? 0.28 : -0.28);
-          n(d + 0.02, 'reed', [296, 404, 319], 0.199, gain * 0.45, 0.026);
+          const gain = d === 0.42 ? 0.029 : 0.103;
+          this._voice(t + d, 'honk', 1.09, gain * 4.2, 0.21);
+          n(d, 'honk', [264, 397, 418, 321], 0.233, gain * 0.43, 0.049, d === 0.21 ? 0.28 : -0.28);
+          n(d + 0.02, 'reed', [296, 404, 319], 0.199, gain * 0.21, 0.026);
         }
         break;
       case 'skip':
       case 'spring':
       case 'blitz':
       case 'rebound': {
-        const [count, gap] = { skip: [1, 0], spring: [2, 0.22], blitz: [3, 0.133], rebound: [5, 0.116] }[
-          id
-        ];
+        const [count, gap] = { skip: [1, 0], spring: [2, 0.22], blitz: [3, 0.133], rebound: [5, 0.116] }[id];
         for (let i = 0; i < count; i++) {
           const delay = i * gap,
             pan = i % 2 ? 0.18 : -0.18;
           n(delay, 'noise', [890, 3410, 610], 0.157, 0.097, 0.048, pan);
-          n(delay + 0.011, 'reed', [453, 710 + 39 * i, 354], 0.131, 0.104, 0.028, pan);
+          if (i % 2 === 0 || count === 2)
+            this._voice(t + delay, 'emmy', 1.02 + i * 0.04, count > 2 ? 0.37 : 0.46, 0.19);
         }
         if (count === 5) n(0, 'bass', [87, 142, 215], 0.67, 0.119, 0.36);
         break;
       }
       case 'tilt':
         n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
-        n(0.014, 'purr', [272, 243, 465], 0.194, 0.131, 0.085);
+        this._voice(t, 'bender', 1.21, 0.36, 0.27);
         break;
       case 'rewind':
         n(0, 'purr', [466, 315, 175], 0.151, 0.127, 0.098, -0.29);
         n(0.046, 'noise', [251, 4500, 860], 0.33, 0.139, 0.164);
-        n(0.16, 'purr', [192, 292, 461], 0.226, 0.149, 0.095, 0.29);
+        this._voice(t + 0.12, 'bender', 1.14, 0.42, 0.32);
         break;
       case 'stun':
       case 'question': {
         // A breathed onset, a voiced dip, then Bender's distinctly rising vowel.
         const big = id === 'question';
         const phrase = (d, pitch) => {
-          n(d, 'noise', [770, 2420, 971], 0.125, 0.128, 0.028);
-          n(d + 0.034, 'purr', [221, 185, 209, 304, pitch], 0.307, 0.171, 0.12);
-          n(d + 0.048, 'sine', [402, 386, 544, pitch * 2], 0.25, 0.046, 0.122);
+          this._voice(t + d, 'bender', pitch / 428, big ? 0.41 : 0.52);
+          n(d, 'noise', [770, 2420, 971], 0.125, 0.078, 0.028);
+          n(d + 0.034, 'purr', [221, 185, 209, 304, pitch], 0.307, 0.061, 0.12);
         };
         phrase(0, big ? 340 : 428);
         if (big) phrase(0.235, 513);
@@ -471,7 +453,7 @@ export class Soundtrack {
       }
       case 'curl':
         n(0, 'noise', [485, 2940, 481], 0.229, 0.182, 0.086);
-        n(0.034, 'purr', [340, 207, 143], 0.141, 0.087);
+        this._voice(t, 'kabosu', 1.18, 0.36, 0.18);
         break;
       case 'wow':
       case 'orbit':
@@ -483,10 +465,11 @@ export class Soundtrack {
         }
         break;
       case 'glare':
-        n(0, 'purr', [189, 122, 105], 0.205, 0.145, 0.042);
+        this._voice(t, 'grumpy', 1.07, 0.38, 0.28);
         n(0.084, 'keys', [590, 489], 0.135, 0.045);
         break;
       case 'vacuum':
+        this._voice(t, 'grumpy', 1.12, 0.34, 0.37);
         n(0, 'noise', [490, 1450, 620], 0.463, 0.178, 0.142);
         n(0, 'reed', [98, 174, 151, 178, 98], 0.392, 0.118, 0.081);
         break;
@@ -496,6 +479,7 @@ export class Soundtrack {
         n(0.25, 'bass', [207, 92, 44], 0.354, 0.202);
         break;
       case 'snap':
+        this._voice(t, 'oatmeal', 1.04, 0.35, 0.16);
         n(0.063, 'noise', [4150, 732], 0.068, 0.133);
         n(0.087, 'sine', [369, 1306, 1867], 0.082, 0.158);
         break;
@@ -504,7 +488,8 @@ export class Soundtrack {
       case 'chorus':
         // The release events below follow actual projectile spawns, including
         // hit-stop and interrupted volleys. Start with a soft intake of air.
-        n(0, 'noise', [357, 1860], 0.16, 0.117, 0.086);
+        this._voice(t, 'oatmeal', id === 'bubble' ? 0.89 : 1, 0.32);
+        n(0, 'noise', [357, 1860], 0.16, 0.094, 0.086);
         if (id === 'chorus') chime([62, 69, 74], 0.05, 0.046);
         break;
       case 'release':
@@ -513,12 +498,12 @@ export class Soundtrack {
         break;
       case 'chomp':
         n(0.039, 'noise', [2900, 511], 0.089, 0.146);
-        n(0.066, 'purr', [249, 136, 74], 0.133, 0.124);
+        this._voice(t, 'moo', 1.18, 0.38, 0.21);
         break;
       case 'skid':
         n(0, 'noise', [640, 2470, 420, 1900], 0.41, 0.181, 0.088);
-        n(0.018, 'purr', [142, 227, 131], 0.175, 0.146);
-        n(0.218, 'purr', [116, 207, 98], 0.19, 0.146);
+        this._voice(t, 'moo', 1.16, 0.33, 0.205);
+        this._voice(t + 0.2, 'moo', 0.93, 0.37, 0.29);
         break;
       case 'quake':
         this._call(t, 6);
@@ -528,9 +513,10 @@ export class Soundtrack {
         break;
       case 'flap':
         n(0, 'noise', [725, 3190, 540], 0.214, 0.152, 0.06);
-        n(0.016, 'reed', [420, 617, 479], 0.172, 0.096, 0.046);
+        this._voice(t, 'pesto', 1.24, 0.37, 0.24);
         break;
       case 'slide':
+        this._voice(t + 0.02, 'pesto', 1.06, 0.32, 0.33);
         n(0, 'noise', [1620, 6580, 2230], 0.475, 0.173, 0.118);
         n(0.033, 'sine', [1046, 1462, 866, 1323], 0.319, 0.045, 0.109);
         chime([89, 86, 81], 0.052, 0.036);
@@ -550,18 +536,18 @@ export class Soundtrack {
       }
       case 'bonk':
         // A little collar bell over a short, high chirrup.
-        this._voice(t, false, 1.37, 0.59, 0.21);
+        this._voice(t, 'mew', 1.26, 0.44, 0.345);
         chime([93], 0, 0.037, 0.104);
         break;
       case 'tank':
-        this._voice(t, true, 1.13, 0.69, 0.53);
+        this._voice(t, 'purr', 1.13, 0.87, 0.53);
         n(0.01, 'noise', [290, 1780, 320], 0.354, 0.116, 0.153);
         n(0.044, 'bass', [82, 113, 54], 0.348, 0.118, 0.147);
         break;
       case 'roar':
         // Lionheart keeps Micky's little meow, with a rumbling purr underneath.
         this._call(t, 8);
-        this._voice(t + 0.16, true, 0.93, 0.58, 0.79);
+        this._voice(t + 0.16, 'purr', 0.93, 0.73, 0.79);
         n(0.221, 'noise', [510, 5210, 840], 0.468, 0.119, 0.081);
         n(0.26, 'bass', [179, 81, 43], 0.481, 0.146, 0.04);
         chime([74, 81, 86, 89, 93], 0.074, 0.045, 0.288);
@@ -578,10 +564,10 @@ export class Soundtrack {
           chime([81, 86, 89], 0.093, 0.042, 0.25);
           break;
         }
-        n(0, 'noise', [434, 5800, 990], 0.42, 0.205, 0.13);
-        n(0.1, 'bass', [247, 65, 38], 0.35, 0.264);
+        n(0, 'noise', [434, 5800, 990], 0.42, 0.126, 0.13);
+        n(0.1, 'bass', [247, 65, 38], 0.35, 0.137);
         this._call(t + 0.031, variant);
-        chime([69, 74, 77, 81, 86], 0.045, 0.072, 0.076);
+        chime([69, 74, 77, 81, 86], 0.045, 0.046, 0.076);
         break;
       case 'combo':
         chime([74, 77, 81], 0.057, 0.072);
@@ -596,7 +582,7 @@ export class Soundtrack {
         chime(Math.random() < 0.5 ? [81, 89] : [77, 84], 0.07, 0.054);
         break;
       case 'purr':
-        this._voice(t, true);
+        this._voice(t, 'purr', 1, 0.91);
         break;
       case 'snore':
         n(0, 'noise', [230, 820, 330], 0.776, 0.139, 0.312);

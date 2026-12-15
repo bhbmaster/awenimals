@@ -51,6 +51,11 @@ def sample(body, clip, t):
     nod = 0.0
     both = False
     lead = -1
+    # A weight shift into the supporting side precedes a forepaw lift.
+    sit = k == 0 and clip in ("idle", "honk", "loud", "echo", "peek", "guard")
+    flip = em and clip in ("flip", "backflip", "rebound")
+    tuck_air = 0.0
+    roll_air = 0.0
     if clip == "idle":
         chestUp = 0.012 * sin(phase)
         roll = 0.019 * sin(phase)
@@ -355,6 +360,20 @@ def sample(body, clip, t):
             liftPaw = 0.357 * hit
             reach = 0.323 * hit
             both = True
+    if flip:
+        # Rotate around the abdomen, with an actual takeoff, a shorter radius
+        # through the inversion, then an open landing on her hind paws.
+        travel = t if clip != "rebound" else min(t / 0.66, 1.0)
+        tuck_air = ramp(0.068, 0.301, travel) * (1.0 - ramp(0.666, 0.919, travel))
+        roll_air = (1 if clip != "backflip" else -1) * 2 * pi * ramp(0.053, 0.938, travel)
+        pitch = 0.273 * tuck_air
+        roll = 0.041 * lift
+        nod = 0.26 * tuck_air
+        chestUp = -0.067 * tuck_air
+        hipUp = 0.073 * tuck_air
+        fwd = 0.039 * tuck_air
+    if sit:
+        loaf = 0.0
     compressed = loaf * (
         0.152 if hip else 0.12 if pen else 0.211 if em else min(0.435, H - body.radius - 0.07)
     )
@@ -369,15 +388,46 @@ def sample(body, clip, t):
     def onrib(point):
         return op["rib"] + fore + tilt @ (point - op["rib"])
 
-    setbone("pelvis", op["pelvis"] + rear, euler(pitch * 0.22, -yaw * 0.56, -roll * 0.35))
-    setbone("lumbar", op["lumbar"] + rear.lerp(fore, 0.55), euler(pitch * 0.56, yaw * 0.19, roll * 0.46))
-    setbone("rib", op["rib"] + fore, tilt)
-    setbone("nape", onrib(op["nape"]) + V((0, -0.079 * loaf, 0.075 * loaf)), tilt @ euler(nod, 0, 0))
+    if em:
+        setbone("somersault", op["somersault"], euler(roll_air))
+    if sit:
+        # The slope of his spine and the two long forelegs give Winstony
+        # his distinctive side view. The rear paws stay alongside the haunch.
+        look_fwd = fwd * 0.56
+        h = chestUp * 0.245
+        rear = V((0, 0.246, -0.509)) - op["pelvis"]
+        fore = V((0, 1.031 + h, 0.162 + look_fwd * 0.36)) - op["rib"]
+        tilt = euler(-0.485 + pitch * 0.28, yaw, roll)
+        setbone("pelvis", op["pelvis"] + rear, euler(-0.647))
+        setbone("lumbar", V((0, 0.646, -0.229)), euler(-0.791))
+        setbone("rib", op["rib"] + fore, tilt)
+        lift_head = -0.109 * t if clip == "guard" else 0.0
+        head = V((0, 1.381 + h + lift_head, 0.361 + look_fwd))
+        setbone("nape", head, euler(nod + pitch + 0.077, yaw * 0.38, roll))
+    else:
+        if stride and not em and not pen:
+            # Fore and hind girdles yaw oppositely. The shorter reach under the
+            # planted shoulder keeps the scapula moving rather than the neck.
+            rear += V((0.028 * sin(phase + 0.85), -0.039, 0.042 * sin(phase * 2)))
+            fore += V((-0.029 * sin(phase), -0.028, -0.021 * sin(phase * 2)))
+        setbone("pelvis", op["pelvis"] + rear, euler(pitch * 0.22, -yaw * 0.56, -roll * 0.35))
+        setbone(
+            "lumbar", op["lumbar"] + rear.lerp(fore, 0.55), euler(pitch * 0.56, yaw * 0.19, roll * 0.46)
+        )
+        setbone("rib", op["rib"] + fore, tilt)
+        stabilize = V((0, -chestUp * 0.64 - 0.032, 0.045)) if stride and not pen else V()
+        setbone(
+            "nape",
+            onrib(op["nape"]) + V((0, -0.079 * loaf, 0.075 * loaf)) + stabilize,
+            tilt
+            @ euler(nod - 0.51 * pitch if stride else nod, -0.51 * yaw, -0.66 * roll if stride else 0),
+        )
     for front, s, a, e, w in body.chains:
         A, E, W = op[a], op[e], op[w]
         S = onrib(A) if front else A + rear
         target = W.copy()
         arc = 0.0
+        strideLift = 0.0
         if stride:
             # Walking cats touch down with the hind paw just before the
             # forepaw on the same side. Faster gaits move toward a trot.
@@ -385,22 +435,28 @@ def sample(body, clip, t):
             angle = phase + (0 if s < 0 else pi) - (delay if front else 0)
             if pen or em:
                 angle += 0.4
-            arc = max(0, sin(angle))
-            # The stance half moves back at walking speed to hold ground contact.
-            step = angle % (2 * pi)
-            rollBack = 1.0 - 2.0 * (step - pi) / pi if step >= pi else -cos(angle)
-            target.z += rollBack * stride * (0.194 if em or pen else 0.323)
-            target.y += arc * (0.106 if hip or pen else 0.154)
-            target.x -= s * arc * (0.042 if dog else 0.012)
-            S.z -= 0.099 * cos(angle)
-            S.y += 0.027 * sin(angle)
+            part = (angle / (2 * pi)) % 1
+            support = 0.435 if clip == "dash" else 0.51 if dog or em else 0.57
+            flight = 1.0 - support
+            arc = sin(pi * min(1.0, part / flight))
+            strideLift = arc
+            # Smoothly decelerate the free paw into contact.
+            rollBack = (
+                1.0 - 2.0 * (part - flight) / support if part >= flight else -cos(pi * part / flight)
+            )
+            span = 0.207 if em else 0.184 if pen else 0.354 if dog else 0.367
+            target.z += rollBack * stride * span
+            target.y += arc * (0.105 if hip or pen else 0.139 if front else 0.153)
+            target.x -= s * arc * (0.036 if dog else 0.013)
+            S.z += (0.105 if front else 0.074) * rollBack
+            S.y += 0.029 * arc - 0.022
         rot = -arc * 0.35
         if front:
             swipe = both or s == lead
             amount = liftPaw if swipe else 0
             if clip == "flurry":
                 swipe = True
-                amount = liftPaw * 0.33 + 0.67 * (0.5 + 0.5 * cos((t - 0.32) * 14) * s)
+                amount = liftPaw * (0.33 + 0.67 * (0.5 + 0.5 * cos((t - 0.32) * 14) * s))
             if swipe:
                 target.z += reach
                 target.x += s * swat
@@ -424,19 +480,53 @@ def sample(body, clip, t):
             if em and clip in ("blitz", "skip", "spring", "rebound"):
                 target.y += 0.124 * abs(bounce)
                 target.z += 0.087 * lift * s
+        if flip:
+            target.y += 0.253 * tuck_air
+            target.z += 0.189 * tuck_air
+            target.x -= s * 0.071 * tuck_air
+            rot += 0.783 * tuck_air
+        # A separate wrist/hock control lets a foot leave toe-last and
+        # straighten for landing without rotating the whole shin.
+        ankle = body.ankles.get(w)
+        H0 = op[ankle] if ankle else W
+        if ankle:
+            swing_angle = (-0.464 if front else -0.41) * strideLift
+            swing_angle += -0.46 * liftPaw if front and swipe else 0.391 * loaf
+            if front:
+                swing_angle += 0.766 * loaf
+            hinged = target + euler(swing_angle) @ (H0 - W)
+        else:
+            hinged = target
         length1 = (E - A).length
-        length2 = (W - E).length
-        pole = V((s * (0.123 - 0.292 * loaf if front else 0.123), 0, -1 if front else 1))
-        bend, sole = solve(S, target, pole, length1, length2)
-        if not front and clip in ("idle", "stride", "dash", "duck", "guard", "nap", "tuck"):
-            sole.y = target.y
-        if not front and em:
-            sole.y = target.y
-        if front and liftPaw < 0.03 and clip != "jump":
-            sole.y = target.y
+        length2 = (H0 - E).length
+        pole = V((s * (0.074 - 0.201 * loaf if front else 0.183), 0, -1 if front else 1))
+        bend, sole = solve(S, hinged, pole, length1, length2)
+        if sit:
+            if front:
+                S = V((s * 0.143, 1.123 + h, 0.253 + look_fwd * 0.3))
+                bend = V((s * 0.126, 0.669 + h * 0.4, 0.263 + look_fwd * 0.15))
+                sole = V((s * 0.099, 0.192, 0.316))
+                target = V((s * 0.095, W.y, 0.364))
+            else:
+                S = V((s * 0.141, 0.292, -0.459))
+                bend = V((s * 0.164, 0.298, -0.135))
+                sole = V((s * 0.151, 0.121, -0.433))
+                target = V((s * 0.183, W.y, -0.221))
+        elif not ankle:
+            target = sole
+        elif not stride and (front and amount > 0.1 or flip or clip == "jump"):
+            target += sole - hinged
+        else:
+            # Preserve footfall position; the slight excess travel at a fully
+            # extended reach comes from a mobile shoulder or hip.
+            S += (hinged - sole) * 0.74
+            bend += (hinged - sole) * 0.86
+            sole = hinged
         setbone(a, S, (E - A).rotation_difference(bend - S))
-        setbone(e, bend, (W - E).rotation_difference(sole - bend))
-        setbone(w, sole, euler(rot, swat * s if front else 0, 0))
+        setbone(e, bend, (H0 - E).rotation_difference(sole - bend))
+        if ankle:
+            setbone(ankle, sole, (W - H0).rotation_difference(target - sole))
+        setbone(w, target, euler(rot, swat * s if front else 0, 0))
     for s, l in ((-1, "L"), (1, "R")):
         if body.bird or em:
             name = "arm" + l
@@ -460,14 +550,27 @@ def sample(body, clip, t):
         )
         if fold > 0:
             q = euler(0, fold * u * 1.87, 0) @ q
-        anchor = op[name] + rear if not i else anchor + q @ (op[name] - op[body.tail[i - 1]])
+        if sit:
+            # Descend behind the seat, then turn the tail tip across the floor.
+            v = V(
+                (
+                    -0.502 * u * u + 0.074 * u * sin(phase),
+                    0.058 + 0.163 * (1 - u) ** 8 + 0.052 * u**5 * (1 + lift),
+                    -0.626 - 1.01 * u + 0.449 * u**3,
+                )
+            )
+            if i:
+                q = (op[name] - op[body.tail[i - 1]]).rotation_difference(v - anchor)
+            anchor = v
+        else:
+            anchor = op[name] + rear if not i else anchor + q @ (op[name] - op[body.tail[i - 1]])
         setbone(name, anchor, q)
     return out
 
 
 traits = [
     ["peek", "echo", "honk", "loud", "nova"],
-    ["skip", "spring", "blitz", "rebound"],
+    ["skip", "spring", "blitz", "rebound", "flip", "backflip"],
     ["tilt", "rewind", "stun", "question"],
     ["curl", "wow", "leap", "orbit"],
     ["glare", "vacuum", "counter", "refuse"],
@@ -507,7 +610,13 @@ def animate(body):
     at = 0
     timeline = {}
     for clip in clips:
-        frames = 36 if clip == "idle" else 20 if clip in ("stride", "dash") else 12
+        frames = (
+            36
+            if clip == "idle"
+            else 28
+            if clip in ("stride", "dash", "flip", "backflip", "rebound")
+            else 14
+        )
         timeline[clip] = [at, frames]
         scene.timeline_markers.new(clip, frame=at)
         for j in range(frames + 1):

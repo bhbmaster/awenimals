@@ -11,6 +11,7 @@ base = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(base / "blender"))
 sys.dont_write_bytecode = True
 from anatomy import Skeleton
+from conformation import PROFILES
 from actions import animate, studio
 from groom import groom
 
@@ -251,10 +252,9 @@ def build(k):
     dog = k == 3
     cx, top, bottom, widths, (mx, my), eyes, unit = heads[k]
     cy = (top + bottom) / 2
-    scale = [0.784, 0.791, 0.774, 0.789, 0.763, 0.785, 0.862, 0.857, 0.81][k]
+    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736][k]
     unit *= scale
-    Y = [1.339, 1.273, 1.267, 1.341, 1.136, 1.251, 1.075, 1.414, 1.329][k]
-    Z = [0.688, 0.191, 0.604, 0.676, 0.539, 0.636, 0.629, 0.128, 0.688][k]
+    Y, Z = PROFILES[k][3:]
     R = max(widths) * unit
     root = joint("base", (0, 0, 0))
     chest = joint("chest", (0, 0.69, 0), root)
@@ -356,13 +356,13 @@ def build(k):
         def collar(a, b):
             height = 0.061 * b
             return (
-                0.259 * sin(a),
-                1.075 + height - 0.058 * cos(a),
-                0.547 + 0.286 * cos(a) + height * 0.55,
+                0.231 * sin(a),
+                Y - 0.245 + height - 0.058 * cos(a),
+                Z - 0.137 + 0.271 * cos(a) + height * 0.55,
             )
 
         surface(head, collar, "264555", "silk", 52, 4)
-        ball(head, (0.074, 1.03, 0.846), (0.041, 0.044, 0.014), "b89051", "silk", n=16)
+        ball(head, (0.074, Y - 0.289, Z + 0.142), (0.041, 0.044, 0.014), "b89051", "silk", n=16)
     finish()
     # Lower jaw shape key. The chin travels down and back on an arc.
     # The lip landmarks are local pixels in the face atlas before packing.

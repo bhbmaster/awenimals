@@ -112,3 +112,39 @@ for (const [index, pet] of pets.entries()) {
     }
   });
 }
+
+test('Emmy has opposing somersaults, a tumbling ultimate and no front paws', () => {
+  const { gltf, bin } = readGlb('emmy');
+  const rig = gltf.nodes.find((n) => n.name === 'Rig');
+  const timings = JSON.parse(rig.extras.timings);
+  assert.ok(!gltf.nodes.some((n) => /^paw[LR]$/.test(n.name)));
+  const animation = gltf.animations[0];
+  const channel = animation.channels.find(
+    (c) => c.target.path === 'rotation' && gltf.nodes[c.target.node].name === 'somersault',
+  );
+  assert.ok(channel, 'Missing the animated somersault parent');
+  const sampler = animation.samplers[channel.sampler];
+  function sample(index, i, dim) {
+    const acc = gltf.accessors[index],
+      view = gltf.bufferViews[acc.bufferView];
+    const base = (view.byteOffset ?? 0) + (acc.byteOffset ?? 0) + (view.byteStride ?? 4 * dim) * i;
+    return Array.from({ length: dim }, (_, j) => bin.readFloatLE(base + j * 4));
+  }
+  function travel(clip) {
+    const [start, len] = timings[clip];
+    let last,
+      arc = 0;
+    for (let i = 0; i < gltf.accessors[sampler.input].count; i++) {
+      const frame = Math.round(sample(sampler.input, i, 1)[0] * 24);
+      if (frame < start || frame > start + len) continue;
+      const [x, , , w] = sample(sampler.output, i, 4);
+      const angle = 2 * Math.atan2(x, w);
+      if (last !== undefined) arc += Math.atan2(Math.sin(angle - last), Math.cos(angle - last));
+      last = angle;
+    }
+    assert.ok(Math.abs(Math.abs(arc) - Math.PI * 2) < 0.03, clip + ' must be a full rotation');
+    return Math.sign(arc);
+  }
+  assert.equal(travel('flip'), -travel('backflip'));
+  assert.equal(travel('flip'), travel('rebound'));
+});

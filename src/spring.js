@@ -19,8 +19,13 @@ function panorama(s, clock) {
         vec3 p = (modelMatrix * vec4(position,1.)).xyz;
         // Long lens on the distant peaks. A tracking camera creates just a
         // little parallax here, and more at the bank in the foreground.
-        vec2 q = (p.xy - vec2(cameraPosition.x*.48,1.48));
-        uvBank = q / vec2(34.8,15.3) + vec2(.487,.513);
+        // Keep the edge of the pool just below the grass as the field of
+        // view opens up. The foreground can never hide the entire pool.
+        float depth=cameraPosition.z+24.;
+        float zoom=max(1.,depth/31.);
+        float bankY=1.48-1.53*depth/(cameraPosition.z+1.47);
+        vec2 q=vec2(p.x-cameraPosition.x*.48,p.y-bankY);
+        uvBank=q/(vec2(34.8,15.3)*zoom)+vec2(.487,.107);
         gl_Position = projectionMatrix * viewMatrix * vec4(p,1.);
       }`,
     fragmentShader: `
@@ -163,17 +168,26 @@ function makeSoil(s, cover, rocks) {
   const tex = new T.CanvasTexture(canvas);
   tex.anisotropy = 8;
   tex.colorSpace = T.SRGBColorSpace;
-  const geo = new T.PlaneGeometry(18, 6, 228, 34);
+  // Reuse the grass at the front of the painted swatch without repeating
+  // the footpath. Keep the extra rows coarse beyond the riverbank.
+  tex.wrapS = T.MirroredRepeatWrapping;
+  const geo = new T.PlaneGeometry(40, 6, 400, 16);
   geo.rotateX(-PI / 2);
   const { position, uv } = geo.attributes;
+  const tones = [];
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
-      near = position.getZ(i) + 3;
-    const z = near + bank(x);
+      row = Math.floor(i / 401),
+      j = Math.max(0, row - 6);
+    const z = row < 5 ? bank(x) + 0.09 * row : row === 5 ? 0 : 3.85 + j * 2.15;
     position.setXYZ(i, x, height(x, z), z);
-    uv.setY(i, 1 - (z + 2) / 6);
+    const stripe = j ? 3.85 - (j % 2) * 2.15 : z;
+    uv.setXY(i, x / 18 + 0.5, 1 - (stripe + 2) / 6);
+    const tone = 1 - 0.57 * T.MathUtils.smoothstep(z, 3.85, 15);
+    tones.push(tone, tone, tone);
   }
-  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex }));
+  geo.setAttribute('color', new T.Float32BufferAttribute(tones, 3));
+  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ map: tex, vertexColors: true }));
   mesh.name = 'Meadow and worn earth';
   s.group.add(mesh);
 }
@@ -271,9 +285,9 @@ function meadow(s, clock, cover) {
   }
   const green = ['#8b9638', '#767b2c', '#525e24', '#727a31', '#9ca743', '#656b38', '#859647'];
   const dry = ['#d2b667', '#ccad70', '#b09c4f', '#b89d62', '#e0c67c', '#b0a064'];
-  for (let i = 0; i < 2530; i++) {
+  for (let i = 0; i < 3030; i++) {
     const x = range(-7.8, 7.8),
-      z = range(-1.47, 2.47),
+      z = i < 2530 ? range(-1.47, 2.47) : range(2.47, 5.61),
       patch = cover.turf(x, z);
     if (z < bank(x) || rand() > 0.91 * patch) continue;
     const h = range(0.039, 0.16) * patch * (z > 0.54 ? 1.17 : 1);

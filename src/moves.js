@@ -57,9 +57,9 @@ export const moves = [
     move(
       'rebound',
       'Tiny Tornado',
-      'Whirl across the stage for up to five quick hits.',
+      'Flip forward into a flurry of five quick hits.',
       [0.18, 0.99, 1.59, 6, 0.24, 0.4, 0.4],
-      { drive: 8, hits: 5, gap: 0.116, endPush: 6.7, endLift: 4.7 },
+      { hop: 4.9, drive: 8, hits: 5, gap: 0.116, endPush: 6.7, endLift: 4.7 },
     ),
   ),
   // Bender

@@ -40,7 +40,33 @@ const images = Object.fromEntries(
 const models = Object.fromEntries(
   pets.map(({ id }) => [id, gzipSync(read('models/' + id + '.glb'), { level: 9 }).toString('base64')]),
 );
+// Short mono WAVs can start on the first gesture. Store the raw 16-bit
+// samples so playback needs no network request or asynchronous codec.
+const voices = Object.fromEntries(
+  readdirSync('audio')
+    .filter((f) => f.endsWith('.wav'))
+    .sort()
+    .map((f) => {
+      const wav = read('audio/' + f);
+      if (
+        wav.length < 46 ||
+        wav.toString('ascii', 0, 4) !== 'RIFF' ||
+        wav.toString('ascii', 8, 16) !== 'WAVEfmt ' ||
+        wav.readUInt32LE(16) !== 16 ||
+        wav.readUInt16LE(20) !== 1 ||
+        wav.readUInt16LE(22) !== 1 ||
+        wav.readUInt32LE(24) !== 24000 ||
+        wav.readUInt16LE(34) !== 16 ||
+        wav.toString('ascii', 36, 40) !== 'data' ||
+        wav.readUInt32LE(40) !== wav.length - 44 ||
+        wav.length % 2
+      )
+        throw new Error('Re-export ' + f + ' as a metadata-free 24 kHz mono PCM16 WAV. See audio/README.md.');
+      return [f.slice(0, -4), wav.subarray(44).toString('base64')];
+    }),
+);
 const licenses = [
+  'audio/README.md',
   'THREE-LICENSE.txt',
   ...readdirSync('fonts')
     .filter((f) => f.endsWith('.txt'))
@@ -48,7 +74,7 @@ const licenses = [
 ]
   .map((f) => read(f, 'utf8'))
   .join('\n');
-const preload = 'window.files=' + JSON.stringify({ images, models }) + ';';
+const preload = 'window.files=' + JSON.stringify({ images, models, voices }) + ';';
 const js = preload + '\n' + program.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 html = html
   .replace('/*STYLES*/', () => fonts + css)

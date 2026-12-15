@@ -66,6 +66,21 @@ if (cols === 4) {
   $('roster').classList.add('expanded');
   $('roster').style.setProperty('--rows', Math.ceil(pets.length / cols));
 }
+function voiceIcon() {
+  const on = audio.commentary;
+  const button = $('commentary');
+  button.innerHTML =
+    svg(
+      '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0m-7 7v5m-4 0h8"/>' +
+        (on ? '' : '<path d="M3 3l18 18"/>'),
+    ) + '<span>Voice</span>';
+  button.title = on ? 'Turn off ringside voice' : 'Turn on ringside voice';
+  button.setAttribute('aria-pressed', String(!!on));
+}
+function toggleVoice() {
+  audio.setCommentary(!audio.commentary);
+  voiceIcon();
+}
 function soundIcon() {
   $('sound').innerHTML = svg(
     '<path d="M3 9h4l5-4v14l-5-4H3Z"/>' +
@@ -270,9 +285,9 @@ function moveList(id) {
     </div>`,
     )
     .join('')}</div>
-    <div class="guide-tip"><b>Meter</b> Land free attacks, duck at the right moment or guard to fill the small bar. Each segment holds 25.</div>`;
+    ${p.trait ? `<div class="guide-tip"><b>${p.trait.name}</b> ${p.trait.description}</div>` : ''}`;
 }
-function combos() {
+function combos(id) {
   const [, jump, duck, , mod, j, k, skill, special] = layout();
   const sequence = (...keys) =>
     keys.map((k) => (Array.isArray(k) ? k.map(keyCap).join(' + ') : keyCap(k))).join(' <i>›</i> ');
@@ -285,14 +300,29 @@ function combos() {
     ['Flurry', sequence([mod, j], k), 25],
     ['Armored launcher', sequence([mod, k], jump, j, k), 25],
   ];
+  const combo = pets[id].combo;
+  if (combo) {
+    const inputs = {
+      light: j,
+      heavy: k,
+      up: jump,
+      skill,
+      special,
+      tech: [mod, skill],
+      ultimate: [mod, special],
+      upper: [duck, k],
+    };
+    routes.splice(2, 1, [combo.name, sequence(...combo.keys.map((key) => inputs[key])), combo.cost]);
+  }
+  if (pets[id].id === 'emmy') routes.splice(2, 0, ['Flip', sequence([mod, jump])]);
   return `<div class="routes">${routes
     .map(
       ([label, input, cost]) => `
-      <div><strong>${label}${cost ? '<span>' + bolt + cost + '</span>' : ''}</strong>
+      <div class="${label === combo?.name ? 'signature-route' : ''}"><strong>${label}${cost ? '<span>' + bolt + cost + '</span>' : ''}</strong>
         <div class="chord">${input}</div></div>`,
     )
     .join('')}</div>
-    <div class="guide-tip"><b>Timing</b> Enter the next move as a hit lands. Hold toward your rival during an air chase. A block or miss stops an early follow-up.</div>`;
+    <div class="guide-tip">${pets[id].id === 'emmy' ? '<b>Backflip</b> Hold away to flip backward. For Sky Bounce, jump toward your rival after the second hit.' : '<b>Timing</b> Press the next key as the last hit of each move lands. Hold toward your rival to chase a launch.'}</div>`;
 }
 function controlList() {
   const labels = [
@@ -349,7 +379,7 @@ function help(inGame = false, tab = 0) {
         <div class="tag"><i>${cpu ? 'CPU' : 'P1'}</i>${pet.style}</div>
         <h2>${pet.name}</h2>
         <div class="guide-finish">${heart}<div><small>Finisher</small><strong>${pet.finisher}</strong></div></div>
-        <p>Lead at the bell or empty their health bar to cuddle them to sleep.</p>
+        <p>Win by points or empty their health bar. Each gold segment is worth 25 points of meter.</p>
       </div>
     </aside>
     <div class="guide-content">
@@ -390,6 +420,14 @@ function pause() {
   dialog('paused', `<small>${stages[stage].name}</small><h2>Paused</h2>`, [
     ['Resume', resume],
     ['Controls', () => help(true)],
+    [
+      `Ringside voice  ${audio.commentary ? 'ON' : 'OFF'}`,
+      () => {
+        toggleVoice();
+        const btn = $('overlay').querySelector('.choices button:nth-child(3)');
+        btn.textContent = `Ringside voice  ${audio.commentary ? 'ON' : 'OFF'}`;
+      },
+    ],
     ['Restart', start],
     ['Roster', backToMenu],
   ]);
@@ -497,7 +535,9 @@ function hud() {
     bar.querySelector('.energy div').style.width = p.meter + '%';
     bar.querySelector('.energy').classList.toggle('ready', p.meter >= 99.99);
     let label = !i && enhanced ? moves[p.id].ultimate.label : p.pet.move;
-    if (p.guard) label = p.id === 8 ? 'Loaf guard' : 'Guard';
+    if (p.traitTime > 0) label = p.traitLabel;
+    else if (p.flip) label = p.flip > 0 ? 'Front flip' : 'Backflip';
+    else if (p.guard) label = p.id === 8 ? 'Loaf guard' : 'Guard';
     else if (p.duck) label = 'Duck';
     else if (p.charge) label = p.charge >= 0.31 && p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
     else if (p.purr) label = 'Purring +';
@@ -505,7 +545,8 @@ function hud() {
       label = p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
     const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
     const power = bar.querySelector('.power');
-    const text = label + '  •  ' + amount;
+    const text =
+      innerWidth < 366 || (innerWidth <= 550 && p.meter >= 99.99) ? label : label + '  •  ' + amount;
     if (power.textContent !== text) power.textContent = text;
     const c = $('combos').children[i];
     if (c.dataset.n != p.combo) {
@@ -614,7 +655,7 @@ function advance(dt) {
     if (before < 3.35 && end >= 3.35) sound('snore');
     if (end >= 5.16) result();
   } else if (phase === 'result') end += dt;
-  world.render(dt, Math.max(0, opening), end);
+  world.render(dt, Math.max(0, opening), end, audio.answerPhase());
 }
 function frame(now) {
   const dt = Math.min(0.065, Math.max(0, (now - previous) * 0.001));
@@ -631,6 +672,8 @@ $('help').onclick = () => help();
 $('fight').onclick = start;
 $('difficulty').onclick = chooseDifficulty;
 $('pause').onclick = pause;
+$('commentary').onclick = toggleVoice;
+voiceIcon();
 $('sound').onclick = () => {
   muted = !muted;
   audio.setMuted(muted);

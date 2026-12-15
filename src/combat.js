@@ -1,5 +1,6 @@
 // Fixed-step match simulation. The renderer, sound and input never decide hits.
 import { pets } from './pets.js';
+import { moves } from './moves.js';
 export const STEP = 1 / 120;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const r = Math.random;
@@ -15,7 +16,8 @@ const attacks = {
   air: [0.056, 0.31, 1.63, 9, 0.29, 2.5, 3.9],
   honk: [0.066, 0.33, 3.15, 7, 0.22, 2, 0],
   loud: [0.125, 0.48, 4.1, 15, 0.34, 5, 3],
-  nova: [0.26, 0.74, 4.6, 25, 0.46, 7, 4],
+  flurry: [0.079, 0.42, 1.58, 6, 0.28, 0.42, 0],
+  breaker: [0.195, 0.6, 1.83, 15, 0.52, 1.8, 7.15],
   blitz: [0.14, 0.63, 1.64, 7, 0.27, 1, 1],
   stun: [0.18, 0.54, 3.85, 12, 0.96, 1, 0],
   leap: [0.235, 0.6, 1.85, 21, 0.44, 5, 2],
@@ -25,21 +27,46 @@ const attacks = {
   slam: [0.42, 0.66, 2.92, 21, 0.6, 3.9, 6.65],
   meow: [0.2, 0.68, 4.15, 14, 0.42, 4.25, 2.2],
 };
-export const specials = new Set([
-  'loud',
-  'honk',
-  'nova',
-  'blitz',
-  'stun',
-  'leap',
-  'counter',
-  'pop',
-  'rush',
-  'slam',
-  'meow',
-]);
+// Shared properties for standard strikes and the original signature moves.
+// An absent cost means a free, meter-building attack.
+const props = {
+  jab: { high: true },
+  cross: { high: true },
+  upper: { tall: true },
+  sweep: { low: true },
+  flurry: { hits: 2, gap: 0.115, drive: 5.4, cost: 25 },
+  breaker: { armor: 0.235, tall: true, cost: 25 },
+  honk: { high: true, cost: 20 },
+  loud: { cost: 50 },
+  blitz: { hits: 3, gap: 0.133, drive: 10, endPush: 5.2, endLift: 3.99, cost: 100 },
+  stun: { cost: 100 },
+  leap: { hop: 4.5, drive: 7, tall: true, cost: 100 },
+  counter: { counter: 0.37, cost: 100 },
+  pop: { high: true, shot: true, hits: 3, gap: 0.133, endPush: 5.2, endLift: 3.99, cost: 100 },
+  rush: { drive: 9.1, armor: 0.34, active: 0.22, cost: 100 },
+  slam: { hop: 5.41, drive: 4.7, low: true, cost: 100 },
+  meow: { active: 0.3, cost: 100 },
+};
+export const specials = new Set(['honk', 'loud', ...pets.map((p) => p.kind)]);
+for (const kit of moves) {
+  for (const move of Object.values(kit)) {
+    props[move.name] = move;
+    attacks[move.name] = move.stats;
+    specials.add(move.name);
+  }
+}
 export const moveData = attacks;
-const activeTime = { rush: 0.22, blitz: 0.4, meow: 0.3 };
+export const moveCost = (name) => props[name]?.cost ?? 0;
+const launches = (name) => (props[name]?.endLift ?? attacks[name][6]) >= 5.85;
+const canCancel = (m, action) => {
+  if (!m.landed || m.age < m.lastHit + 0.047 || m.n < (props[m.name]?.hits ?? 1)) return false;
+  if (action === 'up') return launches(m.name) || ['jab', 'cross', 'air'].includes(m.name);
+  // Free strikes can chain into skills. A technique can finish with a special.
+  if (action === 'special') return moveCost(m.name) < 100;
+  if (['jab', 'cross', 'air', 'flurry'].includes(m.name)) return true;
+  if (action === 'skill') return !specials.has(m.name);
+  return action === 'heavy' && props[m.name]?.cost === 0;
+};
 const loaf = (p) => p.guard && p.pet.id === 'micky';
 function player(id, side) {
   return {
@@ -57,6 +84,10 @@ function player(id, side) {
     stun: 0,
     flash: 0,
     guard: false,
+    duck: false,
+    wasDown: false,
+    evade: 0,
+    evadeCD: 0,
     guardTime: 0,
     guardCD: 0,
     parry: 0,
@@ -73,10 +104,11 @@ function player(id, side) {
     comboTime: 0,
     hitAgo: 2,
     airHop: true,
-    buffer: 0,
     brain: 0.71,
     want: 0,
     def: 0,
+    slip: 0,
+    hold: 0,
     follow: 0,
     purr: 0,
     healAt: 0,
@@ -94,12 +126,20 @@ export class Match {
     this.shots = [];
     this.best = 0;
   }
-  cmd(action, side = 0, down = false) {
+  cmd(action, side = 0, modifier = false, down = false) {
     const p = this.players[side];
     if (this.winner !== null) return;
     if (action === 'left' || action === 'right') {
       const d = action === 'left' ? -1 : 1;
-      if (p.lastDir === d && this.time - p.tap < 0.245 && !p.move && !p.stun && !p.dash) {
+      if (
+        p.lastDir === d &&
+        this.time - p.tap < 0.245 &&
+        !p.move &&
+        !p.charge &&
+        !p.stun &&
+        !p.dash &&
+        !p.guard
+      ) {
         p.vx = 6.9 * d;
         p.dash = 0.18;
         p.tap = -1;
@@ -110,103 +150,92 @@ export class Match {
       }
       return;
     }
-    if (action === 'up' || ['light', 'heavy', 'special'].includes(action)) {
-      if (p.queue.length < 3)
-        p.queue.push({ action, down, expires: this.time + 0.33 + 0.12 * p.queue.length });
+    if (action === 'up' || ['light', 'heavy', 'skill', 'special'].includes(action)) {
+      if (p.queue.length < 4)
+        p.queue.push({ action, modifier, down, expires: this.time + 0.33 + 0.12 * p.queue.length });
     }
   }
-  attack(p, action, down) {
-    let m = p.move;
-    const pet = p.pet;
-    if (p.charge > 0 || p.stun > 0) return false;
-    if (m) {
-      // Cancel windows reward connections. A launcher can be jump-cancelled.
-      if (!m.landed || m.age < m.start + 0.047) return false;
-      if (m.name === 'upper' && action === 'up') {
-      } else if (action === 'special' && !specials.has(m.name)) {
-      } else if (m.name !== 'jab' && m.name !== 'cross' && m.name !== 'air') return false;
-    }
+  attack(p, { action, modifier, down }) {
+    const m = p.move;
+    if (p.charge || p.stun || (m && !canCancel(m, action))) return false;
+    const air = p.y > 0.03 || p.vy > 0.2;
     if (action === 'up') {
-      if (p.y > 0.03 && !p.airHop) return true;
-      if (p.y > 0.03) p.airHop = false;
-      p.guard = false;
-      p.vy = m?.name === 'upper' ? 6.63 : 6.26;
+      if (air && !p.airHop) return true;
+      if (air) p.airHop = false;
+      p.vy = m && launches(m.name) ? 6.63 : 6.26;
       p.move = null;
       this.emit('jump', p);
       return true;
     }
     let name;
     if (action === 'light') {
-      name =
-        p.y > 0.1
-          ? 'air'
-          : down
-            ? 'sweep'
-            : p.link > 0 && p.chain === 1
-              ? 'cross'
-              : p.link > 0 && p.chain === 2
-                ? 'slap'
-                : 'jab';
+      if (modifier) name = 'flurry';
+      else if (air) name = 'air';
+      else if (down) name = 'sweep';
+      else if (p.link && p.chain === 1) name = 'cross';
+      else if (p.link && p.chain === 2) name = 'slap';
+      else name = 'jab';
     } else if (action === 'heavy') {
-      name = p.y > 0.1 ? 'dive' : down || (p.link > 0 && p.chain === 2) ? 'upper' : 'heavy';
-    } else if (pet.kind === 'nova' && !down) {
-      if (p.meter < 20) {
-        this.emit('empty', p);
-        return true;
-      }
-      p.guard = false;
+      if (modifier) name = 'breaker';
+      else if (air) name = 'dive';
+      else name = down || (p.link && p.chain === 2) ? 'upper' : 'heavy';
+    } else if (action === 'skill') {
+      name = moves[p.id][modifier ? 'tech' : 'skill'].name;
+    } else if (modifier) {
+      name = moves[p.id].ultimate.name;
+    } else {
+      name = p.pet.kind === 'nova' ? 'honk' : p.pet.kind;
+    }
+    const cost = moveCost(name);
+    if (p.meter + 1e-6 < cost) {
+      this.emit('empty', p, cost);
+      return true;
+    }
+    if (name === 'honk') {
       p.move = null;
       p.charge = 0.001;
       this.emit('listen', p);
-      return true;
-    } else {
-      if (p.meter < 99.99) {
-        this.emit('empty', p);
-        return true;
-      }
-      name = pet.kind;
-    }
-    this.start(p, name);
+    } else this.start(p, name);
     return true;
   }
   start(p, name) {
     const [start, dur] = attacks[name];
+    const spec = props[name];
     p.guard = false;
     p.charge = 0;
+    p.meter = Math.max(0, p.meter - moveCost(name));
     p.move = { name, start, dur, age: 0, landed: false, n: 0, boost: false };
-    if (specials.has(name)) {
-      p.meter = Math.max(0, p.meter - (name === 'honk' ? 20 : name === 'loud' ? 50 : 100));
-      if (name === 'leap' || name === 'slam') {
-        p.vy = name === 'leap' ? 4.5 : 5.41;
-      }
-      this.emit('special', p, name);
-    } else {
-      this.emit('swipe', p, name);
-      if (name === 'dive') p.vy = -4;
-    }
-    if (['jab', 'cross', 'heavy', 'upper', 'slap', 'dive', 'air'].includes(name))
+    if (spec?.hop) p.vy = spec.hop;
+    if (name === 'dive') p.vy = -4;
+    if (['jab', 'cross', 'heavy', 'upper', 'slap', 'dive', 'air', 'breaker'].includes(name))
       p.vx = p.dir * (name === 'heavy' ? 2.25 : 1.64);
+    this.emit(specials.has(name) ? 'special' : 'swipe', p, name);
   }
   hit(p, b, m) {
     const name = m.name,
       [, , range, pow, stun, push, lift] = attacks[name];
+    const spec = props[name];
     const dist = (b.x - p.x) * p.dir;
-    if (
-      !m.shot &&
-      (dist > range ||
-        dist < -0.25 ||
-        Math.abs(p.y - b.y) >
-          (name === 'upper' || name === 'leap'
-            ? 1.98
-            : name === 'sweep' || name === 'slam'
-              ? 0.63
-              : 1.18))
-    )
-      return false;
+    const height = spec?.tall ? 1.98 : spec?.low ? 0.56 : 1.18;
+    if (!m.shot && (dist > range || dist < -0.25 || Math.abs(p.y - b.y) > height)) return false;
     if (b.dash > 0.092) return false;
-    if (b.move?.name === 'counter' && b.move.age < b.move.start) {
+
+    // A timed duck slips a single non-low attack. Holding it still avoids highs
+    // such as jabs and Pop Cat's high bubbles, but loses to mids and lows.
+    const defense = b.move && props[b.move.name];
+    const ducked = (b.duck || defense?.duck) && spec?.high;
+    if (ducked || (b.evade > 0 && !spec?.low)) {
+      if (b.evade) {
+        b.evade = 0;
+        b.meter = Math.min(100, b.meter + 12);
+        this.emit('evade', b);
+      }
+      if (m.shot) m.slipped = true;
+      return !m.shot;
+    }
+    if (defense?.counter && !b.move.boost && b.move.age < defense.counter) {
       b.move.boost = true;
-      b.move.age = 0.273;
+      b.move.age = b.move.start - 0.097;
       b.meter = Math.min(100, b.meter + 14);
       this.emit('parry', b);
       b.parry = 0.28;
@@ -225,16 +254,17 @@ export class Match {
           p.vx = -p.dir * 2;
         }
       } else b.meter = Math.min(100, b.meter + 7);
-      if (!just && !loaf(b) && specials.has(name)) b.hp = Math.max(1, b.hp - 2);
+      if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - 2);
       this.freeze = just ? 0.072 : 0.037;
       this.emit(just ? 'parry' : 'block', b);
       return true;
     }
-    const armor = b.move?.name === 'rush' && b.move.age < 0.34;
+    const armor = defense?.armor && b.move.age < defense.armor;
     if (!armor) {
       b.move = null;
       b.charge = 0;
-      b.guard = false;
+      b.guard = b.duck = false;
+      b.evade = 0;
       b.dash = 0;
     }
     const continuing = b.hitAgo < 0.67 && p.combo > 0;
@@ -255,7 +285,7 @@ export class Match {
     b.hitAgo = 0;
     b.flash = 0.15;
     b.meter = Math.min(100, b.meter + damage * 0.51);
-    if (!specials.has(name)) p.meter = Math.min(100, p.meter + damage * 1.36);
+    if (!moveCost(name)) p.meter = Math.min(100, p.meter + damage * 1.36);
     p.chain = name === 'jab' ? 1 : name === 'cross' ? 2 : 0;
     p.link = 0.49;
     // Micky earns eight quarter-second pulses only on a clean connection.
@@ -265,19 +295,21 @@ export class Match {
     }
     if (!armor) {
       b.stun = stun;
-      b.vx = p.dir * push * (1 + (100 - b.hp) * 0.008);
+      b.vx = (m.dir ?? p.dir) * push * (1 + (100 - b.hp) * 0.008);
       b.vy = lift ? lift : b.y > 0.1 ? 1.4 : 0;
-      if (m.n === 2 && ['blitz', 'pop'].includes(name)) {
-        b.vx = p.dir * 5.2;
-        b.vy = 3.99;
+      const facing = m.dir ?? p.dir;
+      if (m.n === spec?.hits - 1) {
+        if (spec.endPush) b.vx = facing * spec.endPush;
+        if (spec.endLift) b.vy = spec.endLift;
       }
       if (p.combo >= 7) {
-        b.vx = p.dir * 8.65;
+        b.vx = facing * 8.65;
         b.vy = 4.41;
       }
     }
     // A projectile in flight can connect while its owner is still stunned.
     m.landed = true;
+    m.lastHit = m.age;
     this.freeze = pow >= 12 ? 0.082 : 0.043;
     this.emit('hit', b, { name, damage, power: pow, by: p });
     return true;
@@ -287,43 +319,70 @@ export class Match {
     const dist = Math.abs(b.x - a.x);
     a.brain -= dt;
     a.def -= dt;
-    if (a.brain <= 0 && !a.move && a.stun <= 0 && !a.charge) {
+    a.slip -= dt;
+    a.hold -= dt;
+    if (a.brain <= 0 && !a.move && !a.stun && !a.charge && !a.queue.length) {
       a.brain = 0.19 + r() * 0.26 + (2 - lv) * 0.119;
       a.want = 0;
-      let chance = r();
-      if ((b.move || b.charge || this.shots.length) && r() < 0.13 + 0.2 * lv && a.y < 0.04) {
-        a.def = 0.22 + r() * 0.35;
-      } else if (chance < 0.16 - 0.052 * lv) {
+      a.follow = 0;
+      const kit = moves[a.id];
+      const danger = b.move || b.charge || this.shots.some((s) => s.p === b);
+      const enhanced = a.meter >= 25 && r() < 0.1 + lv * 0.08;
+      if (danger && r() < 0.13 + 0.2 * lv && a.y < 0.04) {
+        if (r() < 0.27 && !a.evadeCD) a.slip = 0.16;
+        else a.def = 0.22 + r() * 0.35;
+      } else if (a.pet.kind === 'pop' && dist > 2 && a.meter >= 50 && r() < 0.16) {
+        // Pop Cat works best at a distance. A ducking rival can slip the
+        // high barrage so mix in the low bounce.
+        if (a.meter < 100 || b.duck) this.cmd('skill', a.side, true);
+        else this.cmd('special', a.side, r() < 0.35);
+      } else if (r() < 0.16 - 0.052 * lv) {
         a.want = -a.dir;
       } else if (
         a.meter >= 100 &&
         dist < (a.pet.kind === 'counter' ? 2.12 : 3.6) &&
         r() < 0.29 + 0.12 * lv
       ) {
-        this.cmd('special', 1, true);
+        this.cmd('special', a.side, r() < (a.pet.kind === 'nova' ? 0.8 : 0.44));
+        if (a.pet.kind === 'nova') a.hold = 0.38;
+      } else if (a.meter >= 50 && dist < 3 && r() < 0.12 + 0.04 * lv) {
+        this.cmd('skill', a.side, true);
+      } else if (a.pet.kind === 'nova' && a.meter >= 20 && dist < 3.1 && r() < 0.19) {
+        this.cmd('special', a.side);
+        a.hold = r() < 0.52 ? 0.36 : 0;
+      } else if (dist <= kit.skill.stats[2] && r() < 0.25) {
+        this.cmd('skill', a.side);
+        a.follow = r() < 0.15 + lv * 0.23 ? 1 : 0;
       } else if (dist > 1.57) {
         a.want = a.dir;
-        if (b.y > 0.3 || r() < 0.068 * (lv + 1)) this.cmd('up', 1);
+        if (b.y > 0.3 || r() < 0.068 * (lv + 1)) this.cmd('up', a.side);
       } else {
-        this.cmd(r() < 0.45 ? 'heavy' : 'light', 1, r() < 0.19);
+        this.cmd(r() < 0.45 ? 'heavy' : 'light', a.side, enhanced, b.duck || r() < 0.19);
         a.follow = r() < 0.17 + lv * 0.27 ? 2 : 0;
       }
     }
-    if (
-      a.move?.landed &&
-      a.follow > 0 &&
-      a.move.age > 0.14 &&
-      !a.queue.length &&
-      ['jab', 'cross'].includes(a.move.name)
-    ) {
-      this.cmd(a.follow === 2 ? 'light' : 'heavy', 1);
-      a.follow--;
+    if (a.move?.landed && a.follow && !a.queue.length) {
+      const next = a.follow === 2 && a.move.name === 'jab' ? 'light' : 'heavy';
+      if (canCancel(a.move, next)) {
+        this.cmd(next, a.side);
+        a.follow--;
+      }
     }
     if (Math.abs(a.x) > 3.35 && a.want * a.x > 0) a.want = 0;
-    return { axis: a.want, down: a.def > 0, special: false };
+    return { axis: a.want, guard: a.def > 0, down: a.slip > 0, special: a.hold > 0 };
   }
-  updatePlayer(p, b, i, dt) {
-    for (const k of ['stun', 'dash', 'flash', 'parry', 'link', 'comboTime', 'guardCD'])
+  prepare(p, b, i, dt) {
+    for (const k of [
+      'stun',
+      'dash',
+      'flash',
+      'parry',
+      'link',
+      'comboTime',
+      'guardCD',
+      'evade',
+      'evadeCD',
+    ])
       p[k] = Math.max(0, p[k] - dt);
     p.meter = Math.min(100, p.meter + dt * 4);
     p.hitAgo += dt;
@@ -344,37 +403,57 @@ export class Match {
     }
     while (p.queue.length && p.queue[0].expires < this.time) p.queue.shift();
     const q = p.queue[0];
-    if (q && this.attack(p, q.action, q.down)) p.queue.shift();
-    const m = p.move;
-    p.guard = !!(i.down && !p.stun && !m && p.y <= 0.01 && !p.charge && !p.dash);
+    if (q && this.attack(p, q)) p.queue.shift();
+    const free = !p.stun && !p.move && !p.charge && !p.dash && p.y <= 0.01 && p.vy <= 0;
+    p.guard = !!(i.guard && free);
+    p.duck = !!(i.down && free && !p.guard);
+    if (p.duck && !p.wasDown && !p.evadeCD) {
+      p.evade = 0.14;
+      p.evadeCD = 0.75;
+    }
+    if (!p.duck) p.evade = 0;
+    p.wasDown = !!i.down;
     if (loaf(p)) p.vx = 0;
     p.guardTime = p.guard ? p.guardTime + dt : 0;
-    p.walk =
-      p.stun || p.guard || p.charge || p.dash
-        ? 0
-        : i.axis * p.pet.speed * (m?.name === 'air' ? 0.9 : m ? 0.24 : 1);
-    if (m) {
-      m.age += dt;
-      const n = m.name;
-      const close = Math.abs(b.x - p.x) < 1.08;
-      if (['blitz', 'rush', 'leap', 'slam'].includes(n) && m.age < m.start + 0.13)
-        p.vx = close ? 0 : p.dir * { blitz: 10, rush: 9.1, leap: 7, slam: 4.7 }[n];
-      if (m.age >= m.start + m.n * 0.133 && m.n < (['blitz', 'pop'].includes(n) ? 3 : 1)) {
-        if (n === 'pop') {
-          this.shots.push({
-            p,
-            dir: p.dir,
-            x: p.x + p.dir * 0.55,
-            y: p.y + 1.17,
-            age: 0,
-            m: { ...m, shot: true },
-          });
-          m.n++;
-          this.emit('pop', p);
-        } else if (m.age < m.start + (activeTime[n] ?? 0.112) && this.hit(p, b, m)) m.n++;
-      }
-      if (m.age >= m.dur) p.move = null;
+    const speed = p.move?.name === 'air' ? 0.9 : p.move ? 0.24 : p.duck ? 0.33 : 1;
+    p.walk = p.stun || p.guard || p.charge || p.dash ? 0 : (i.axis || 0) * p.pet.speed * speed;
+  }
+  animateAttack(p, b, m, dt) {
+    m.age += dt;
+    const spec = props[m.name] ?? {};
+    const hits = spec.hits ?? 1;
+    const gap = spec.gap ?? 0;
+    const last = m.start + (hits - 1) * gap;
+    if (m.age < spec.retreat) p.vx = -p.dir * 5;
+    else if (spec.drive && m.age < last + 0.13) {
+      p.vx = Math.abs(b.x - p.x) < 1.08 ? 0 : p.dir * spec.drive;
     }
+    // Emmy touches down between chest bumps.
+    if (m.name === 'spring' && m.age >= 0.25 && m.age - dt < 0.25) p.vy = 3.25;
+    const due = m.start + m.n * gap;
+    if (m.n < hits && m.age >= due) {
+      if (spec.shot) {
+        this.shots.push({
+          p,
+          dir: p.dir,
+          x: p.x + p.dir * 0.55,
+          y: p.y + (spec.low ? 0.42 : 1.17),
+          age: 0,
+          m: { ...m, shot: true, dir: p.dir },
+        });
+        m.n++;
+        this.emit('pop', p);
+      } else if (m.age < due + (spec.active ?? 0.112) && this.hit(p, b, m)) {
+        m.n++;
+      } else if (m.age >= due + (spec.active ?? 0.112)) {
+        // Missing an early beat must not discard the rest of a multi-hit move.
+        m.n++;
+      }
+    }
+    if (m.age >= m.dur) p.move = null;
+  }
+  updatePlayer(p, b, dt) {
+    if (p.move) this.animateAttack(p, b, p.move, dt);
     p.x = clamp(p.x + (p.walk + p.vx) * dt, -3.68, 3.68);
     if (!p.dash) p.vx *= Math.exp(-(p.y > 0.01 ? 3.3 : 7) * dt);
     const was = p.y;
@@ -397,8 +476,12 @@ export class Match {
     this.remaining = Math.max(0, 60 - this.time);
     const [p, b] = this.players;
     const ai = this.cpu(b, p, dt);
-    this.updatePlayer(p, b, input, dt);
-    this.updatePlayer(b, p, ai, dt);
+    // Sample both controllers before contact so either side can parry
+    // on the last possible frame.
+    this.prepare(p, b, input, dt);
+    this.prepare(b, p, ai, dt);
+    this.updatePlayer(p, b, dt);
+    this.updatePlayer(b, p, dt);
     const dx = b.x - p.x,
       ad = Math.abs(dx);
     if ((ad < 1.026 && Math.abs(b.y - p.y) < 0.87) || ad > 5.09) {
@@ -412,10 +495,12 @@ export class Match {
       s.x += s.dir * 6.55 * dt;
       s.age += dt;
       const other = s.p === p ? b : p;
+      if (s.m.name === 'bubble') s.y = 0.42 + 0.31 * Math.abs(Math.sin(s.age * 14));
       return (
         s.age < 0.96 &&
         Math.abs(s.x) < 4.3 &&
         !(
+          !s.m.slipped &&
           Math.abs(s.x - other.x) < 0.55 &&
           Math.abs(s.y - other.y - 1) < 0.81 &&
           this.hit(s.p, other, s.m)

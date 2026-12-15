@@ -6,6 +6,16 @@ const palettes = [
   [0xc7ccff, 0xffb079, 0xff7b71, 0.58, 0.65], // shrine
   [0xcde5ff, 0xffdfac, 0xffc372, 0.88, 0.44], // window
   [0x8ccfff, 0x74efff, 0xffad6f, 0.61, 0.52], // moonlight
+  [0xd6edff, 0xffe7b3, 0xffca76, 0.73, 0.35], // afternoon sun on the spring
+];
+
+// Main light color and intensity, in linear space after the sRGB conversion.
+const keyLights = [
+  [0xffecff, 1.96],
+  [0xffd39c, 2.34],
+  [0xffe1b8, 2.12],
+  [0xd1eaff, 2.02],
+  [0xffe5bd, 2.44],
 ];
 
 // WebGLRenderer selects lights per camera, not per mesh. On layer 1, use the
@@ -26,8 +36,8 @@ const studio = /* glsl */ `
   vec3 irradiance = mix(vec3(.49,.41,.53), vec3(1.12,1.21,1.41), .5 + .5*petN.y);
   IncidentLight lamp;
   lamp.visible = true;
-  lamp.direction = mat3(viewMatrix) * normalize(vec3(-.5,.68,.80));
-  lamp.color = vec3(2.27, 2.05, 1.83);
+  lamp.direction = mat3(viewMatrix) * petKeyDirection;
+  lamp.color = petSun;
   RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   lamp.direction = mat3(viewMatrix) * normalize(vec3(.9,.2,.56));
   lamp.color = petFill * .91;
@@ -53,13 +63,133 @@ const finish = /* glsl */ `
   #include <opaque_fragment>
 `;
 
-// One translucent quad per fighter. The cast shadow travels and diffuses as
-// the pet jumps, while the tighter occlusion beneath the paws disappears.
+// Render both animated pets into one small overhead mask. R is coverage,
+// G is the height of each occluder, which sets the width of the penumbra.
+// No CPU mesh copies are needed, including for the skinned torso and paws.
+class ShadowMask {
+  constructor(renderer, scene, direction) {
+    this.renderer = renderer;
+    this.scene = scene;
+    this.black = new THREE.Color(0);
+    this.camera = new THREE.OrthographicCamera(-7, 7, 3, -3, 0.01, 10);
+    this.camera.position.set(0, 7, 0);
+    this.camera.up.set(0, 0, -1);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.layers.set(2);
+    this.casters = new Set();
+    this.target = new THREE.WebGLRenderTarget(672, 288, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+    this.project = new THREE.ShaderMaterial({
+      uniforms: { castDir: { value: direction } },
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      vertexShader: `
+        uniform vec2 castDir;
+        varying float altitude;
+        #include <common>
+        #include <morphtarget_pars_vertex>
+        #include <skinning_pars_vertex>
+        void main() {
+          #include <skinbase_vertex>
+          #include <begin_vertex>
+          #include <morphtarget_vertex>
+          #include <skinning_vertex>
+          vec4 world = modelMatrix * vec4(transformed, 1.);
+          altitude = max(0., world.y);
+          world.xz += castDir * altitude;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }`,
+      fragmentShader: `
+        varying float altitude;
+        void main() { gl_FragColor = vec4(1., altitude * .25, 0., 1.); }`,
+    });
+    const receiver = new THREE.ShaderMaterial({
+      uniforms: { silhouette: { value: this.target.texture } },
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      vertexShader: `
+        varying vec2 maskUV;
+        void main() {
+          maskUV = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 maskUV;
+        uniform sampler2D silhouette;
+        void main() {
+          vec2 soft = textureLod(silhouette, maskUV, 3.5).rg;
+          if(soft.r < .001) discard;
+          float h = 4. * soft.g / max(.001,soft.r);
+          float blur = clamp(.46 + 1.31*sqrt(h), .46, 3.46);
+          vec2 stepUV = exp2(blur)*vec2(.001488095,.003472222)*.54;
+          float shade = textureLod(silhouette, maskUV, blur).r * .32;
+          shade += textureLod(silhouette, maskUV + stepUV, blur).r * .17;
+          shade += textureLod(silhouette, maskUV - stepUV, blur).r * .17;
+          shade += textureLod(silhouette, maskUV + stepUV*vec2(-1.,1.), blur).r * .17;
+          shade += textureLod(silhouette, maskUV + stepUV*vec2(1.,-1.), blur).r * .17;
+          float lip = smoothstep(.08,.31,maskUV.y)*(1.-smoothstep(.679,.755,maskUV.y));
+          gl_FragColor = vec4(.006,.004,.016,.57*lip*shade/(1.+.21*h));
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 6).rotateX(-Math.PI / 2), receiver);
+    this.floor.position.y = 0.004;
+    this.floor.renderOrder = -2;
+    this.floor.name = 'Soft silhouettes';
+    scene.add(this.floor);
+  }
+
+  add(mesh) {
+    // Wisps and whiskers are narrower than one shadow texel. Rendering their
+    // triangles adds work without visibly changing the silhouette.
+    if (mesh.layers.isEnabled(2) || mesh.material?.name === 'wisp' || /whisker/i.test(mesh.name))
+      return;
+    mesh.layers.enable(2);
+    this.casters.add(mesh);
+  }
+
+  update() {
+    const { scene, renderer } = this;
+    const { overrideMaterial, background } = scene;
+    const target = renderer.getRenderTarget();
+    const auto = renderer.autoClear;
+    try {
+      scene.overrideMaterial = this.project;
+      scene.background = this.black;
+      renderer.autoClear = true;
+      renderer.setRenderTarget(this.target);
+      renderer.render(scene, this.camera);
+    } finally {
+      renderer.setRenderTarget(target);
+      renderer.autoClear = auto;
+      scene.overrideMaterial = overrideMaterial;
+      scene.background = background;
+    }
+  }
+
+  dispose() {
+    for (const mesh of this.casters) mesh.layers.disable(2);
+    this.casters.clear();
+    this.floor.removeFromParent();
+    this.floor.geometry.dispose();
+    this.floor.material.dispose();
+    this.project.dispose();
+    this.target.dispose();
+  }
+}
+
+// Tight body and paw contacts fill the gap underneath the projected silhouette.
+// Embedded previews without a WebGL renderer use the simpler cast shadow.
 const shadowFragment = /* glsl */ `
   varying vec2 floorPos;
   uniform float lift;
+  uniform float fallback;
   uniform vec2 castDir;
-  uniform vec3 paws[4];
+  uniform vec4 paws[4];
   float oval(vec2 p, vec2 size) {
     vec2 uv = p / size;
     return exp(-dot(uv,uv));
@@ -68,34 +198,72 @@ const shadowFragment = /* glsl */ `
     vec2 dir = normalize(castDir);
     vec2 off = floorPos - (.53 + .36*lift)*castDir;
     vec2 p = vec2(dot(off,dir),dot(off,vec2(-dir.y,dir.x)));
-    float castShade = .43*oval(p,vec2(.84,.43)+.21*lift)/(1.+.96*lift);
-    float contact = .58*oval(floorPos,vec2(.61,.31)+.16*lift)/(1.+4.*lift);
+    float castShade = .43*fallback*oval(p,vec2(.84,.43)+.21*lift)/(1.+.96*lift);
+    float contact = (.43+.15*fallback)*oval(floorPos,vec2(.61,.31)+.16*lift)/(1.+4.*lift);
     float transmission = (1.-castShade)*(1.-contact);
     for(int i=0;i<4;i++){
-      vec3 paw=paws[i];
-      transmission *= 1.-paw.z*oval(floorPos-paw.xy,vec2(.177,.143));
+      vec4 paw=paws[i];
+      transmission *= 1.-paw.z*oval(floorPos-paw.xy,vec2(1.,.88)*paw.w);
     }
     gl_FragColor = vec4(.003,.002,.008,1.-transmission);
     #include <colorspace_fragment>
   }
 `;
 
+// Fit contacts to the actual soles. Bone pivots sit up at the ankle, some way
+// behind the toes. Compute each pad center once in its bone's bind space.
+function footContacts(model) {
+  const feet = ['toeL', 'toeR', 'pawL', 'pawR'].map((name, i) => ({
+    joint:
+      model.getObjectByName(name) || model.getObjectByName(['footL', 'footR', 'armL', 'armR'][i]),
+    box: new THREE.Box3(),
+  }));
+  const body = model.getObjectByName('Body');
+  if (!body?.isSkinnedMesh) return feet;
+  const { position, skinIndex } = body.geometry.attributes;
+  const bones = body.skeleton;
+  const slots = new Map();
+  feet.forEach((foot) => {
+    const index = bones.bones.indexOf(foot.joint);
+    if (index !== -1) slots.set(index, foot);
+  });
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const foot = slots.get(skinIndex.getX(i));
+    if (!foot) continue;
+    p.fromBufferAttribute(position, i).applyMatrix4(body.bindMatrix);
+    if (p.y <= 0.042) foot.box.expandByPoint(p);
+  }
+  for (const [index, foot] of slots) {
+    if (foot.box.isEmpty()) continue;
+    foot.center = foot.box.getCenter(new THREE.Vector3()).applyMatrix4(bones.boneInverses[index]);
+    foot.box.getSize(p);
+    foot.radius = THREE.MathUtils.clamp((p.x + p.z) * 0.41, 0.106, 0.284);
+  }
+  return feet;
+}
+
 export class Lighting {
-  constructor(scene, camera, stageIndex) {
+  constructor(scene, camera, stageIndex, renderer) {
     this.scene = scene;
     this.camera = camera;
     this.addedLayer = !camera.layers.isEnabled(1);
     camera.layers.enable(1);
     const [fill, rim, edge, x, z] = palettes[stageIndex] || palettes[0];
+    const [key, intensity] = keyLights[stageIndex] || keyLights[0];
     this.uniforms = {
       petFill: { value: new THREE.Color(fill) },
       petRim: { value: new THREE.Color(rim) },
       petEdge: { value: new THREE.Color(edge) },
+      petSun: { value: new THREE.Color(key).multiplyScalar(intensity) },
+      petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };
     this.castDir = new THREE.Vector2(x, z);
+    this.mask = renderer ? new ShadowMask(renderer, scene, this.castDir) : null;
     this.models = new WeakMap();
     this.materials = new Map();
     this.box = new THREE.Box3();
+    this.paw = new THREE.Vector3();
     this.shadows = [];
     this.plane = new THREE.PlaneGeometry(5.2, 4.6).rotateX(-Math.PI / 2);
     this.rig = new THREE.Group();
@@ -109,6 +277,7 @@ export class Lighting {
 
   _lightMesh(mesh) {
     if (!mesh.isMesh || !mesh.layers.isEnabled(1)) return;
+    this.mask?.add(mesh);
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const mat of materials) {
       if (!(mat.isMeshStandardMaterial || mat.isMeshLambertMaterial) || this.materials.has(mat))
@@ -121,7 +290,7 @@ export class Lighting {
         onBeforeCompile.call(mat, shader, renderer);
         Object.assign(shader.uniforms, this.uniforms);
         shader.fragmentShader =
-          'uniform vec3 petFill, petRim, petEdge;\n' +
+          'uniform vec3 petFill, petRim, petEdge, petSun, petKeyDirection;\n' +
           shader.fragmentShader
             .replace('#include <lights_fragment_begin>', studio)
             .replace('#include <opaque_fragment>', finish);
@@ -134,8 +303,9 @@ export class Lighting {
     const material = new THREE.ShaderMaterial({
       uniforms: {
         lift: { value: 0 },
+        fallback: { value: this.mask ? 0 : 1 },
         castDir: { value: this.castDir },
-        paws: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
+        paws: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0.17)) },
       },
       transparent: true,
       depthWrite: false,
@@ -166,25 +336,48 @@ export class Lighting {
       if (!model) continue;
       if (!this.models.has(model)) {
         model.traverse((o) => this._lightMesh(o));
-        const feet = ['footL', 'footR', 'armL', 'armR'].map((k) => model.getObjectByName(k));
-        this.models.set(model, feet);
+        this.models.set(model, footContacts(model));
       }
       if (y > 0.32) continue;
       model.updateWorldMatrix(true, true);
-      this.models.get(model).forEach((joint, j) => {
+      this.models.get(model).forEach(({ joint, center, radius }, j) => {
         if (!joint || !joint.visible) return;
+        if (center) {
+          const p = this.paw.copy(center).applyMatrix4(joint.matrixWorld);
+          paws.value[j].set(
+            p.x - x,
+            p.z - z,
+            0.84 * (1 - THREE.MathUtils.smoothstep(p.y, 0.034, 0.188)),
+            radius * joint.matrixWorld.getMaxScaleOnAxis(),
+          );
+          return;
+        }
+        if (joint.isBone) {
+          joint.getWorldPosition(this.paw);
+          const p = this.paw;
+          paws.value[j].set(
+            p.x - x,
+            p.z - z,
+            0.8 * (1 - THREE.MathUtils.smoothstep(p.y, 0.08, 0.26)),
+            0.17,
+          );
+          return;
+        }
         const { min, max } = this.box.setFromObject(joint);
         if (min.y > 0.2) return;
         paws.value[j].set(
           (min.x + max.x) * 0.5 - x,
           (min.z + max.z) * 0.5 - z,
           0.8 * (1 - Math.max(min.y, 0) * 5),
+          0.17,
         );
       });
     }
+    this.mask?.update();
   }
 
   dispose() {
+    this.mask?.dispose();
     this.rig.removeFromParent();
     if (this.addedLayer) this.camera.layers.disable(1);
     for (const [material, hooks] of this.materials) {

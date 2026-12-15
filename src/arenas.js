@@ -2,12 +2,14 @@
 // World scale: the playing surface runs along X, ground is Y=0, the audience is at +Z.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { spring } from './spring.js';
 
 export const stages = [
   { name: 'Neon Heights', subtitle: 'After hours on the skyline', color: '#49dcff' },
   { name: 'Sakura Steps', subtitle: 'Sunset at the shrine', color: '#ff9c96' },
   { name: 'Couch Kingdom', subtitle: 'The warmest spot in the house', color: '#ffcb73' },
   { name: 'Moonlit Cove', subtitle: 'High tide on the treasure coast', color: '#77efe9' },
+  { name: 'Spring', subtitle: 'Saratoga Springs', color: '#b7de87' },
 ];
 
 const PI = Math.PI,
@@ -1510,7 +1512,7 @@ export function makeArena(index) {
   const group = new THREE.Group();
   group.name = stages[index].name;
   const s = studio(group, 1337 + index);
-  const [color, fog] = [neon, shrine, home, cove][index](s);
+  const [color, fog] = [neon, shrine, home, cove, spring][index](s);
   return {
     group,
     background: new THREE.Color(color),

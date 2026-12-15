@@ -1,67 +1,97 @@
 # Add your pet to Meme Versus
 
-Start with one habit people recognize. A rabbit who flops over during ear rubs could turn that habit into a belly flop, then doze off in a victory cuddle. Keep every finish playful and harmless. Both pets should leave the match ready for a nap or a rematch.
+Start with one habit people recognize. In this example Clover, a small dog, spins in a circle before leaping onto the couch. That becomes a spinning pounce and a victory cuddle. Keep every finish gentle enough for both pets to wake up ready for a rematch.
 
 ## 1. Start a branch
 
-Fork the repository on GitHub. Use **Code → Local** on your fork to clone it, then open a terminal in the project folder. Install Node.js with npm. Blender is handy for editing the model.
+Fork the repository on GitHub. Use **Code → Local** on your fork to clone it, then open a terminal in the project folder. Install Node.js 20 or newer with npm. The model instructions below use Blender 5.2.1.
 
 ```sh
 git switch -c pet/clover
 npm ci
 ```
 
-Use a unique lowercase name like `clover` for the files. Replace it with your pet’s name throughout these steps.
+Use a unique lowercase ID like `clover` for the files. Replace that ID throughout the example. The game needs three things to add a tile to the roster.
 
-## 2. Make the artwork
+| File | What to supply |
+| --- | --- |
+| `art/clover.webp` | One square portrait that also textures the head |
+| `models/clover.glb` | An animated model whose clips match the chosen moves |
+| [src/pets.js](src/pets.js) | An entry naming the pet, portrait and fighting style |
 
-- **Portrait** — Save one original square WebP as `art/clover.webp`. Face the pet straight toward the viewer, with level eyes and both ears in frame. Aim for the ears and chin to span about four fifths of the picture height. A dark background and a bright rim light match the existing portraits. See [the art notes](art/PROMPTS.md). Leave the shared roster sheets intact.
-- **Model** — Import a rig such as [Winstony](models/winstony.glb) into Blender and save a local copy under a new name. Use its pivots as a starting point and shape the head, muzzle and body to match your pet. Assign the material named `face` to the head and ears and use `fur` or `skin` on the body.
-- **Face texture** — The game also uses your portrait on the model. Open the WebP in Blender’s UV Editor, select the face and ear surfaces and project them from the front. Align the UVs over the entire square, checking the eyes, nose and ear tips. Keep the UVs inside the animal’s outline to avoid dark patches from the background. Name the head surface `head-face`. Align the eye and jaw pivots to the matching features.
-- **Export** — Save a glTF Binary to `models/clover.glb`. Include meshes, empties, UVs and active vertex colors. Enable +Y Up. Omit cameras, lights and animation tracks. The game animates the parts directly.
+## 2. Create a portrait
 
-The supplied rigs face −Y in Blender and +Z after export. Keep the feet at floor height, the root at the origin and the model around two units tall. Parent each moving part to its own empty. The front limbs use `armL` and `armR` at the shoulders. The rear legs use `footL` and `footR`. Keep the node names and capitalization shown here. L is on the negative X side.
+Draw or render your pet facing the viewer, with level eyes and both ears in frame. Aim for the ears and chin to span about four fifths of the picture height. A dark background and bright rim light match the existing portraits. Save the square image as `art/clover.webp`. Leave the shared roster sheets intact. See [the art notes](art/PROMPTS.md).
 
-```text
-base
-├── footL
-├── footR
-└── chest
-    ├── armL
-    ├── armR
-    ├── tail                 (optional)
-    └── head
-        ├── eyeL
-        ├── eyeR
-        ├── jaw
-        ├── earL             (optional)
-        └── earR             (optional)
+## 3. Adapt a Blender fighter
+
+Pick a pet with a similar build and gait. Clover starts with Kabosu’s rig and `leap` moves. For a quick local prototype, copy `models/kabosu.glb` to `models/clover.glb` and skip to step 4. Return here to make the model your own.
+
+### Generate an editable scene
+
+Run the following from the project root on macOS. **This replaces `models/kabosu.glb` and `blender/kabosu.blend`.** Start with a clean checkout or back up edits first. On other systems, substitute the path to your Blender executable.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --threads 4 --python blender/fighters.py -- kabosu
+open blender/kabosu.blend
 ```
 
-[The Blender generator](blender/fighters.py) shows the original naming and pivot positions. Running it in a fresh clone writes nine local Blender files into `blender/` and regenerates the original GLBs. Keep the editable files local. They may include personal filesystem metadata. You can add a pet without changing the generator.
+The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all nine. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
 
-## 3. Add a roster entry
+### Shape the pet and preview the motion
 
-Append an object inside the `pets` array in [src/pets.js](src/pets.js). Add a comma after the previous entry. Keep the original order because the character calls use roster positions.
+- **Body.** Edit the skinned mesh named `Body` and its active vertex colors. Keep the armature named `Rig`, the armature modifier and the existing weights. Use at most four bone influences per vertex. The feet rest on the floor and the pet faces −Y in Blender, which becomes +Z in the game. A standing fighter is roughly two units tall.
+- **Head.** Keep the `head` object attached to the `nape` bone. Preserve `head-face`, the `face` material and the eye, ear and jaw pivots. Check the `JawOpen` shape key at both 0 and 1 after changing the muzzle. The body uses `fur` or `skin`. Keep the body’s `Coat` UV map separate from the face UVs.
+- **Texture.** The editable scene for Kabosu uses a quadrant of a shared portrait sheet. Replace its face image with your own square WebP. Remap the head and ears to the **whole square** in the UV Editor. Project the front view and align the eyes, nose and ear tips. Check the profile for stray patches of background. The browser assigns the portrait at runtime.
+- **Motion.** Scrub the timeline markers in the `Choreography` action. The scene runs at 24 fps. Keep the frame range, keyframes and `timings` custom property on `Rig`. It maps each clip name to a start frame and duration in frames. For Clover, inspect `curl`, `wow`, `leap` and `orbit` as well as `guard`, `duck`, `hug` and `nap`. When changing a gesture, keep the paws planted through the windup and time the contact pose to the move.
+
+The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py) [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
+
+To check the full coat, press **F12** in Blender. The dense `Guard coat`, `Cheek down` and `Studio floor` objects are hidden in the viewport to keep posing responsive. The web version grows lightweight guard hairs directly from the moving skin. Moo Deng uses a wet skin shader.
+
+### Export the browser model
+
+Use **File → Export → glTF 2.0** and save a glTF Binary as `models/clover.glb`. Export the whole rig with these settings.
+
+| Setting | Value |
+| --- | --- |
+| Include | Visible objects only. Leave the studio floor and dense fur hidden. |
+| Transform | +Y Up |
+| Data | Meshes, shape keys, UVs, active vertex colors, materials, armature, skin weights and custom properties |
+| Animation | Enabled, **Active actions merged**, playback range, sampling every frame |
+| Images | None. The game supplies the portrait and coat maps. |
+| Cameras and lights | Off. The arena provides both. |
+
+## 4. Add a roster entry
+
+Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the original order because the built-in portraits, motion and sound cues use roster positions.
 
 ```js
 {
-  id: 'clover', name: 'Clover', origin: 'House Rabbit',
-  eyes: [220, 282, 407, 286, 43, 36],
-  portrait: 'clover.webp', style: 'Heavyweight', color: '#83ecca',
-  speed: 3.1, power: 1.12, size: 1.02,
-  move: 'Bunny Flop', kind: 'slam', finisher: 'Ear Rubs',
-  hint: 'Hop high, then land beside your rival for a bounce.'
-}
+  id: 'clover',
+  name: 'Clover',
+  origin: 'Couch acrobat',
+  portrait: 'clover.webp',
+  eyes: [273, 277, 438, 267, 31, 22],
+  style: 'All-rounder',
+  color: '#83ecca',
+  speed: 3.5,
+  power: 1,
+  size: 0.98,
+  move: 'Couch Pounce',
+  kind: 'leap',
+  finisher: 'Ear Rubs',
+  hint: 'Spin into a high pounce. Start a few steps away.',
+},
 ```
 
-For blinks and sleep, set `eyes` to the two eye centers (left x, left y, right x, right y) followed by one eye’s horizontal and vertical radii. Measure from the top left on a 627 × 627 grid. Multiply the coordinates by 627 divided by your portrait width if you measure on a larger square.
+- `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder.
+- `eyes` controls blinking and sleep. Enter each eye center in viewer order, left x, left y, right x, right y, then one eye’s horizontal and vertical radii. Measure from the top left on a 627 × 627 grid. For a larger square, multiply every measurement by 627 divided by the image width.
+- `move` is the displayed name of the signature move. `kind` chooses its behavior. Reusing a built-in kind gives the new pet that fighter’s skill, enhanced skill and enhanced special through [src/moves.js](src/moves.js). Match the kind to the rig you adapted. Clover uses Kabosu’s `leap`, so the corresponding clips are already present.
 
-The `id` matches the GLB filename without its extension. The `portrait` field takes the filename including `.webp`, without the `art/` prefix. The `move` field names the special and `kind` chooses its behavior in [src/combat.js](src/combat.js). Start with an existing kind such as `leap`, `blitz` or `slam` and the speed and power of a similar fighter. Describe a signature pose in the pull request. Custom moves or animations need matching code.
+For unique moves, add a matching entry in [src/moves.js](src/moves.js) in roster order. New signature behaviors need matching rules in [src/combat.js](src/combat.js). Keep move names consistent with the Blender timeline and add any custom rendering in [src/fx.js](src/fx.js). The [combat tests](tests/combat.test.js) exercise every roster entry.
 
-Add a line to [PETS.md](PETS.md) explaining the habit behind the move. Credit the artist and, with permission, the pet’s public account. Mark fan creations as unofficial. Use original artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, recordings and source footage out of the repository and pull request. A link to a public reference is enough.
-
-## 4. Test and share
+## 5. Test and share
 
 ```sh
 npm test
@@ -69,14 +99,22 @@ npm run build
 open dist/index.html
 ```
 
-The last command opens the game on a Mac. On other systems open `dist/index.html` in a browser. Select your pet on each side in turn. Check that the portrait fits, the feet stay grounded and the eyes blink. Test the special move and play through a win, a loss and a rematch.
+The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning, portrait and clip timing. To run just those checks after an export, use `node --test tests/assets.test.js`.
 
-Commit the model, portrait, roster change, credits and any related source edits. Leave `dist/`, `node_modules/` and Blender backups out of the commit.
+The last command in the block opens the game on a Mac. On other systems open `dist/index.html` in a browser. Check the result in play before sharing it.
+
+- Select your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
+- Press **C** to see the move list. Test **I**, **L**, **Shift + I** and **Shift + L**. Confirm that **S** ducks and **Space** guards.
+- Play through a win, a loss and a rematch. Watch the final cuddle from both sides and check that the sleeping pet’s eyes close.
+
+Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Use artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, recordings and source footage out of the repository and pull request. A public reference link is enough.
+
+Stage the new files and any intentional source edits. Leave generated changes to the template fighter, editable Blender files, build output and dependencies out of the commit.
 
 ```sh
 git add models/clover.glb art/clover.webp src/pets.js PETS.md
 git diff --cached --stat
-git commit -m "Add Clover and the ear-rub flop"
+git commit -m "Add Clover and the couch pounce"
 git push -u origin pet/clover
 ```
 

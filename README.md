@@ -2,55 +2,75 @@
 
 **[Play in your browser](https://bhbmaster.github.io/meme-versus/)** · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md)
 
-Nine pets, four arenas, and one rule for the winner. Cuddle your rival until they fall asleep.
+Nine pets, five arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
 ![Micky and Kabosu on the fighter selection screen](preview/roster.jpg)
 
-**For Micky.** The biggest cat had the smallest, sweetest meow. Even a big dog couldn't shake him out of his loaf. Pick the center tile, hold guard, and listen for his long purr when he wins.
+**For Micky.** The biggest cat had the smallest, sweetest meow. Even a big dog couldn’t shake him out of his loaf. Pick the center tile, hold guard, and listen for his long purr when he wins.
 
-## First match
+![Micky and Kabosu by the water in Saratoga Springs](preview/spring.jpg)
 
-The game opens on Micky versus Kabosu. Press Enter for a single-player round against the computer. Select **CPU** or press Tab to pick the other fighter. Choose Easy, Normal or Hard at the top. Q and E cycle through Neon Heights, Sakura Steps, Couch Kingdom and Moonlit Cove.
+## Your first match
 
-Win by emptying the other pet's health bar or having more health after 60 seconds. A tie goes to an eight-second tiebreaker. Try a rematch or choose **Next arena** for another opponent.
+Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through Neon Heights, Sakura Steps, Couch Kingdom, Moonlit Cove and Spring.
+
+Win by emptying your rival’s health bar or having more health after 60 seconds. A tie sends both pets into an eight-second tiebreaker with one health each. Choose **Next arena** to face another opponent.
+
+### Choose a fighter
 
 | Action | Keyboard | Xbox | PlayStation |
 | --- | --- | --- | --- |
-| Select or move | Arrow keys or WASD | Left stick or D-pad | Left stick or D-pad |
+| Select a pet | WASD or arrows | Left stick or D-pad | Left stick or D-pad |
 | Switch roster side | Tab | Y | Triangle |
 | Change arena | Q / E | LB / RB | L1 / R1 |
 | Random pet | R | X | Square |
-| Start or confirm | Enter | A | Cross |
-| Jump and double jump | W, Up or Space | A | Cross |
-| Guard | S or Down | LB or Down | L1 or Down |
+| CPU difficulty | F | Menu | Options |
+| Moves and controls | C | B | Circle |
+| Fight or confirm | Enter or Space | A | Cross |
+
+Pair your controller and press a button while the browser tab is focused. On a touch screen, tap a pet and use the on-screen controls in the arena. Landscape gives you more space.
+
+### In the arena
+
+| Action | Keyboard | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Move left or right | A / D or ← / → | Left stick or D-pad | Left stick or D-pad |
+| Jump or double jump | W or ↑ | A or up | Cross or up |
+| Duck or evade | S or ↓ | Down | Down |
+| Guard or parry | Space | LB | L1 |
 | Light strike | J | X | Square |
 | Heavy strike | K | Y | Triangle |
+| Skill | I | RB | R1 |
 | Special | L | B | Circle |
-| Pause | Escape | Menu | Options |
+| Enhance an attack | Hold Shift | Hold LT | Hold L2 |
+| Pause or resume | Escape | Menu | Options |
 
-Press C to see the selected fighter's moves. F changes difficulty from the roster. To connect a controller, pair it with your computer and press a button while the game is focused. On a touch screen, use the controls in the arena. Landscape gives you more space.
+- **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
+- **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy to launch a rival into the air.
+- **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
+- **Check your moves.** Press **C** or pause and choose **Controls**. Use left and right to switch between the move list, combos and control layout.
 
-**Try a combo.** Move in close and tap J, J, K. Jump as the last hit launches your opponent, then tap J in the air. Double-tap a direction to dash. Guard just before an attack to parry. Guard + light sweeps low. Guard + heavy launches.
+## Signature moves
 
-## Special moves
+The bar below health starts full. Each of the four segments holds 25 points. Land free attacks, guard or time an evade to build meter. Hold **Shift**, **LT** or **L2** to see enhanced moves on the controls strip. Enhanced light gives every pet a two-hit **Flurry** and enhanced heavy gives them an armored **Breaker**. Either costs 25.
 
-The small bar below health starts full and recharges during combat. Most specials use a full bar.
+| Pet | Skill · free | Special · 100 | Enhanced skill · 50 | Enhanced special · 100 |
+| --- | --- | --- | --- | --- |
+| Micky | Head Bonk | High Note | Loaf Roll | Lionheart |
+| Winstony | Long Look | Tiny Honk · 20 or Mega Honk · 50 | Echo Honk | Hakai |
+| Emmy | Hello Hop | Side-Eye Blitz | Double Bounce | Tiny Tornado |
+| Bender | Head Tilt | Huh?! | Double Take | Big Question |
+| Kabosu | Tail Whip | Much Wow | Such Speed | Very Air |
+| Grumpy Cat | Side Glare | Nope. | Vacuum Ride | Hard Pass |
+| Pop Cat | Bug Snap | Pop Barrage | Bubble Bounce | Pop Chorus |
+| Moo Deng | Knee Nibble | Zoomies | U-Turn | Splash Zone |
+| Pesto | Flipper Flick | Belly Flop | Ice Slide | Snow Day |
 
-| Pet | Special | What to try |
-| --- | --- | --- |
-| Micky | High Note | Meow for a shock wave. A clean hit restores up to eight health. His loaf guard absorbs chip damage and knockback. |
-| Winstony | Hakai | Tap special for a quiet honk or hold it for a loud one. Guard + special at full charge releases a purple burst. A perfect guard refills his meter. |
-| Emmy | Side-Eye Blitz | Bound across the floor for three fast shoulder bumps. |
-| Bender | Huh?! | Stun the other pet, then dash in for a combo. |
-| Kabosu | Much Wow | Spin into an airborne pounce. |
-| Grumpy Cat | Nope. | Time a counter to catch an incoming strike. |
-| Pop Cat | Pop Barrage | Follow three traveling pops into close range. |
-| Moo Deng | Zoomies | Charge through a hit and bounce your rival up. |
-| Pesto | Belly Flop | Leap and land beside a grounded opponent. |
+**Winstony** can tap special for a tiny honk or hold it for a louder one. A perfect guard fills his meter for **Hakai**. **Micky** recovers up to eight health when **High Note** connects. His loaf guard stops chip damage and pushback.
 
 ## Run locally
 
-Use a recent browser with WebGL 2. For the source build, install Node.js 20 or newer and npm.
+Use a recent browser with WebGL 2. To build from source, install Node.js 20 or newer with npm. The repository includes the exported models, so Blender is optional.
 
 ```sh
 npm ci
@@ -59,18 +79,21 @@ npm run build
 open dist/index.html
 ```
 
-The last command is for macOS. You can also double-click the built HTML file. It contains the models, textures, fonts, game logic, and original synthesized sound. Once built, it plays offline.
+The last command is for macOS. You can also double-click the built HTML file. It contains the models, textures, fonts, game logic and synthesized sound. Once built, it plays offline.
 
-## Contribute
+## Add a pet
 
-Follow the [pet guide](CONTRIBUTING.md) to bring a pet to the roster with a portrait, Blender model, personality, and move. Submit a pull request. Keep private photos and raw Blender files off GitHub. The [reference notes](PETS.md) distinguish real habits from the game's interpretations.
+The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas.
 
-The Blender generator in `blender/fighters.py` creates the original nine rigs. It writes local Blender files and replaces the generated GLBs. Run it in a fresh checkout to avoid overwriting edits.
+To inspect a single fighter in Blender on macOS, run this in a clean checkout. It creates a local editable scene and **replaces the selected GLB**. Omit `-- micky` to regenerate all nine fighters.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/fighters.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --threads 4 --python blender/fighters.py -- micky
+open blender/micky.blend
 ```
 
-The game uses Three.js and original procedural stages. Portraits and face textures were made with [image generation](art/PROMPTS.md). The voices are synthesized interpretations. This is an unofficial fan game. The original pet accounts and institutions have not endorsed it.
+## Credits
 
-Three.js is distributed under its [MIT license](THREE-LICENSE.txt). [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt) and [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) are distributed under the SIL Open Font License.
+The game uses Three.js, animated Blender rigs, original stages and synthesized voices. The [art notes](art/PROMPTS.md) describe the generated portraits, coat texture and Spring backdrop. This is an unofficial fan project. The original pet accounts and institutions have not endorsed it.
+
+Three.js is distributed under its [MIT license](THREE-LICENSE.txt). [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt), [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) and [IBM Plex Mono](fonts/ibm-plex-mono-LICENSE.txt) are distributed under the SIL Open Font License.

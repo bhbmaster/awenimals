@@ -68,7 +68,8 @@ function contacts(meshes) {
         b.fromBufferAttribute(normal, i)
           .applyNormalMatrix(nmat)
           .toArray(norm, 3 * j);
-        const key = Math.floor(a.x * inv) + 128 * Math.floor(a.y * inv) + 16384 * Math.floor(a.z * inv);
+        const key =
+          Math.floor(a.x * inv) + 128 * Math.floor(a.y * inv) + 16384 * Math.floor(a.z * inv);
         cell[j] = key;
         next[j] = grid.get(key) ?? -1;
         grid.set(key, j);
@@ -137,8 +138,21 @@ function shadeNeck(meshes, model) {
   const bounds = new T.Box3().setFromObject(head);
   const origin = bounds.getCenter(vec()),
     radius = bounds.getSize(vec()).x * 0.5;
+  const center = head.worldToLocal(origin.clone());
   const v = vec();
   for (const o of meshes) {
+    if (o.isSkinnedMesh) {
+      // Track the skull in view space, so its soft occlusion follows head
+      // turns and the neck crease opens up naturally when the chin lifts.
+      const sphere = new T.Vector4();
+      o.material.userData.chin = sphere;
+      o.onBeforeRender = (renderer, scene, camera, geometry, material) => {
+        if (material !== o.material) return;
+        v.copy(center).applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+        sphere.set(v.x, v.y, v.z, radius * head.matrixWorld.getMaxScaleOnAxis());
+      };
+      continue;
+    }
     if (!/^(chest|arm[LR])$/.test(jointOf(o))) continue;
     const { position, color } = o.geometry.attributes;
     for (let i = 0; i < position.count; i++) {
@@ -158,6 +172,68 @@ function shadeNeck(meshes, model) {
   }
 }
 
+// A root can lie between vertices attached to different bones. Interpolate all
+// three sets of weights, then retain and renormalize the strongest four just
+// like the Blender skin. Each triangle's three vertices move as one hair.
+function hairSkin(o) {
+  const { skinIndex, skinWeight } = o.geometry.attributes;
+  const joints = [],
+    weights = [];
+  const sums = new Float32Array(o.skeleton.bones.length);
+  const touched = new Uint16Array(12);
+  const best = new Uint16Array(4);
+  const strongest = new Float32Array(4);
+  let n = 0;
+  function add(vertex, fraction) {
+    for (let i = 0; i < 4; i++) {
+      const weight = skinWeight.getComponent(vertex, i) * fraction;
+      if (!weight) continue;
+      const bone = skinIndex.getComponent(vertex, i);
+      if (!sums[bone]) touched[n++] = bone;
+      sums[bone] += weight;
+    }
+  }
+  return {
+    root(a, b, c, u, v, w) {
+      add(a, w);
+      add(b, u);
+      add(c, v);
+      strongest.fill(0);
+      while (n) {
+        const bone = touched[--n];
+        const value = sums[bone];
+        sums[bone] = 0;
+        if (value <= strongest[3]) continue;
+        let k = 3;
+        while (k > 0 && value > strongest[k - 1]) {
+          best[k] = best[k - 1];
+          strongest[k] = strongest[k - 1];
+          k--;
+        }
+        best[k] = bone;
+        strongest[k] = value;
+      }
+      const sum = strongest[0] + strongest[1] + strongest[2] + strongest[3];
+      for (let i = 0; i < 3; i++) {
+        for (let k = 0; k < 4; k++) {
+          joints.push(best[k]);
+          weights.push(strongest[k] / sum);
+        }
+      }
+    },
+    bind(geo, mat) {
+      geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4));
+      geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
+      const hair = new T.SkinnedMesh(geo, mat);
+      hair.bindMode = o.bindMode;
+      hair.bind(o.skeleton, o.bindMatrix);
+      // The attached fur is visible whenever its parent is in frame.
+      hair.frustumCulled = false;
+      return hair;
+    },
+  };
+}
+
 // A small tapering fan of guard hairs follows the surface normal at each sample.
 // Sample by surface area so details with dense topology do not sprout extra fur.
 function guardHairs(o, id, rand, mobile) {
@@ -171,6 +247,10 @@ function guardHairs(o, id, rand, mobile) {
   const density = (head ? 3630 : tail ? 3170 : 1950) * (mobile ? 0.51 : 1) * (id === 7 ? 1.37 : 1);
   const length = [0.021, 0.027, 0.027, 0.029, 0.034, 0.024, 0, 0.051][id] ?? 0.024;
   if (!length) return;
+  const skin = o.isSkinnedMesh ? hairSkin(o) : null;
+  // Blend jaw displacement at each root, using the same live weights as the
+  // expression rig. The three hair vertices receive a single translation.
+  const morphs = (g.morphAttributes.position || []).map((attr) => ({ attr, delta: [] }));
   const p = [],
     n = [],
     t = [],
@@ -214,12 +294,18 @@ function guardHairs(o, id, rand, mobile) {
       const w = 1 - u - v;
       root.copy(a).addScaledVector(b, u).addScaledVector(c, v);
       if (head && root.z > 0.21 && Math.abs(root.x) < 0.334 && root.y < 0.411) continue;
-      if (!head && root.y < -0.398) continue;
+      if (!head && root.y < (skin ? 0.038 : -0.398)) continue;
+      skin?.root(A, B, C, u, v, w);
+      for (const { attr, delta } of morphs) {
+        lerp(point, attr, A, B, C, u, v, w);
+        if (!g.morphTargetsRelative) point.sub(root);
+        for (let k = 0; k < 3; k++) delta.push(point.x, point.y, point.z);
+      }
       lerp(nw, normal, A, B, C, u, v, w);
       nw.normalize();
       lerp(tint, color, A, B, C, u, v, w);
       // Face maps must also tint flyaways, including mixed-color ears and masks.
-      if (uv && o.material.map) {
+      if (uv && o.material.map && kindOf(o) === 'face') {
         const s = uv.getX(A) * w + uv.getX(B) * u + uv.getX(C) * v;
         const t = uv.getY(A) * w + uv.getY(B) * u + uv.getY(C) * v;
         st.push(s, t, s, t, s, t);
@@ -232,6 +318,12 @@ function guardHairs(o, id, rand, mobile) {
         shaft.y += root.y - 0.42;
         shaft.z -= 0.39;
       } else if (tail) shaft.y += 0.36;
+      else if (skin) {
+        // Lay the coat back along the ribs, then down toward the paws.
+        const flank = T.MathUtils.smoothstep(root.y, 0.37, 1.13);
+        shaft.y -= 0.59 - 0.38 * flank;
+        shaft.z -= 0.69 * flank;
+      }
       shaft
         .addScaledVector(nw, 0.57 - shaft.dot(nw))
         .normalize()
@@ -254,6 +346,12 @@ function guardHairs(o, id, rand, mobile) {
   geo.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(t, 3));
   if (st.length) geo.setAttribute('uv', new T.Float32BufferAttribute(st, 2));
+  if (morphs.length) {
+    geo.morphTargetsRelative = true;
+    geo.morphAttributes.position = morphs.map(
+      ({ delta }) => new T.Float32BufferAttribute(delta, 3),
+    );
+  }
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
@@ -262,7 +360,8 @@ function guardHairs(o, id, rand, mobile) {
   mat.name = 'wisp';
   mat.userData.petCutout = o.material.userData.petCutout;
   mat.userData.petBack = joint === 'head' && kindOf(o) === 'face';
-  const hair = new T.Mesh(geo, mat);
+  const hair = skin ? skin.bind(geo, mat) : new T.Mesh(geo, mat);
+  if (morphs.length) hair.morphTargetInfluences = o.morphTargetInfluences;
   hair.name = o.name + '-wisps';
   o.add(hair);
   style(mat, 'wisp', id);
@@ -286,7 +385,33 @@ const noiseGLSL = `
   }
 `;
 
+// The linear pale-coat atlas is relief, not pigment. Blender paints the animal's
+// own markings into vertex colors. Blend the painted UV flow with three
+// projections in the bind pose to avoid stretched fur over a shoulder or knee.
+const coatMap = `
+  vec3 groom = vLocalPet;
+  groom += .007 * sin(17. * groom.yzx + 21. * groom.zxy);
+  groom += .0029 * sin(63. * groom.zxy - 34. * groom);
+  float upper = smoothstep(.26,1.26,groom.y);
+  vec2 sideUV = vec2(groom.z-.62*upper*groom.y,groom.y+.43*groom.z);
+  vec2 frontUV = vec2(groom.x*(1.+.36*groom.y),groom.y+.32*abs(groom.x));
+  vec3 mats = vec3(
+    texture2D(map, sideUV * vec2(.35,.59)).g,
+    texture2D(map, groom.xz * vec2(.42,.56)).g,
+    texture2D(map, frontUV * vec2(.376,.6)).g
+  );
+  vec3 blend = vCoatBlend / max(.0001,dot(vCoatBlend,vec3(1.)));
+  float undercoat = texture2D(map, vMapUv * .35).g - .857;
+  float grain = dot(mats,blend) - .857 + .37 * undercoat;
+  diffuseColor.rgb *= clamp(.936 + 3.08 * grain, .38, 1.34);
+`;
+
 const treatment = {
+  coat: `
+    // Keep the fibers attached to the animated skin even through a twist.
+    vec2 slope=vec2(dFdx(grain),dFdy(grain));
+    normal=normalize(normal+vec3(clamp(slope*.94,vec2(-.13),vec2(.13)),0.));
+    roughnessFactor=clamp(.858+.34*grain,.69,.96);`,
   fur: `
     vec3 flow=vLocalPet-vec3(0.,.19,.461);
     vec3 groom=flow*(.177+.382*inversesqrt(.032+dot(flow,flow)));
@@ -316,10 +441,11 @@ const treatment = {
     diffuseColor.rgb*=.93+.148*thread+.24*tuft;
     normal=normalize(normal+vec3(thread*.037,tuft*.091,0.));`,
   skin: `
-    float stipple=petNoise(vLocalPet*182.)-.5;
-    float tone=petNoise(vLocalPet*24.)-.5;
-    diffuseColor.rgb*=1.+.17*stipple+.084*tone;
-    normal=normalize(normal+vec3(stipple*.051,tone*.022,0.));`,
+    float stipple=petNoise(vLocalPet*143.)-.5;
+    float tone=petNoise(vLocalPet*34.)-.5;
+    diffuseColor.rgb*=1.+.32*stipple+.186*tone;
+    normal=normalize(normal+vec3(stipple*.164,tone*.11,0.));
+    roughnessFactor=clamp(roughnessFactor+stipple*.126,.25,.61);`,
   wisp: `
     if(!gl_FrontFacing)normal=-normal;`,
 };
@@ -375,9 +501,17 @@ const wet = `
   float skyLight=smoothstep(.005,.72,waterR.y);
   float lightBox=pow(max(0.,dot(waterR,normalize(vec3(.61,.77,.51)))),26.);
   float shine=pow(max(0.,dot(waterR,normalize(vec3(-.34,.71,.48)))),74.);
-  outgoingLight+=vec3(.076,.119,.181)*skyLight+vec3(.21,.27,.38)*lightBox+vec3(.34,.28,.21)*shine;
+  outgoingLight+=vec3(.052,.071,.102)*skyLight+vec3(.16,.18,.21)*lightBox+vec3(.32,.27,.22)*shine;
+`;
+const chinShade = `
+  float skullDistance=length(vViewPosition+petSkull.xyz)/max(.001,petSkull.w);
+  float pigment=smoothstep(.071,.41,max3(diffuseColor.rgb));
+  outgoingLight*=mix(mix(vec3(.67,.62,.63),vec3(.38,.33,.35),pigment),
+                     vec3(1.),smoothstep(.8,1.56,skullDistance));
 `;
 function style(mat, kind, id) {
+  if (id === 7 && (kind === 'fur' || kind === 'face'))
+    mat.color.multiplyScalar(kind === 'face' ? 1.28 : 1.19);
   if (kind === 'face') {
     mat.roughness = id === 6 ? 0.72 : 0.99;
     mat.metalness = 0;
@@ -391,12 +525,20 @@ function style(mat, kind, id) {
   if (kind === 'skin') mat.roughness = id === 6 ? 0.306 : 0.433;
   if (kind === 'fur') mat.roughness = 0.936;
   const damp = id === 6 && kind === 'skin';
-  const texture = damp ? treatment.skin : (treatment[kind] ?? '');
+  const coat = kind === 'fur' && mat.map;
+  const texture = coat ? treatment.coat : (treatment[kind] ?? '');
   const cutout = mat.userData.petCutout;
   const back = kind === 'face' || mat.userData.petBack;
-  const after = '{\n' + finish[kind] + (damp ? wet : '') + '\n}\n';
+  const chin = mat.userData.chin;
+  const after = '{\n' + finish[kind] + (damp ? wet : '') + (chin ? chinShade : '') + '\n}\n';
   mat.customProgramCacheKey = () =>
-    'pet-surface-1-' + kind + (damp ? '-wet' : '') + (cutout ? '-cutout' : '') + (back ? '-coat' : '');
+    'pet-surface-2-' +
+    kind +
+    (damp ? '-wet' : '') +
+    (cutout ? '-cutout' : '') +
+    (back ? '-back' : '') +
+    (coat ? '-fibers' : '') +
+    (chin ? '-chin' : '');
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec3 vLocalPet;\n' +
@@ -412,6 +554,21 @@ function style(mat, kind, id) {
           '#include <normal_fragment_maps>\n{\n' + texture + '\n}\n',
         )
         .replace('#include <opaque_fragment>', after + '\n#include <opaque_fragment>');
+    if (chin) {
+      shader.uniforms.petSkull = { value: chin };
+      shader.fragmentShader = 'uniform vec4 petSkull;\n' + shader.fragmentShader;
+    }
+    if (coat) {
+      shader.vertexShader =
+        'varying vec3 vCoatBlend;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvCoatBlend=normal*normal;',
+        );
+      shader.fragmentShader =
+        'varying vec3 vCoatBlend;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>', coatMap);
+    }
     if (cutout)
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -424,7 +581,9 @@ function style(mat, kind, id) {
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `
-          float rear=1.-smoothstep(-.155,-.012,vLocalPet.z);
+          float rear=1.-smoothstep(-.143,.059,vLocalPet.z);
+          float jaw=(1.-smoothstep(-.128,.041,vLocalPet.y))*(1.-smoothstep(.087,.21,vLocalPet.z));
+          rear=max(rear,.49*jaw);
           diffuseColor.rgb=mix(diffuseColor.rgb,petBackColor,rear);
           #include <color_fragment>
         `,

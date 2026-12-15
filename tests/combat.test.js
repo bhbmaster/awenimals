@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, specials, moveData } from '../src/combat.js';
+import { Match, STEP, specials, moveData, moveCost } from '../src/combat.js';
+import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 
 // Keep real hit detection, timing, input buffering and hit-stop. Give the second
@@ -28,7 +29,7 @@ for (const pet of pets) {
   test(pet.name + ' can land ' + pet.move + ' and spends a full meter', () => {
     assert.ok(specials.has(pet.kind) && moveData[pet.kind]);
     const { match, a, b, tick, seen } = duel(pet.id);
-    match.cmd('special', 0, true);
+    match.cmd('special', 0, pet.kind === 'nova');
     tick(1.4);
     assert.deepEqual(
       seen('special').map((e) => e.move),
@@ -44,7 +45,7 @@ for (const pet of pets) {
     assert.equal(a.hp, 100);
     assert.ok(a.meter < 10);
     assert.equal(a.move, null);
-    match.cmd('special', 0, true);
+    match.cmd('special', 0, pet.kind === 'nova');
     tick(0.1);
     assert.equal(seen('empty').length, 1);
     assert.equal(seen('special').length, 1);
@@ -74,7 +75,7 @@ test('a timely guard refills Winstony and allows the powered special', () => {
   const { match, a, b, tick, seen } = duel();
   a.meter = 0;
   match.cmd('light', 1);
-  tick(0.22, { down: true });
+  tick(0.22, { guard: true });
   assert.equal(seen('parry').length, 1);
   assert.equal(a.hp, 100);
   assert.equal(a.meter, 100);
@@ -86,7 +87,7 @@ test('a timely guard refills Winstony and allows the powered special', () => {
 
 test('holding guard blocks ordinary blows and chip damage cannot end a round', () => {
   const { match, other, b, tick, seen } = duel();
-  other.down = true;
+  other.guard = true;
   tick(0.3);
   match.cmd('light');
   tick(0.6);
@@ -207,7 +208,7 @@ test('Micky gets no healing from a blocked or missed meow', () => {
   for (const guarding of [true, false]) {
     const { match, a, other, tick, seen } = duel('micky', 'bender', guarding ? 3 : 5);
     a.hp = 42;
-    other.down = guarding;
+    other.guard = guarding;
     match.cmd('special');
     tick(3);
     assert.equal(seen('block').length, guarding ? 1 : 0);
@@ -232,7 +233,7 @@ test('Micky’s recovery works on either side and stops at the health cap', () =
 test('Micky’s loaf absorbs chip damage and stays put against a charging dog', () => {
   const { match, a, b, seen, tick } = duel('micky', 'emmy', 2);
   const anchor = a.x;
-  const guard = { down: true };
+  const guard = { guard: true };
   tick(0.3, guard);
   match.cmd('special', 1);
   tick(1, guard);
@@ -249,7 +250,7 @@ test('Micky’s loaf absorbs chip damage and stays put against a charging dog', 
 test('Micky can also anchor the right side of the arena', () => {
   const { match, other, b, tick } = duel('kabosu', 'micky', 1.03);
   const anchor = b.x;
-  other.down = true;
+  other.guard = true;
   tick(0.6, { axis: 1 });
   match.cmd('heavy');
   tick(1, { axis: 1 });
@@ -316,4 +317,215 @@ test('when the timer runs out the fighter with more health wins', () => {
   tick(60.1);
   assert.equal(match.winner, 1);
   assert.equal(match.remaining, 0);
+});
+
+for (const [id, pet] of pets.entries()) {
+  for (const [key, action, modifier, cost] of [
+    ['skill', 'skill', false, 0],
+    ['tech', 'skill', true, 50],
+    ['ultimate', 'special', true, 100],
+  ]) {
+    test(pet.name + ' can connect with ' + moves[id][key].label + ' for ' + cost + ' meter', () => {
+      const { name, label, hint, hits = 1 } = moves[id][key];
+      assert.ok(label && hint && specials.has(name));
+      assert.equal(moveCost(name), cost);
+      const { match, a, b, tick, seen } = duel(pet.id);
+      a.meter = cost;
+      match.cmd(action, 0, modifier);
+      tick(STEP);
+      assert.equal(a.move.name, name);
+      assert.ok(a.meter < 0.1);
+      // Releasing the modifier after pressing the button cannot change the move.
+      tick(1.6);
+      assert.equal(a.move, null);
+      assert.deepEqual(
+        seen('special').map((e) => e.move),
+        [name],
+      );
+      assert.equal(seen('hit').length, hits);
+      assert.ok(seen('hit').every((e) => e.move === name && e.damage > 0));
+      assert.equal(
+        100 - b.hp,
+        seen('hit').reduce((sum, hit) => sum + hit.damage, 0),
+      );
+      assert.equal(a.hp, 100);
+      if (cost) {
+        assert.ok(a.meter < 8);
+        match.cmd(action, 0, modifier);
+        tick(0.1);
+        assert.equal(seen('empty').length, 1);
+        assert.equal(a.move, null);
+      } else assert.ok(a.meter > 10);
+    });
+  }
+}
+
+test('Shift enhances a double light and an armored launcher for 25 meter each', () => {
+  for (const [button, name, count] of [
+    ['light', 'flurry', 2],
+    ['heavy', 'breaker', 1],
+  ]) {
+    const { match, a, b, tick, seen } = duel();
+    a.meter = 25;
+    match.cmd(button, 0, true);
+    tick(0.4);
+    assert.equal(seen('swipe')[0].move, name);
+    assert.equal(seen('hit').length, count);
+    assert.ok(a.meter < 2);
+    if (button === 'heavy') assert.ok(b.y > 0);
+    tick(0.65);
+    match.cmd(button, 0, true);
+    tick(0.2);
+    assert.equal(seen('empty').length, 1);
+    assert.equal(seen('swipe').length, 1);
+  }
+});
+
+test('a held modifier alone cannot guard, duck or spend meter', () => {
+  const { match, a, tick, seen } = duel();
+  tick(0.3, { modifier: true });
+  assert.ok(!a.guard && !a.duck && !a.move);
+  assert.equal(a.meter, 100);
+  match.cmd('light', 1);
+  tick(0.27, { modifier: true });
+  assert.ok(a.hp < 100);
+  assert.equal(seen('block').length + seen('parry').length, 0);
+});
+
+test('a timed duck evades a mid, earns 12 meter and cannot be spammed', () => {
+  const { match, a, tick, seen } = duel();
+  a.meter = 0;
+  match.cmd('heavy', 1);
+  tick(0.14);
+  tick(0.1, { down: true });
+  assert.equal(seen('evade').length, 1);
+  assert.equal(a.hp, 100);
+  assert.ok(a.meter >= 12 && a.meter < 14);
+  assert.ok(a.duck && !a.guard);
+  tick(0.04);
+  tick(0.1, { down: true });
+  assert.equal(a.evade, 0);
+  assert.ok(a.evadeCD > 0);
+});
+
+test('ducking slips high jabs but leaves a rival open to mids, lows and launchers', () => {
+  for (const [button, low, landed] of [
+    ['light', false, false],
+    ['heavy', false, true],
+    ['light', true, true],
+    ['heavy', true, true],
+  ]) {
+    const { match, b, other, tick, seen } = duel();
+    other.down = true;
+    tick(0.3);
+    assert.ok(b.duck && !b.guard);
+    match.cmd(button, 0, false, low);
+    tick(0.45);
+    assert.equal(b.hp < 100, landed);
+    assert.equal(seen('block').length + seen('parry').length, 0);
+    if (low) assert.equal(seen('hit')[0].move, button === 'light' ? 'sweep' : 'upper');
+  }
+});
+
+test('a low sweep still catches a perfectly timed duck', () => {
+  const { match, a, tick, seen } = duel();
+  match.cmd('light', 1, false, true);
+  tick(0.2, { down: true });
+  assert.ok(a.hp < 100);
+  assert.equal(seen('evade').length, 0);
+});
+
+test('Pop Cat can mix duckable high bubbles with a bouncing low projectile', () => {
+  for (const low of [false, true]) {
+    const { match, b, other, tick, seen } = duel('oatmeal', 'micky', 4.5);
+    other.down = true;
+    match.cmd(low ? 'skill' : 'special', 0, low);
+    tick(1.7);
+    assert.equal(seen('pop').length, low ? 1 : 3);
+    assert.equal(b.hp < 100, low);
+    assert.equal(match.shots.length, 0);
+  }
+});
+
+test('an enhanced launcher cancels into a jumping air chase', () => {
+  const { match, a, tick, seen } = duel('kabosu');
+  match.cmd('heavy', 0, true);
+  match.cmd('up');
+  match.cmd('light');
+  match.cmd('heavy');
+  tick(0.95, { axis: 1 });
+  assert.deepEqual(
+    seen('hit').map((e) => e.move),
+    ['breaker', 'air', 'dive'],
+  );
+  assert.equal(seen('jump').length, 1);
+  assert.equal(match.best, 3);
+  assert.ok(a.meter >= 75);
+});
+
+test('a light can chain into a free skill, heavy and special on contact', () => {
+  const { match, tick, seen } = duel('bender');
+  for (const key of ['light', 'skill', 'heavy', 'special']) match.cmd(key);
+  tick(1.65);
+  assert.deepEqual(
+    seen('hit').map((e) => e.move),
+    ['jab', 'tilt', 'heavy', 'stun'],
+  );
+  assert.equal(match.best, 4);
+});
+
+test('a blocked opening cannot start an early skill cancel', () => {
+  const { match, a, other, tick, seen } = duel('kabosu');
+  other.guard = true;
+  tick(0.27);
+  match.cmd('light');
+  match.cmd('skill');
+  tick(0.26);
+  assert.equal(seen('block').length, 1);
+  assert.equal(a.move.name, 'jab');
+  assert.equal(seen('special').length, 0);
+});
+
+test('both sides can start a guard on the exact frame a hit would connect', () => {
+  for (const side of [0, 1]) {
+    const { match, other, tick, seen } = duel();
+    match.cmd('light', side);
+    tick(Math.floor(moveData.jab[0] / STEP) * STEP);
+    other.guard = side === 0;
+    tick(STEP, { guard: side === 1 });
+    assert.deepEqual(
+      seen('parry').map((event) => event.side),
+      [1 - side],
+    );
+  }
+});
+
+test('every fighter can perform the air chase, flurry and skill routes in the move guide', () => {
+  for (const pet of pets) {
+    for (const [route, expected] of [
+      [
+        ['light', 'light', 'heavy', 'up', 'light', 'heavy'],
+        ['jab', 'cross', 'upper', 'air', 'dive'],
+      ],
+      [
+        ['light', 'heavy'],
+        ['flurry', 'flurry', 'heavy'],
+      ],
+      [
+        ['light', 'skill', 'special'],
+        ['jab', moves[pets.indexOf(pet)].skill.name, pet.kind === 'nova' ? 'honk' : pet.kind],
+      ],
+    ]) {
+      const { match, seen, tick } = duel(pet.id);
+      const controls = { axis: route.includes('up') ? 1 : 0 };
+      for (const [n, action] of route.entries()) {
+        match.cmd(action, 0, n === 0 && route.length === 2);
+        tick(0.15, controls);
+      }
+      tick(1.65, controls);
+      const hits = seen('hit').map((e) => e.move);
+      assert.deepEqual(hits.slice(0, expected.length), expected, pet.name + ' ' + route.join(' '));
+      assert.equal(match.best, hits.length);
+    }
+  }
 });

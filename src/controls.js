@@ -7,6 +7,7 @@ const KEYS = {
   ArrowUp: 'up',
   KeyS: 'down',
   ArrowDown: 'down',
+  KeyI: 'skill',
   KeyJ: 'light',
   KeyK: 'heavy',
   KeyL: 'special',
@@ -31,7 +32,16 @@ const MENU = {
   4: 'stagePrev',
   5: 'stageNext',
 };
-const MATCH = { ...NAV, 0: 'up', 1: 'special', 2: 'light', 3: 'heavy', 4: 'down' };
+const MATCH = {
+  ...NAV,
+  0: 'up',
+  1: 'special',
+  2: 'light',
+  3: 'heavy',
+  4: 'guard',
+  5: 'skill',
+  6: 'modifier',
+};
 
 function controllerName(id) {
   if (/x[ -]?box|xinput|045e/i.test(id)) return 'Xbox';
@@ -76,7 +86,8 @@ export class Controls {
       const { code } = event;
       let action = KEYS[code];
       if (code === 'Escape') action = this.menu ? 'back' : 'pause';
-      if (code === 'Space') action = this.menu ? 'confirm' : 'up';
+      if (code === 'Space') action = this.menu ? 'confirm' : 'guard';
+      if (!this.menu && (code === 'ShiftLeft' || code === 'ShiftRight')) action = 'modifier';
       if (!action) return;
       // Also cancel key repeats so Enter/Space cannot activate a focused button twice.
       event.preventDefault();
@@ -150,7 +161,8 @@ export class Controls {
     const buttons = new Set();
     for (let i = 0; i < 16; i++) {
       const button = pad.buttons?.[i];
-      if (button?.pressed || button?.value > 0.5) buttons.add(i);
+      const threshold = i === 6 && this.#buttons.has(i) ? 0.3 : 0.5;
+      if (button?.pressed || button?.value > threshold) buttons.add(i);
     }
     // Separate engage/release thresholds prevent jitter near the dead zone.
     const stick = (direction, amount) => {

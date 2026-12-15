@@ -12,7 +12,7 @@ export const pets = [
     move: 'Hakai',
     kind: 'nova',
     finisher: 'Honk & Hug',
-    hint: 'Tap for a quiet honk. Hold for a loud honk. Guard just before a hit to fill your meter, then guard + special for Hakai.',
+    hint: 'Tap for a tiny honk or hold for a louder, stronger wave. A perfect guard fills the meter for Hakai.',
   },
   {
     id: 'emmy',
@@ -68,7 +68,7 @@ export const pets = [
     move: 'Nope.',
     kind: 'counter',
     finisher: 'Grudging Pats',
-    hint: 'Shrug off a hit, then answer with a close-range burst. Catch a strike for extra power.',
+    hint: 'Catch a hit during the windup for a stronger, faster close-range burst.',
   },
   {
     id: 'oatmeal',
@@ -82,7 +82,7 @@ export const pets = [
     move: 'Pop Barrage',
     kind: 'pop',
     finisher: 'Pop Pop Purr',
-    hint: 'Open wide and send three pops across the stage. Chase them with a dash.',
+    hint: 'Fire three high pops across the stage. Chase them with a dash.',
   },
   {
     id: 'moo',
@@ -96,7 +96,7 @@ export const pets = [
     move: 'Zoomies',
     kind: 'rush',
     finisher: 'Hippo Smooch',
-    hint: 'Skitter forward with armor and bounce your rival into the air.',
+    hint: 'Skitter forward with armor and launch your rival. Jump to chase.',
   },
   {
     id: 'pesto',
@@ -110,7 +110,7 @@ export const pets = [
     move: 'Belly Flop',
     kind: 'slam',
     finisher: 'Fluffy Blanket',
-    hint: 'Waddle into a high hop and belly flop. The landing launches grounded opponents.',
+    hint: 'Hop high, then land belly first. The landing launches grounded rivals.',
   },
   {
     id: 'micky',
@@ -125,6 +125,6 @@ export const pets = [
     move: 'High Note',
     kind: 'meow',
     finisher: 'Endless Purr',
-    hint: 'The tiniest meow sends a wave that restores up to 8 health on hit. Guard to tuck into a fearless loaf that won’t budge.',
+    hint: 'A tiny meow restores up to 8 health on hit. Guard in a fearless loaf to stop all chip damage and pushback.',
   },
 ];

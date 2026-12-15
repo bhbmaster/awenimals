@@ -1,0 +1,166 @@
+"""Cycles strand groom. Generated after GLB export, so the web build only
+downloads the skin. The renderer in surfaces.js plants a lighter coat there."""
+
+import bpy
+import numpy as np
+
+
+def vectors(data, name, width=3, dtype=np.float32):
+    values = np.empty((len(data), width), dtype)
+    data.foreach_get(name, values.reshape(-1))
+    return values
+
+
+def unit(v):
+    return v / np.maximum(0.00001, np.linalg.norm(v, axis=1, keepdims=True))
+
+
+def hair_nodes():
+    # Mesh edges retain ordinary skin weights until evaluated. The last modifier
+    # converts them to tapered strands, so the groom follows any edited pose.
+    mat = bpy.data.materials.new("Guard hair")
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.82
+    bsdf.inputs["Sheen Weight"].default_value = 0.29
+    pigment = mat.node_tree.nodes.new("ShaderNodeAttribute")
+    pigment.attribute_name = "Pigment"
+    pigment.location = (-460, 317)
+    mat.node_tree.links.new(pigment.outputs["Color"], bsdf.inputs["Base Color"])
+    tree = bpy.data.node_groups.new("Tapered coat", "GeometryNodeTree")
+    tree.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    tree.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+
+    def add(name, x, y=0):
+        node = tree.nodes.new(name)
+        node.location = (x, y)
+        return node
+
+    source = add("NodeGroupInput", -570)
+    strands = add("GeometryNodeMeshToCurve", -361)
+    rad = add("GeometryNodeInputNamedAttribute", -361, -205)
+    rad.data_type = "FLOAT"
+    rad.inputs["Name"].default_value = "Width"
+    taper = add("GeometryNodeSetCurveRadius", -98)
+    profile = add("GeometryNodeCurvePrimitiveCircle", 126, -242)
+    profile.inputs["Resolution"].default_value = 3
+    profile.inputs["Radius"].default_value = 1
+    fiber = add("GeometryNodeCurveToMesh", 320)
+    finish = add("GeometryNodeSetMaterial", 545)
+    finish.inputs["Material"].default_value = mat
+    output = add("NodeGroupOutput", 770)
+    link = tree.links.new
+    link(source.outputs[0], strands.inputs["Mesh"])
+    link(strands.outputs[0], taper.inputs["Curve"])
+    link(rad.outputs["Attribute"], taper.inputs["Radius"])
+    link(taper.outputs[0], fiber.inputs["Curve"])
+    link(profile.outputs[0], fiber.inputs["Profile Curve"])
+    if "Scale" in fiber.inputs:
+        link(rad.outputs["Attribute"], fiber.inputs["Scale"])
+    link(fiber.outputs[0], finish.inputs[0])
+    link(finish.outputs[0], output.inputs[0])
+    return tree
+
+
+def groom(body, portrait):
+    if body.hip:
+        return
+    tree = hair_nodes()
+    rng = np.random.default_rng(4311 + body.k)
+    for face in (False, True):
+        src = bpy.data.objects["head-face" if face else "Body"]
+        mesh = src.data
+        mesh.calc_loop_triangles()
+        tri = vectors(mesh.loop_triangles, "vertices", 3, np.int32)
+        v = vectors(mesh.vertices, "co")
+        points = v[tri]
+        weights = np.linalg.norm(
+            np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1
+        )
+        if face:
+            # Leave the muzzle and eyes clear and add wisps to the outer cheeks.
+            center = points.mean(1)
+            weights *= np.clip(
+                (abs(center[:, 0]) - 0.18) * 8
+                + 0.86 * (center[:, 1] + 0.27)
+                + np.maximum(0, center[:, 2] - 0.33) * 7,
+                0,
+                1,
+            )
+        count = 14300 if face else 47000 if body.emmy else 112000 if body.bird else 87500
+        picked = rng.choice(len(tri), count, p=weights / weights.sum())
+        corners = tri[picked]
+        ratios = rng.dirichlet([1, 1, 1], size=count).astype("f")
+
+        def sample(values):
+            return np.sum(values * ratios[:, :, None], axis=1)
+
+        origin = sample(v[corners])
+        normal = unit(sample(vectors(mesh.vertices, "normal")[corners]))
+        x, y, z = origin.T
+        if face:
+            indices = vectors(mesh.loop_triangles, "loops", 3, np.int32)[picked]
+            uv = sample(vectors(mesh.uv_layers.active.data, "uv", 2)[indices])
+            width, height = portrait.size
+            pixels = np.empty(height * width * 4, np.float32)
+            portrait.pixels.foreach_get(pixels)
+            pixels = pixels.reshape((height, width, 4))
+            col = pixels[
+                np.clip((uv[:, 1] * height).astype(int), 0, height - 1),
+                np.clip((uv[:, 0] * width).astype(int), 0, width - 1),
+                :3,
+            ]
+            col = np.clip(col, 0.007, 1)
+            vec = np.stack((x * 4, np.ones_like(z) * 0.69, (z - 0.227) * 4), axis=1)
+            length = 0.019 if not body.bird else 0.043
+        else:
+            col = sample(vectors(mesh.color_attributes["Color"].data, "color", 4)[corners])[:, :3]
+            flow = np.clip((z - 0.4) * 2.1, 0, 1)
+            vec = np.stack((x * 0.37, flow * 0.93, -1 + flow * 0.61), axis=1)
+            vec[y > 0.84] = [0.11, 0.38, 0.79]
+            length = [0.022, 0.019, 0.032, 0.036, 0.044, 0.026, 0, 0.061, 0.035][body.k]
+        # Flow combed toward the tail on the back and toward the toes on the legs.
+        spread = rng.normal(size=origin.shape) * (0.31 if body.bird else 0.145)
+        tangent = unit(vec - normal * (normal * vec).sum(1, keepdims=True) + spread)
+        length *= rng.uniform(0.45, 1.28, (count, 1))
+        lift = rng.uniform(0.37, 0.96, (count, 1))
+        tip = origin + length * unit(tangent + normal * lift)
+        mid = origin + length * 0.53 * unit(tangent + normal * (0.43 + lift))
+        roots = origin - normal * 0.0019
+        groomMesh = bpy.data.meshes.new("Cheek down" if face else "Guard coat")
+        groomMesh.vertices.add(count * 3)
+        groomMesh.vertices.foreach_set("co", np.stack((roots, mid, tip), axis=1).astype("f").ravel())
+        groomMesh.edges.add(count * 2)
+        groomMesh.edges.foreach_set(
+            "vertices", (np.arange(count)[:, None] * 3 + [0, 1, 1, 2]).astype("i").ravel()
+        )
+        radius = rng.uniform(0.00037, 0.00071, (count, 1)) * np.array([1, 0.74, 0.056])
+        a = groomMesh.attributes.new("Width", "FLOAT", "POINT")
+        a.data.foreach_set("value", radius.astype("f").ravel())
+        col = np.clip(col * rng.uniform(0.44, 1.28, (count, 1)), 0, 1)
+        a = groomMesh.attributes.new("Pigment", "FLOAT_COLOR", "POINT")
+        a.data.foreach_set(
+            "color", np.repeat(np.column_stack((col, np.ones(count))), 3, axis=0).astype("f").ravel()
+        )
+        groomMesh.update()
+        hairs = bpy.data.objects.new(groomMesh.name, groomMesh)
+        bpy.context.collection.objects.link(hairs)
+        hairs.parent = src
+        if not face:
+            # Quantize weights into batches and assign all three points together.
+            nearest = corners[np.arange(count), ratios.argmax(1)]
+            weights = np.zeros((len(mesh.vertices), len(src.vertex_groups)), dtype=np.float32)
+            for vertex in mesh.vertices:
+                for influence in vertex.groups:
+                    weights[vertex.index, influence.group] = influence.weight
+            for group in src.vertex_groups:
+                g = hairs.vertex_groups.new(name=group.name)
+                batch = np.rint(weights[nearest, group.index] * 40).astype(int)
+                for i in np.unique(batch):
+                    if i:
+                        indices = (np.where(batch == i)[0][:, None] * 3 + [0, 1, 2]).reshape(-1)
+                        g.add(indices.tolist(), i / 40, "REPLACE")
+            hairs.modifiers.new("Follow pose", "ARMATURE").object = body.obj
+        hairs.modifiers.new("Render strands", "NODES").node_group = tree
+        hairs.hide_set(True)  # The dense coat is visible in renders. Unhide to edit.
+        hairs["render_only"] = True

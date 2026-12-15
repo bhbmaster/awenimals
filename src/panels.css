@@ -1,0 +1,641 @@
+/* The pause menu, results strip and printed move reference use the same rules. */
+#overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 2.5vh 2vw;
+  background: #090a0cc9;
+  font:
+    600 clamp(12px, min(1.22vw, 2.14vh), 20px)/1.38 Body,
+    sans-serif;
+  color: var(--paper);
+  text-align: left;
+  text-transform: none;
+  --rule: max(2px, 0.16em);
+}
+#overlay[hidden] {
+  display: none;
+}
+#overlay button {
+  border-radius: 0;
+  text-transform: uppercase;
+  text-shadow: none;
+  cursor: pointer;
+}
+#overlay button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+#overlay h2 {
+  font:
+    normal 3.2em/1.08 Title,
+    sans-serif;
+  letter-spacing: 0.012em;
+  margin: 0;
+  text-transform: uppercase;
+}
+#overlay small,
+.guide .tag,
+.guide-footer,
+.chord,
+.technique span,
+.routes span {
+  font:
+    600 max(11px, 0.8em)/1.3 Mono,
+    monospace;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+#overlay .panel,
+.guide {
+  background: var(--dark);
+  border: var(--rule) solid var(--dark);
+  outline: 1px solid #f4f1e65e;
+  box-shadow: 0.55em 0.55em 0 #090a0ce6;
+}
+#overlay .panel {
+  width: min(92vw, 28em);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.6em;
+  border-top: 0.42em solid var(--gold);
+}
+.panel small {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 0.7em;
+}
+.panel p {
+  max-width: 34ch;
+  margin: 0.8em 0 0;
+  color: #d1d0ca;
+}
+.choices {
+  display: grid;
+  gap: var(--rule);
+  counter-reset: item;
+}
+.panel .choices {
+  margin-top: 1.45em;
+}
+.choices button {
+  counter-increment: item;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  background: var(--paper);
+  color: var(--dark);
+  padding: 0.68em 0.96em;
+  text-align: left;
+  font: normal 1.36em/1.1 Tall;
+  letter-spacing: 0.025em;
+}
+.choices button::before {
+  content: counter(item, decimal-leading-zero);
+  font:
+    600 max(11px, 0.59em)/1 Mono,
+    monospace;
+  letter-spacing: 0.04em;
+}
+.choices button::after {
+  content: '';
+  margin-left: auto;
+  width: 0;
+  height: 0;
+  border-block: 0.29em solid transparent;
+  border-left: 0.45em solid currentColor;
+  opacity: 0;
+}
+.choices button.active,
+.choices button:focus-visible,
+.choices button:hover {
+  background: var(--gold);
+  color: var(--dark);
+}
+.choices button.active::after,
+.choices button:hover::after {
+  opacity: 1;
+}
+#overlay.loading {
+  background: var(--dark);
+  color: var(--gold);
+  font: normal min(8vw, 10vh)/1 Title;
+  text-transform: uppercase;
+}
+#overlay.result {
+  background: transparent;
+  align-items: end;
+  padding: 0;
+}
+.winner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5em;
+  background: var(--dark);
+  width: 100%;
+  padding: 1.05em max(3vw, env(safe-area-inset-left)) max(1.05em, env(safe-area-inset-bottom));
+  border-top: 0.29em solid var(--gold);
+  text-transform: uppercase;
+}
+.winner h2 em {
+  font-style: normal;
+  color: var(--gold);
+}
+#overlay .winner h2 {
+  font-size: clamp(1.95em, 3.75vw, 3em);
+  margin-top: 0.15em;
+}
+.winner .choices {
+  grid-auto-flow: column;
+}
+.winner .choices button {
+  font-size: 1.18em;
+  padding: 1em;
+  white-space: nowrap;
+}
+.winner .choices button::before,
+.winner .choices button::after {
+  display: none;
+}
+
+/* Cutout portrait and the finisher sit on the dark side of the binding. */
+.guide {
+  display: grid;
+  grid-template-columns: 31.5% minmax(0, 1fr);
+  width: min(95vw, 67em);
+  height: min(92vh, 39.5em);
+  overflow: hidden;
+  font-size: clamp(13px, min(1.24vw, 2.24vh), 21px);
+}
+.guide aside {
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  border-right: var(--rule) solid var(--dark);
+  background: #090a0b;
+}
+.guide-photo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 114%;
+  aspect-ratio: 1;
+  background-size: 201%;
+  background-repeat: no-repeat;
+}
+.guide-hero {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1.25em 1.34em;
+  border-top: 0.34em solid var(--c);
+  background: var(--dark);
+}
+.guide .tag {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.guide .tag i {
+  font-style: normal;
+  color: var(--dark);
+  padding: 0.18em 0.6em;
+  background: var(--c);
+}
+#overlay .guide h2 {
+  margin: 0.22em 0 0.31em;
+  font-size: min(3.12em, 4.05vw);
+  overflow-wrap: anywhere;
+}
+.guide-finish {
+  display: flex;
+  align-items: center;
+  gap: 0.78em;
+  border-top: 1px solid #f4f1e663;
+  padding-top: 0.88em;
+}
+.guide-finish svg {
+  width: 1.7em;
+  height: 1.7em;
+  color: var(--c);
+  flex: none;
+}
+.guide-finish small {
+  display: block;
+  color: var(--c);
+}
+.guide strong {
+  font: normal 1.4em/1.07 Tall;
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+}
+.guide-hero p {
+  color: #cccac3;
+  margin: 0.62em 0 0;
+  font-size: 0.94em;
+  line-height: 1.34;
+}
+.guide-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--dark);
+}
+.guide-top,
+.guide-tabs,
+.guide-footer,
+.guide-footer span,
+.guide-footer button {
+  display: flex;
+  align-items: center;
+}
+.guide-top,
+.guide-footer {
+  background: var(--dark);
+  color: var(--paper);
+  justify-content: space-between;
+}
+.guide-top {
+  padding-bottom: var(--rule);
+  height: 3.7em;
+}
+.guide-tabs {
+  flex: 1;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--rule);
+}
+.guide-tabs button,
+.close-guide {
+  background: #2a2b2d;
+  height: 100%;
+  color: var(--paper);
+}
+.guide-tabs button {
+  font: normal 1.27em/1 Title;
+  letter-spacing: 0.045em;
+}
+.guide-tabs button[aria-selected='true'] {
+  color: var(--dark);
+  background: var(--gold);
+}
+.guide-tabs button[aria-selected='false']:hover {
+  color: var(--gold);
+}
+.close-guide {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin-left: var(--rule);
+}
+.close-guide svg {
+  width: 1.62em;
+  height: 1.62em;
+}
+.close-guide:hover {
+  background: var(--a);
+  color: var(--dark);
+}
+#guide-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dark) transparent;
+  overscroll-behavior: contain;
+  padding: 0 1.55em;
+}
+.move-list,
+.routes {
+  display: grid;
+  flex: 1 0 auto;
+}
+.technique,
+.routes > div {
+  display: grid;
+  align-content: center;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.28em 0.5em;
+  border-bottom: 1px solid var(--dark);
+  padding: 0.64em 0;
+}
+.technique:last-child,
+.routes > div:last-child {
+  border: 0;
+}
+.technique p {
+  text-wrap: pretty;
+  grid-column: 1/-1;
+  margin: 0;
+  line-height: 1.32;
+  color: #373738;
+}
+.technique > div:first-child,
+.routes strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2em 0.62em;
+}
+.technique span,
+.routes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  color: var(--dark);
+  border: 1px solid currentColor;
+  padding: 0.14em 0.33em;
+  letter-spacing: 0;
+}
+.technique span svg,
+.routes span svg {
+  width: 0.87em;
+  height: 0.93em;
+}
+.routes strong {
+  font-size: 1.26em;
+}
+.routes span {
+  font-size: max(11px, 0.61em);
+}
+.chord {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.37em;
+  font-size: 0.94em;
+  letter-spacing: 0;
+}
+.chord i {
+  font: normal 1.5em/1 Tall;
+  color: #696861;
+}
+#overlay .chord kbd {
+  min-width: 2em;
+  text-align: center;
+}
+.guide-tip {
+  text-wrap: balance;
+  flex: none;
+  padding: 0.85em 0 1em;
+  border-top: var(--rule) solid var(--dark);
+  line-height: 1.35;
+  font-size: 0.94em;
+}
+.guide-tip b {
+  display: inline-block;
+  font: 600 max(11px, 0.85em)/1.2 Mono;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--gold);
+  padding: 0.12em 0.36em;
+  margin-right: 0.25em;
+}
+.guide-footer {
+  padding: 0.86em 1.9em 0.64em;
+}
+.guide-footer span,
+.guide-footer button {
+  gap: 0.7em;
+}
+.guide-footer button {
+  color: inherit;
+}
+.guide-footer button:hover {
+  color: var(--gold);
+}
+.control-list {
+  width: 100%;
+  flex: 1 0 auto;
+  border-collapse: collapse;
+  text-align: left;
+}
+.control-list td,
+.control-list th {
+  padding: 0.2em 0.4em;
+  line-height: 1.2;
+}
+.control-list tr:not(:last-child) td {
+  border-bottom: 1px solid #15151555;
+}
+.control-list th {
+  font: 600 max(11px, 0.84em)/1.2 Mono;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: var(--rule) solid var(--dark);
+  padding-block: 0.9em;
+}
+.control-list td:first-child,
+.control-list th:first-child {
+  padding-left: 0;
+}
+.control-list td:first-child {
+  font: normal 1.08em/1.1 Tall;
+  text-transform: uppercase;
+}
+.control-list td:not(:first-child) {
+  font: 600 max(11px, 0.88em)/1.2 Mono;
+}
+@media (pointer: coarse) {
+  .guide-footer {
+    display: none;
+  }
+}
+@media (max-height: 520px), (max-width: 840px) {
+  .guide {
+    height: 94vh;
+    grid-template-columns: 28% minmax(0, 1fr);
+  }
+  .guide-hero {
+    padding: 0.76em;
+  }
+  #overlay .guide h2 {
+    font-size: min(2.24em, 4vw);
+  }
+  .guide-hero p {
+    display: none;
+  }
+  .guide-finish {
+    padding-top: 0.6em;
+  }
+  .guide-finish strong {
+    font-size: 1.1em;
+  }
+  .guide-top {
+    height: 3.25em;
+  }
+  #guide-body {
+    padding-inline: 1em;
+  }
+  .technique,
+  .routes > div {
+    padding: 0.45em 0;
+  }
+  .chord {
+    font-size: 0.92em;
+  }
+  .guide-tip {
+    padding-block: 0.57em;
+  }
+  .control-list td {
+    padding-block: 0.15em;
+  }
+  .control-list th {
+    padding-block: 0.55em;
+  }
+  .panel .choices {
+    margin-top: 1em;
+  }
+  #overlay .panel {
+    padding: 1.15em;
+  }
+  .panel .choices button {
+    padding-block: 0.54em;
+  }
+  #overlay .panel h2 {
+    font-size: 2.54em;
+  }
+}
+@media (max-width: 900px) {
+  .winner {
+    gap: 0.5em;
+    padding-inline: 2vw;
+  }
+  .winner .choices button {
+    padding: 0.85em 0.72em;
+  }
+  #overlay .winner small {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+}
+@media (max-width: 640px), (orientation: portrait) {
+  .guide {
+    height: min(94vh, 55em);
+    width: min(94vw, 41em);
+    font-size: clamp(13px, 3.57vw, 17px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(7em, 17vh, 10em) minmax(0, 1fr);
+  }
+  .guide aside {
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-bottom: var(--rule) solid var(--dark);
+    background: var(--dark);
+  }
+  .guide-photo {
+    position: static;
+    transform: none;
+    width: auto;
+    height: 100%;
+    flex: none;
+  }
+  .guide-hero {
+    position: static;
+    flex: 1;
+    padding: 0.45em 0.82em;
+    border: 0;
+  }
+  #overlay .guide h2 {
+    font-size: min(2.22em, 7.6vw);
+    margin: 0.18em 0;
+  }
+  .guide .tag {
+    font-size: max(10px, 0.69em);
+  }
+  .guide-finish {
+    border: 0;
+    padding: 0;
+    gap: 0.46em;
+  }
+  .guide-finish svg {
+    width: 1em;
+    height: 1em;
+  }
+  #overlay .guide-finish small,
+  .guide-hero p {
+    display: none;
+  }
+  .guide-finish strong {
+    font-size: 1.09em;
+  }
+  .guide-tabs button {
+    font-size: 1.1em;
+  }
+  #guide-body {
+    padding-inline: 0.9em;
+  }
+  .technique strong {
+    font-size: 1.23em;
+  }
+  .routes > div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .routes strong {
+    font-size: 1.1em;
+  }
+  .chord {
+    flex-wrap: wrap;
+    font-size: max(11px, 0.86em);
+    gap: 0.31em;
+  }
+  .technique .chord {
+    max-width: 11em;
+  }
+  .control-list th,
+  .control-list td:not(:first-child) {
+    font: normal 1em/1.25 Tall;
+    letter-spacing: 0;
+  }
+  .guide-footer {
+    padding-inline: 1em;
+  }
+  .winner {
+    flex-direction: column;
+    gap: 0.86em;
+    text-align: center;
+  }
+  #overlay .winner h2 {
+    font-size: 2.38em;
+  }
+  .winner .choices {
+    width: 100%;
+    grid-template-columns: 1fr 1.4fr 1fr;
+  }
+  .winner .choices button {
+    justify-content: center;
+    padding: 0.84em 0.22em;
+  }
+}
+@media (max-height: 420px) and (max-width: 640px) {
+  .guide {
+    display: block;
+  }
+  .guide aside {
+    display: none;
+  }
+  .guide-content {
+    height: 100%;
+  }
+}
+@media (max-width: 380px) and (pointer: coarse) {
+  .routes .chord {
+    font-size: 10.25px;
+    gap: 0.16em;
+    justify-content: flex-start;
+  }
+  #overlay .routes kbd {
+    padding-inline: 0.28em;
+  }
+}

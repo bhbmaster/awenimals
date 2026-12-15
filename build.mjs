@@ -10,10 +10,11 @@ const program = await build({
   target: 'es2021',
   legalComments: 'none',
 });
-let css = read('src/game.css', 'utf8');
+const css = ['game', 'hud', 'panels'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
 let html = read('src/index.html', 'utf8');
 const fontNames = {
   anton: 'Title',
+  'ibm-plex-mono': 'Mono',
   'barlow-condensed-latin-700': 'Tall',
   'barlow-condensed-latin-800': 'Impact',
   barlow: 'Body',

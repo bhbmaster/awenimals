@@ -248,6 +248,24 @@ export class Soundtrack {
     }
   }
 
+  // Reuse the two synthesized voices. Short takes fade down before stopping.
+  _voice(t, purr, rate = 1, level = 1, length = 0) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = purr
+      ? (this.purrBuffer ??= mickyVoice(this.ctx, true))
+      : (this.meowBuffer ??= mickyVoice(this.ctx, false));
+    source.playbackRate.value = rate;
+    const gain = this.ctx.createGain();
+    gain.gain.value = level;
+    if (length) {
+      gain.gain.setValueAtTime(level, t + length * 0.65);
+      gain.gain.linearRampToValueAtTime(0, t + length);
+    }
+    source.connect(gain).connect(this.master);
+    source.start(t);
+    if (length) source.stop(t + length + 0.002);
+  }
+
   // Short character calls, in roster order. Pitch and formants distinguish
   // Winstony's honk, Emmy's yip, Bender's question, and the other voices.
   _call(t, variant) {
@@ -286,13 +304,9 @@ export class Soundtrack {
         n(0, 'reed', [430, 686, 570], 0.19, 0.115, 0.05);
         n(0.17, 'reed', [404, 515, 390], 0.22, 0.112, 0.06);
         break;
-      case 8: {
-        const voice = this.ctx.createBufferSource();
-        voice.buffer = this.meowBuffer ??= mickyVoice(this.ctx, false);
-        voice.connect(this.master);
-        voice.start(t);
+      case 8:
+        this._voice(t, false);
         break;
-      }
       default:
         n(0, 'keys', [352, 586, 514, 325], 0.29, 0.14, 0.039);
     }
@@ -389,6 +403,173 @@ export class Soundtrack {
         n(0.187, 'noise', [4750, 919, 377], 0.405, 0.166);
         chime([86, 81, 77, 74, 81], 0.067, 0.054, 0.219);
         break;
+      // Short windups finish before the impact sound. Enhanced attacks
+      // repeat their accents at the same intervals as the physical hits.
+      case 'flurry':
+        for (const t of [0, 0.115]) {
+          n(t, 'noise', [750, 4620, 910], 0.116, 0.148, 0.042, t ? 0.25 : -0.25);
+          n(t, 'triangle', [410, 170], 0.09, 0.057);
+        }
+        break;
+      case 'breaker':
+        n(0, 'noise', [480, 4150], 0.24, 0.15, 0.13);
+        n(0.018, 'bass', [63, 174, 329], 0.237, 0.155, 0.093);
+        break;
+      case 'evade':
+        n(0, 'noise', [4400, 560, 2900], 0.24, 0.118, 0.03);
+        chime([81, 88], 0.054, 0.028);
+        break;
+      case 'peek':
+        n(0, 'noise', [680, 1480], 0.14, 0.086, 0.053);
+        n(0.033, 'honk', [306, 469, 508], 0.122, 0.092, 0.048);
+        break;
+      case 'echo':
+        for (const d of [0, 0.21, 0.42]) {
+          const gain = d === 0.42 ? 0.034 : 0.133;
+          n(d, 'honk', [264, 397, 418, 321], 0.233, gain, 0.049, d === 0.21 ? 0.28 : -0.28);
+          n(d + 0.02, 'reed', [296, 404, 319], 0.199, gain * 0.45, 0.026);
+        }
+        break;
+      case 'skip':
+      case 'spring':
+      case 'blitz':
+      case 'rebound': {
+        const [count, gap] = { skip: [1, 0], spring: [2, 0.22], blitz: [3, 0.133], rebound: [5, 0.116] }[
+          id
+        ];
+        for (let i = 0; i < count; i++) {
+          const delay = i * gap,
+            pan = i % 2 ? 0.18 : -0.18;
+          n(delay, 'noise', [890, 3410, 610], 0.157, 0.097, 0.048, pan);
+          n(delay + 0.011, 'reed', [453, 710 + 39 * i, 354], 0.131, 0.104, 0.028, pan);
+        }
+        if (count === 5) n(0, 'bass', [87, 142, 215], 0.67, 0.119, 0.36);
+        break;
+      }
+      case 'tilt':
+        n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
+        n(0.014, 'purr', [272, 243, 465], 0.194, 0.131, 0.085);
+        break;
+      case 'rewind':
+        n(0, 'purr', [466, 315, 175], 0.151, 0.127, 0.098, -0.29);
+        n(0.046, 'noise', [251, 4500, 860], 0.33, 0.139, 0.164);
+        n(0.16, 'purr', [192, 292, 461], 0.226, 0.149, 0.095, 0.29);
+        break;
+      case 'stun':
+      case 'question': {
+        // A breathed onset, a voiced dip, then Bender's distinctly rising vowel.
+        const big = id === 'question';
+        const phrase = (d, pitch) => {
+          n(d, 'noise', [770, 2420, 971], 0.125, 0.128, 0.028);
+          n(d + 0.034, 'purr', [221, 185, 209, 304, pitch], 0.307, 0.171, 0.12);
+          n(d + 0.048, 'sine', [402, 386, 544, pitch * 2], 0.25, 0.046, 0.122);
+        };
+        phrase(0, big ? 340 : 428);
+        if (big) phrase(0.235, 513);
+        n(big ? 0.235 : 0.148, 'bass', [139, 73, 40], 0.334, 0.152);
+        break;
+      }
+      case 'curl':
+        n(0, 'noise', [485, 2940, 481], 0.229, 0.182, 0.086);
+        n(0.034, 'purr', [340, 207, 143], 0.141, 0.087);
+        break;
+      case 'wow':
+      case 'orbit':
+        this._call(t, 3);
+        if (id === 'wow') n(0.015, 'noise', [430, 6100], 0.194, 0.156, 0.106);
+        else {
+          this._call(t + 0.205, 3);
+          chime([74, 81, 86], 0.099, 0.056, 0.11);
+        }
+        break;
+      case 'glare':
+        n(0, 'purr', [189, 122, 105], 0.205, 0.145, 0.042);
+        n(0.084, 'keys', [590, 489], 0.135, 0.045);
+        break;
+      case 'vacuum':
+        n(0, 'noise', [490, 1450, 620], 0.463, 0.178, 0.142);
+        n(0, 'reed', [98, 174, 151, 178, 98], 0.392, 0.118, 0.081);
+        break;
+      case 'refuse':
+        this._call(t, 4);
+        n(0.08, 'noise', [455, 5380, 385], 0.387, 0.16, 0.186);
+        n(0.25, 'bass', [207, 92, 44], 0.354, 0.202);
+        break;
+      case 'snap':
+        n(0.063, 'noise', [4150, 732], 0.068, 0.133);
+        n(0.087, 'sine', [369, 1306, 1867], 0.082, 0.158);
+        break;
+      case 'bubble':
+      case 'pop':
+      case 'chorus':
+        // The release events below follow actual projectile spawns, including
+        // hit-stop and interrupted volleys. Start with a soft intake of air.
+        n(0, 'noise', [357, 1860], 0.16, 0.117, 0.086);
+        if (id === 'chorus') chime([62, 69, 74], 0.05, 0.046);
+        break;
+      case 'release':
+        n(0, 'sine', [variant, variant * 2.63, variant * 3.27], 0.096, 0.177);
+        n(0.008, 'noise', [2600, 1040], 0.066, 0.066);
+        break;
+      case 'chomp':
+        n(0.039, 'noise', [2900, 511], 0.089, 0.146);
+        n(0.066, 'purr', [249, 136, 74], 0.133, 0.124);
+        break;
+      case 'skid':
+        n(0, 'noise', [640, 2470, 420, 1900], 0.41, 0.181, 0.088);
+        n(0.018, 'purr', [142, 227, 131], 0.175, 0.146);
+        n(0.218, 'purr', [116, 207, 98], 0.19, 0.146);
+        break;
+      case 'quake':
+        this._call(t, 6);
+        n(0.345, 'noise', [700, 4660, 1440], 0.48, 0.172, 0.045);
+        n(0.366, 'bass', [138, 72, 44], 0.36, 0.151);
+        for (let i = 0; i < 5; i++) n(0.38 + i * 0.044, 'sine', [314 + i * 87, 1240], 0.079, 0.054);
+        break;
+      case 'flap':
+        n(0, 'noise', [725, 3190, 540], 0.214, 0.152, 0.06);
+        n(0.016, 'reed', [420, 617, 479], 0.172, 0.096, 0.046);
+        break;
+      case 'slide':
+        n(0, 'noise', [1620, 6580, 2230], 0.475, 0.173, 0.118);
+        n(0.033, 'sine', [1046, 1462, 866, 1323], 0.319, 0.045, 0.109);
+        chime([89, 86, 81], 0.052, 0.036);
+        break;
+      case 'slam':
+      case 'avalanche': {
+        const snow = id === 'avalanche';
+        this._call(t, 7);
+        if (snow) {
+          n(0.047, 'noise', [770, 5920, 960], 0.236, 0.132, 0.096);
+          chime([86, 93, 89, 98], 0.063, 0.043, 0.11);
+        }
+        const landing = snow ? 0.49 : 0.39;
+        n(landing, 'noise', [2437, 471], 0.32, 0.139, 0.028);
+        n(landing, 'bass', [161, 63, 44], 0.341, 0.171, 0.014);
+        break;
+      }
+      case 'bonk':
+        // A little collar bell over a short, high chirrup.
+        this._voice(t, false, 1.37, 0.59, 0.21);
+        chime([93], 0, 0.037, 0.104);
+        break;
+      case 'tank':
+        this._voice(t, true, 1.13, 0.69, 0.53);
+        n(0.01, 'noise', [290, 1780, 320], 0.354, 0.116, 0.153);
+        n(0.044, 'bass', [82, 113, 54], 0.348, 0.118, 0.147);
+        break;
+      case 'roar':
+        // Lionheart keeps Micky's little meow, with a rumbling purr underneath.
+        this._call(t, 8);
+        this._voice(t + 0.16, true, 0.93, 0.58, 0.79);
+        n(0.221, 'noise', [510, 5210, 840], 0.468, 0.119, 0.081);
+        n(0.26, 'bass', [179, 81, 43], 0.481, 0.146, 0.04);
+        chime([74, 81, 86, 89, 93], 0.074, 0.045, 0.288);
+        break;
+      case 'leap':
+      case 'counter':
+      case 'rush':
+      case 'meow':
       case 'special':
         if (variant === 8) {
           this._call(t, variant);
@@ -414,13 +595,9 @@ export class Soundtrack {
         n(0, 'sine', [569, 1234], 0.092, 0.092);
         chime(Math.random() < 0.5 ? [81, 89] : [77, 84], 0.07, 0.054);
         break;
-      case 'purr': {
-        const purr = this.ctx.createBufferSource();
-        purr.buffer = this.purrBuffer ??= mickyVoice(this.ctx, true);
-        purr.connect(this.master);
-        purr.start(t);
+      case 'purr':
+        this._voice(t, true);
         break;
-      }
       case 'snore':
         n(0, 'noise', [230, 820, 330], 0.776, 0.139, 0.312);
         n(0, 'purr', [72, 102, 83], 0.72, 0.142, 0.29);

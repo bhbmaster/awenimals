@@ -2,6 +2,7 @@ import { pets } from './pets.js';
 import { stages } from './arenas.js';
 import { Controls } from './controls.js';
 import { Match, STEP } from './combat.js';
+import { moves } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
 const $ = (id) => document.getElementById(id);
@@ -23,7 +24,7 @@ let world,
   enemy = 3,
   target = 0,
   level = 1,
-  stage = 0,
+  stage = 4,
   controller = '',
   muted = false,
   choosing = [],
@@ -43,6 +44,7 @@ const controls = new Controls(press, (label) => {
   const was = controller;
   controller = label;
   hints();
+  if (phase === 'moves' || phase === 'help') help(phase === 'moves', guideTab);
   if (was && !label && phase === 'play') pause();
 });
 const order = [0, 1, 2, 3, 8, 4, 5, 6, 7, ...pets.slice(9).map((_, i) => i + 9)];
@@ -71,51 +73,63 @@ function soundIcon() {
   );
   $('sound').title = muted ? 'Turn on sound' : 'Mute sound';
 }
+const coarse = matchMedia('(pointer: coarse)');
+const bindings = {
+  keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc'],
+  Xbox: ['Stick', 'A', '↓', 'LB', 'LT', 'X', 'Y', 'RB', 'B', 'Menu'],
+  PlayStation: ['Stick', '×', '↓', 'L1', 'L2', '□', '△', 'R1', '○', 'Options'],
+  touch: ['← →', '↑', '↓', 'Guard', 'Shift', 'Light', 'Heavy', 'Skill', 'Special', 'Ⅱ'],
+};
+const layout = () =>
+  controller
+    ? bindings[controller] || bindings.Xbox
+    : coarse.matches
+      ? bindings.touch
+      : bindings.keyboard;
+let enhanced = false;
 function hints() {
   const ps = controller === 'PlayStation';
-  const suggest = (rows) => rows.map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`).join('');
   $('help').innerHTML = (controller ? pad : keys) + '<span>Controls</span>';
-  $('hints').innerHTML = suggest(
-    controller
-      ? [
-          [controller, 'Connected'],
-          ['D-pad', 'Select'],
-          [ps ? '△' : 'Y', 'Swap side'],
-          [ps ? 'L1 R1' : 'LB RB', 'Arena'],
-          [ps ? '□' : 'X', 'Random'],
-          [ps ? '×' : 'A', 'Fight'],
-        ]
-      : [
-          ['← ↑ ↓ →', 'Select'],
-          ['Tab', 'Swap side'],
-          ['Q E', 'Arena'],
-          ['R', 'Random'],
-          ['C', 'Controls'],
-          ['Enter', 'Fight'],
-        ],
-  );
-  $('buttons').innerHTML = suggest(
-    controller
-      ? [
-          [controller, ''],
-          ['Stick', 'Move'],
-          [ps ? '×' : 'A', 'Jump'],
-          [ps ? 'L1' : 'LB', 'Guard'],
-          [ps ? '□' : 'X', 'Light'],
-          [ps ? '△' : 'Y', 'Heavy'],
-          [ps ? '○' : 'B', 'Special'],
-          ['Start', 'Pause'],
-        ]
-      : [
-          ['A D', 'Move'],
-          ['W', 'Jump'],
-          ['S', 'Guard'],
-          ['J', 'Light'],
-          ['K', 'Heavy'],
-          ['L', 'Special'],
-          ['Esc', 'Pause'],
-        ],
-  );
+  $('help').setAttribute('aria-label', 'Moves and controls');
+  const menu = controller
+    ? [
+        [controller, 'Connected'],
+        ['D-pad', 'Select'],
+        [ps ? '△' : 'Y', 'Swap side'],
+        [ps ? 'L1 R1' : 'LB RB', 'Arena'],
+        [ps ? '□' : 'X', 'Random'],
+        [ps ? '×' : 'A', 'Fight'],
+      ]
+    : [
+        ['← ↑ ↓ →', 'Select'],
+        ['Tab', 'Swap side'],
+        ['Q E', 'Arena'],
+        ['R', 'Random'],
+        ['C', 'Controls'],
+        ['Enter', 'Fight'],
+      ];
+  $('hints').innerHTML = menu.map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`).join('');
+  battleHints();
+}
+function battleHints() {
+  enhanced = held('modifier');
+  const kit = moves[player];
+  const labels = [
+    'Move',
+    'Jump',
+    'Duck',
+    'Guard',
+    'Enhance',
+    ...(enhanced
+      ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
+      : ['Light', 'Heavy', 'Skill', 'Special']),
+    'Pause',
+  ];
+  const codes = layout();
+  $('buttons').classList.toggle('enhanced', enhanced);
+  $('buttons').innerHTML = labels
+    .map((name, i) => `<span><kbd>${codes[i]}</kbd> ${name}</span>`)
+    .join('');
 }
 for (const id of order) {
   const e = document.createElement('button');
@@ -154,13 +168,21 @@ function paint() {
       $('heroes').append(box);
       box.onclick = () => toggle(i);
     }
+    box.classList.toggle('selecting', i === target);
+    box.setAttribute('aria-pressed', i === target);
     if (box.dataset.id == id) return;
     box.dataset.id = id;
     box.title = i ? 'Select CPU opponent' : 'Select player one';
-    box.innerHTML = `<div class="portrait" style="${photo(id)}"></div><div class="info"><div class="tag"><i>${i ? 'CPU' : 'P1'}</i> ${p.origin}</div><h2 class="${p.name.length > 8 ? 'long' : ''}">${p.name}</h2><div class="move">${id === 8 ? heart : bolt}<div><small>Signature move</small><b>${p.move}</b></div></div></div>`;
+    box.innerHTML = `<div class="portrait"><span style="${photo(id)}"></span></div>
+      <div class="info">
+        <div class="origin"><i>${i ? 'CPU' : 'P1'}</i><span>${p.origin}</span></div>
+        <h2 class="${p.name.length > 8 ? 'long' : ''}">${p.name}</h2>
+        <div class="signature"><small>Signature</small><b>${id === 8 ? heart : ''}${p.move}</b></div>
+      </div>`;
   });
   $('arena').style.backgroundImage = 'url(' + files.images['stage' + stage + '.webp'] + ')';
   $('location').textContent = stages[stage].name;
+  $('location').dataset.stage = 'Arena ' + String(stage + 1).padStart(2, '0');
   $('location').title = stages[stage].subtitle;
 }
 function toggle(i) {
@@ -221,18 +243,133 @@ function dialog(next, body, actions, initial = 0) {
   }
   highlight(initial);
 }
-function help(inGame = false) {
-  const p = pets[player];
-  dialog(
-    inGame ? 'moves' : 'help',
-    `<h2>How to <em>fight</em></h2><p>Win one 60-second round. Run down their health or lead at the bell. The winner cuddles their rival to sleep.</p>
- <table><thead><tr><th>Action</th><th>Keyboard</th><th>Xbox</th><th>PlayStation</th></tr></thead><tbody>
- <tr><td>Move</td><td>A / D or ← →</td><td colspan="2">Stick or D-pad</td></tr><tr><td>Jump twice</td><td>W / ↑ / Space</td><td>A</td><td>×</td></tr>
- <tr><td>Guard</td><td>S / ↓</td><td>LB / ↓</td><td>L1 / ↓</td></tr><tr><td>Light</td><td>J</td><td>X</td><td>□</td></tr><tr><td>Heavy</td><td>K</td><td>Y</td><td>△</td></tr><tr><td>Special</td><td>L</td><td>B</td><td>○</td></tr><tr><td>Pause</td><td>Esc</td><td>Menu</td><td>Options</td></tr></tbody></table>
- <div class="tips"><b>Launch combo</b> &nbsp; Light → Light → Heavy → Jump → Light<br><b>Sweep</b> &nbsp; Guard + Light &nbsp; · &nbsp; <b>Uppercut</b> &nbsp; Guard + Heavy<br><b>Dash</b> &nbsp; Double-tap a direction. Guard just before a hit to parry.</div>
- <p><b>${p.name} &nbsp; / &nbsp; ${p.move}</b> &nbsp; ${p.hint}</p><p>Land hits to refill the small special bar.</p>`,
-    [[inGame ? 'Back' : 'Got it', inGame ? pause : backToMenu]],
-  );
+let guideTab = 0;
+const keyCap = (word) => `<kbd>${word}</kbd>`;
+function moveList(id) {
+  const p = pets[id],
+    kit = moves[id];
+  const [, , , , mod, , , skill, special] = layout();
+  const main = {
+    label: p.kind === 'nova' ? 'Tiny Honk / Mega Honk' : p.move,
+    hint: p.hint,
+    cost: p.kind === 'nova' ? '20 / 50' : 100,
+  };
+  const rows = [
+    [[skill], kit.skill],
+    [[special], main],
+    [[mod, skill], kit.tech],
+    [[mod, special], kit.ultimate],
+  ];
+  return `<div class="move-list">${rows
+    .map(
+      ([buttons, move]) => `
+    <div class="technique">
+      <div><strong>${move.label}</strong><span>${bolt}${move.cost || 'Free'}</span></div>
+      <div class="chord">${buttons.map(keyCap).join(' + ')}</div>
+      <p>${move.hint}</p>
+    </div>`,
+    )
+    .join('')}</div>
+    <div class="guide-tip"><b>Meter</b> Land free attacks, duck at the right moment or guard to fill the small bar. Each segment holds 25.</div>`;
+}
+function combos() {
+  const [, jump, duck, , mod, j, k, skill, special] = layout();
+  const sequence = (...keys) =>
+    keys.map((k) => (Array.isArray(k) ? k.map(keyCap).join(' + ') : keyCap(k))).join(' <i>›</i> ');
+  const routes = [
+    ['Three hits', sequence(j, j, j)],
+    ['Air chase', sequence(j, j, k, jump, j, k)],
+    ['Skill into special', sequence(j, skill, special)],
+    ['Sweep', sequence([duck, j])],
+    ['Rising strike', sequence([duck, k])],
+    ['Flurry', sequence([mod, j], k), 25],
+    ['Armored launcher', sequence([mod, k], jump, j, k), 25],
+  ];
+  return `<div class="routes">${routes
+    .map(
+      ([label, input, cost]) => `
+      <div><strong>${label}${cost ? '<span>' + bolt + cost + '</span>' : ''}</strong>
+        <div class="chord">${input}</div></div>`,
+    )
+    .join('')}</div>
+    <div class="guide-tip"><b>Timing</b> Enter the next move as a hit lands. Hold toward your rival during an air chase. A block or miss stops an early follow-up.</div>`;
+}
+function controlList() {
+  const labels = [
+    'Move',
+    'Jump twice',
+    'Duck / evade',
+    'Guard',
+    'Enhance',
+    'Light',
+    'Heavy',
+    'Skill',
+    'Special',
+    'Pause',
+  ];
+  const keyboard = ['A D / ← →', 'W / ↑', 'S / ↓', ...bindings.keyboard.slice(3)];
+  const heading = coarse.matches
+    ? ['Action', 'Touch', 'Keyboard']
+    : ['Action', 'Keyboard', 'Xbox', 'PlayStation'];
+  const columns = coarse.matches
+    ? [bindings.touch, keyboard]
+    : [keyboard, bindings.Xbox, bindings.PlayStation];
+  return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
+    ${labels.map((label, i) => `<tr><td>${label}</td>${columns.map((layout) => '<td>' + layout[i] + '</td>').join('')}</tr>`).join('')}
+    </tbody></table><div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
+}
+function switchGuide(index) {
+  guideTab = (index + 3) % 3;
+  const tabs = document.querySelectorAll('.guide-tabs button');
+  tabs.forEach((tab, i) => tab.setAttribute('aria-selected', i === guideTab));
+  const text = $('guide-body');
+  text.innerHTML = [moveList, combos, controlList][guideTab](phase === 'moves' ? player : side());
+  text.scrollTop = 0;
+}
+function closeGuide() {
+  if (phase === 'moves') return pause();
+  $('overlay').hidden = true;
+  phase = 'select';
+  controls.reset();
+}
+function help(inGame = false, tab = 0) {
+  const id = inGame ? player : side(),
+    pet = pets[id];
+  const cpu = !inGame && target;
+  const guide = $('overlay');
+  phase = inGame ? 'moves' : 'help';
+  controls.menu = true;
+  down.clear();
+  guide.hidden = false;
+  guide.className = phase;
+  guide.innerHTML = `<section class="guide" role="dialog" aria-label="${pet.name} moves and controls" style="--c:var(${cpu ? '--b' : '--a'})">
+    <aside>
+      <div class="guide-photo" style="${photo(id)}"></div>
+      <div class="guide-hero">
+        <div class="tag"><i>${cpu ? 'CPU' : 'P1'}</i>${pet.style}</div>
+        <h2>${pet.name}</h2>
+        <div class="guide-finish">${heart}<div><small>Finisher</small><strong>${pet.finisher}</strong></div></div>
+        <p>Lead at the bell or empty their health bar to cuddle them to sleep.</p>
+      </div>
+    </aside>
+    <div class="guide-content">
+      <div class="guide-top">
+        <div class="guide-tabs" role="tablist">${['Moves', 'Combos', 'Controls'].map((t) => `<button role="tab" aria-controls="guide-body">${t}</button>`).join('')}</div>
+        <button class="close-guide" aria-label="Close">${svg('<path d="m5 5 14 14M5 19 19 5"/>')}</button>
+      </div>
+      <div id="guide-body" role="tabpanel"></div>
+      <div class="guide-footer"><span>${keyCap(controller ? 'D-pad' : '← →')} Switch tab</span><button>${keyCap(controller ? (controller === 'PlayStation' ? '○' : 'B') : 'Esc')} ${inGame ? 'Back' : 'Close'}</button></div>
+    </div>
+  </section>`;
+  guide.querySelectorAll('.guide-tabs button').forEach((button, i) => {
+    button.onclick = () => {
+      sound('hover');
+      switchGuide(i);
+    };
+  });
+  guide.querySelector('.close-guide').onclick = guide.querySelector('.guide-footer button').onclick =
+    closeGuide;
+  switchGuide(tab);
 }
 function backToMenu() {
   world?.clear();
@@ -286,19 +423,24 @@ function press(a) {
       if (a === 'help') help(true);
       return;
     }
-    if (phase === 'play' || opening < 0.19) match.cmd(a, 0, held('down'));
+    if (phase === 'play' || opening < 0.19) match.cmd(a, 0, held('modifier'), held('down'));
+  } else if (phase === 'help' || phase === 'moves') {
+    if (['back', 'pause', 'help', 'confirm'].includes(a)) return closeGuide();
+    if (a === 'left' || a === 'stagePrev') switchGuide(guideTab - 1);
+    if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
+    if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
   } else if (!['finish', 'loading'].includes(phase)) {
     if (a === 'left' || a === 'up') highlight(cursor - 1);
     if (a === 'right' || a === 'down') highlight(cursor + 1);
     if (a === 'confirm') choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
       if (phase === 'paused') resume();
-      else if (phase === 'moves') pause();
       else backToMenu();
     }
   }
 }
 function flash(label, time = 0.65) {
+  if (lastBanner === 'Fight!') banner('');
   $('call').textContent = label;
   signal = time;
 }
@@ -308,10 +450,20 @@ function event(type, p, d) {
     sound(d.power > 11 ? 'heavy' : 'hit', p.id);
     if (d.by.combo === 3) sound('combo', p.id);
   } else if (type === 'special') {
-    sound({ honk: 'quiet', loud: 'loud', nova: 'nova' }[d] || 'special', p.id);
-    flash(d === 'honk' ? 'Tiny honk' : d === 'loud' ? 'MEGA HONK' : p.pet.move);
-  } else if (type === 'empty' && !p.side) flash('Charging…', 0.36);
-  else if (type === 'parry') {
+    sound({ honk: 'quiet', loud: 'loud' }[d] || d, p.id);
+    const custom = Object.values(moves[p.id]).find((entry) => entry.name === d);
+    flash({ honk: 'Tiny Honk', loud: 'Mega Honk' }[d] || custom?.label || p.pet.move);
+  } else if (type === 'pop') {
+    const { name, n } = p.move;
+    sound('release', name === 'bubble' ? 221 : name === 'chorus' ? 315 + n * 61 : 487 - n * 47);
+  } else if (type === 'swipe' && (d === 'flurry' || d === 'breaker')) {
+    sound(d, p.id);
+    flash(d, 0.43);
+  } else if (type === 'empty' && !p.side) flash('Need ' + d + ' meter', 0.46);
+  else if (type === 'evade') {
+    sound('evade', p.id);
+    flash('Evade!', 0.43);
+  } else if (type === 'parry') {
     sound('block');
     flash(p.id === 0 ? 'Observed!' : 'Perfect guard', 0.45);
   } else if (type === 'overtime') flash('Sudden cuddle!', 0.84);
@@ -337,18 +489,24 @@ function banner(msg) {
   $('banner').textContent = msg;
 }
 function hud() {
+  if (held('modifier') !== enhanced) battleHints();
   $('clock').textContent = String(Math.ceil(match.remaining)).padStart(2, '0');
   match.players.forEach((p, i) => {
     const bar = $('bars').children[i];
     bar.querySelector('.gauge div').style.width = p.hp + '%';
     bar.querySelector('.energy div').style.width = p.meter + '%';
     bar.querySelector('.energy').classList.toggle('ready', p.meter >= 99.99);
-    bar.querySelector('.power').textContent =
-      p.purr > 0
-        ? 'Purring +'
-        : p.guard && p.id === 8
-          ? 'Loaf guard'
-          : p.pet.move + (p.meter >= 99.99 ? '  •  Ready' : '  ' + Math.floor(p.meter) + '%');
+    let label = !i && enhanced ? moves[p.id].ultimate.label : p.pet.move;
+    if (p.guard) label = p.id === 8 ? 'Loaf guard' : 'Guard';
+    else if (p.duck) label = 'Duck';
+    else if (p.charge) label = p.charge >= 0.31 && p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
+    else if (p.purr) label = 'Purring +';
+    else if (p.pet.kind === 'nova' && (i || !enhanced) && p.meter < 100)
+      label = p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
+    const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
+    const power = bar.querySelector('.power');
+    const text = label + '  •  ' + amount;
+    if (power.textContent !== text) power.textContent = text;
     const c = $('combos').children[i];
     if (c.dataset.n != p.combo) {
       c.dataset.n = p.combo;
@@ -435,7 +593,13 @@ function advance(dt) {
     elapsed += dt;
     if (elapsed > 0.42) banner('');
     acc += dt;
-    const input = { axis: +held('right') - held('left'), down: held('down'), special: held('special') };
+    const input = {
+      axis: +held('right') - held('left'),
+      down: held('down'),
+      guard: held('guard'),
+      modifier: held('modifier'),
+      special: held('special'),
+    };
     while (acc >= STEP && phase === 'play') {
       match.step(input);
       acc -= STEP;
@@ -452,43 +616,10 @@ function advance(dt) {
   } else if (phase === 'result') end += dt;
   world.render(dt, Math.max(0, opening), end);
 }
-const sparks = Array.from({ length: 146 }, () => [
-  Math.random(),
-  Math.random(),
-  Math.random(),
-  Math.random(),
-]);
-const canvas = $('embers'),
-  ctx = canvas.getContext('2d');
-let emberTime = 0;
-function embers(now) {
-  if (now - emberTime < 31) return;
-  emberTime = now;
-  if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
-    canvas.width = innerWidth;
-    canvas.height = innerHeight;
-  }
-  const w = canvas.width,
-    h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  for (const [x, y, v, z] of sparks) {
-    const px = x * w + Math.sin(y * 91 + now * 0.0004) * 14,
-      py = h * (1 - ((y + now * 0.000045 * (0.5 + v)) % 1));
-    ctx.fillStyle = px < w * 0.5 ? '#ff942e' : '#89d9ff';
-    ctx.globalAlpha =
-      (1 - (py / h) * 0.12) *
-      (0.48 + 0.37 * Math.sin(z * 34 + now * 0.002)) *
-      (px > w * 0.31 && px < w * 0.69 ? 0.21 : 0.82);
-    ctx.beginPath();
-    ctx.ellipse(px, py, 0.38 + z * 0.86, 0.6 + v ** 6 * 3.6, 0.35, 0, 7);
-    ctx.fill();
-  }
-}
 function frame(now) {
   const dt = Math.min(0.065, Math.max(0, (now - previous) * 0.001));
   previous = now;
   controls.poll();
-  if (phase === 'select') embers(now);
   if (['play', 'intro', 'finish', 'result'].includes(phase)) advance(dt);
   requestAnimationFrame(frame);
 }
@@ -517,15 +648,18 @@ $('full').innerHTML = svg('<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>');
 if (!document.fullscreenEnabled) $('full').hidden = true;
 for (const side of [
   [
+    ['guard', 'Guard'],
+    ['up', '↑'],
+    ['modifier', 'Shift'],
     ['left', '←'],
+    ['down', '↓'],
     ['right', '→'],
-    ['down', 'Guard'],
-    ['up', 'Jump'],
   ],
   [
+    ['skill', 'Skill'],
     ['special', 'Special'],
-    ['heavy', 'Heavy'],
     ['light', 'Light'],
+    ['heavy', 'Heavy'],
   ],
 ]) {
   const group = document.createElement('div');
@@ -534,6 +668,8 @@ for (const side of [
     const button = document.createElement('button');
     group.append(button);
     button.textContent = label;
+    button.dataset.action = a;
+    button.setAttribute('aria-label', { up: 'Jump', down: 'Duck', modifier: 'Enhance' }[a] ?? a);
     button.onpointerdown = (e) => {
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
@@ -547,6 +683,7 @@ for (const side of [
     };
   }
 }
+coarse.addEventListener('change', hints);
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {
   if (phase === 'play' || phase === 'intro') pause();

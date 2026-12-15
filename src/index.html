@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MCA1NSIgZmlsbD0iI2ZmYzIzYSI+PHBhdGggZD0iTTkgMzhRNCA0NiAxMSA0OUMxNyA1MiAyMyA0NyAyOCA0OEMzNiA0OSA0MCA1MiA0NCA0N1E1MCA0MCA0MiAzM0wzNCAyNFEyNiAxNyAyMCAyNVoiLz48ZWxsaXBzZSByeT0iMTAiIHJ4PSI2LjMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwIDIzKSByb3RhdGUoLTE2KSIvPjxlbGxpcHNlIHJ5PSIxMCIgcng9IjYuOCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMjMgMTIpIHJvdGF0ZSgtNykiLz48ZWxsaXBzZSByeT0iMTAuNSIgcng9IjYuOCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzkgMTIpIHJvdGF0ZSgxNCkiLz48ZWxsaXBzZSByeT0iMTAiIHJ4PSI2LjMiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDUxIDI1KSByb3RhdGUoMjYpIi8+PC9zdmc+">
-<meta name="description" content="Jump, dash, and cuddle your way across four 3D arenas with Micky and eight other pets. A free single-player fighting game.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyNCIgYXJpYS1oaWRkZW49InRydWUiPjxwYXRoIGZpbGw9IiNmZmNmMzIiIGQ9Ik0wIDBoNHYzaDN2M2gxNFYzaDNWMGg0djE4aC0zdjNoLTR2M0g3di0zSDN2LTNIMHptNSAxMHY0aDR2LTR6bTE0IDB2NGg0di00em0tNyA1djNoNHYtM3oiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg==">
+<meta name="description" content="Jump, dash, and cuddle your way across five 3D arenas with Micky and eight other pets. A free single-player fighting game.">
 <meta property="og:title" content="Meme Versus">
-<meta property="og:description" content="Nine pets. Four arenas. Cuddle your rival to sleep.">
+<meta property="og:description" content="Nine pets. Five arenas. Cuddle your rival to sleep.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://raw.githubusercontent.com/bhbmaster/meme-versus/main/preview/roster.jpg">
 <title>Meme Versus • Pet Fighting Game</title>
@@ -15,20 +15,18 @@
 </head>
 <body>
 <div id="menu">
-<div id="haze"></div>
 <div id="heroes"></div>
-<canvas id="embers" aria-hidden="true"></canvas>
 <header>
-<div class="logo"><svg viewBox="0 0 60 55" fill="currentColor"><path d="M9 38Q4 46 11 49C17 52 23 47 28 48C36 49 40 52 44 47Q50 40 42 33L34 24Q26 17 20 25Z"/><ellipse ry="10" rx="6.3" transform="translate(10 23) rotate(-16)"/><ellipse ry="10" rx="6.8" transform="translate(23 12) rotate(-7)"/><ellipse ry="10.5" rx="6.8" transform="translate(39 12) rotate(14)"/><ellipse ry="10" rx="6.3" transform="translate(51 25) rotate(26)"/></svg>MEME<span>VERSUS</span></div>
-<nav><button id="difficulty" title="Change CPU difficulty"></button><i></i><button id="help"></button><button id="sound" aria-label="Toggle sound"></button><button id="full" aria-label="Toggle fullscreen"></button></nav>
+<div class="logo"><svg viewBox="0 0 28 24" aria-hidden="true"><path fill="currentColor" d="M0 0h4v3h3v3h14V3h3V0h4v18h-3v3h-4v3H7v-3H3v-3H0zm5 10v4h4v-4zm14 0v4h4v-4zm-7 5v3h4v-3z" fill-rule="evenodd"/></svg>MEME<span>VERSUS</span></div>
+<nav><button id="difficulty" title="Change CPU difficulty"></button><button id="help"></button><button id="sound" aria-label="Toggle sound"></button><button id="full" aria-label="Toggle fullscreen"></button></nav>
 </header>
 <div id="pick">
-<h1>CHOOSE YOUR <em>FIGHTER</em></h1>
+<h1>Fighter select</h1>
 <div class="sides"><button id="p1">Player 1</button><b>VS</b><button id="cpu">CPU</button></div>
 <div id="roster"></div>
-<div class="divider"><span></span>ARENA<span></span></div>
-<div id="arena"><button id="prev" aria-label="Previous arena">❮</button><button id="location"></button><button id="next" aria-label="Next arena">❯</button></div>
-<button class="go" id="fight">FIGHT <svg viewBox="0 0 34 27"><path d="M0 1H8L18 13L8 25H0L10 13ZM14 1H22L32 13L22 25H14L24 13Z" fill="currentColor"/></svg></button>
+
+<div id="arena"><button id="prev" aria-label="Previous arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M11 1 2 9l9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button><button id="location"></button><button id="next" aria-label="Next arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="m1 1 9 8-9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button></div>
+<button class="go" id="fight">Fight <svg viewBox="0 0 36 24" aria-hidden="true"><path d="M0 10h27l-7-7 3-3 12 12-12 12-3-3 7-7H0z" fill="currentColor"/></svg></button>
 </div>
 <footer id="hints"></footer>
 </div>

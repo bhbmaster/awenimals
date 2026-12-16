@@ -60,7 +60,7 @@ export function motionGuide(id, keys, keyCap, bolt, facing = 1) {
     </div>`;
   });
   return `<div class="guide-tip motion-intro"><b>Facing ${right ? 'right' : 'left'}</b>
-      Tap the arrows in order for ${pets[id].name}’s attacks. Swap left and right after a turn.</div>
+      Tap directions in order, then attack. All pets share the inputs. Each has eight unique moves. Swap left and right when ${pets[id].name} turns.</div>
     <div class="routes motion-list">${rows.join('')}</div>
     <div class="guide-tip"><b>Timing</b> Up to ${ms(motionWindows.step)} between directions,
       ${ms(motionWindows.attack)} to press attack and ${ms(motionWindows.total)} for the whole sequence.

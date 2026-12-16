@@ -7,24 +7,19 @@ import { Inputs, layouts as bindings } from './inputs.js';
 import { Battle, exitSequence, modeNames, screensaver, tournament } from './modes.js';
 import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
+import { basics, modeGuide, secondWind } from './help.js';
 import { credits } from './credits.js';
 import { setup } from './setup.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
 import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } from './mobile.js';
-import { Match, MAX_HP, STEP } from './combat.js';
+import { Match, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
 const $ = (id) => document.getElementById(id);
 const svg = (path) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-const keys = svg(
-  '<rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.2M9 9h.2M13 9h.2M17 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15.5h8"/>',
-);
-const pad = svg(
-  '<path d="M6 6h12c3 0 6 12 3 13-2 1-4-4-6-4H9c-2 0-4 5-6 4C0 18 3 6 6 6ZM6 10h4m-2-2v4m7-1h.2M18 9h.2"/>',
-);
 const bolt = svg('<path fill="currentColor" stroke="none" d="M14 0 2 14h8L7 24 22 9h-9l5-9z"/>');
 const heart = svg('<path d="M12 21C-10 7 7-2 12 7 17-2 34 7 12 21Z" fill="currentColor"/>');
 const levels = ['Easy', 'Normal', 'Hard'];
@@ -246,23 +241,20 @@ function syncScreen() {
 let guideSide = 0;
 const touchSeat = () => (useTouch ? controls.touchSide() : -1);
 const hintSeat = () => (touchSeat() >= 0 ? touchSeat() : primary());
-const layout = (i = phase === 'help' || phase === 'moves' ? guideSide : primary()) =>
-  i === touchSeat() ? bindings.touch : controls.layout(cpu(i) ? primary() : i);
+function layout(i = phase === 'help' || phase === 'moves' ? guideSide : primary()) {
+  const seat = cpu(i) ? primary() : i;
+  return seat === touchSeat() ? bindings.touch : controls.layout(seat);
+}
 let enhanced = false,
   crouching = false;
 const groundedLow = (i = primary()) =>
   held('down', i) && !(match?.players[i].y > 0.03 || match?.players[i].vy > 0.2);
 function hints() {
   const ps = controller === 'PlayStation';
-  const touchIcon = svg(
-    '<path d="M9 12V5a2 2 0 0 1 4 0v6l3-1 4 2v5l-3 5H9l-5-7a2 2 0 0 1 3-2l2 2Z"/><path d="M5 7a6 6 0 1 1 12 0"/>',
-  );
-  $('help').innerHTML = (controller ? pad : useTouch ? touchIcon : keys) + '<span>Controls</span>';
-  $('help').setAttribute('aria-label', 'Moves and controls');
   const menu = controller
     ? [
         [ps ? 'Create' : 'View', 'Mode'],
-        [controller, 'Connected'],
+        [ps ? '○' : 'B', 'Help'],
         ['D-pad', 'Select'],
         [ps ? '△' : 'Y', 'Swap side'],
         [ps ? 'L1 R1' : 'LB RB', 'Arena'],
@@ -275,7 +267,7 @@ function hints() {
         ['Q E', 'Arena'],
         ['M', 'Mode'],
         ['R', 'Random'],
-        ['C', 'Controls'],
+        ['C', 'Moves'],
         ['Enter', 'Fight'],
       ];
   menu[menu.length - 1][1] = tower() ? 'Climb' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
@@ -557,25 +549,26 @@ function moveList(id) {
     cost: p.kind === 'nova' ? '20 / 50' : 100,
   };
   const rows = [
-    [[skill], kit.skill],
-    [[special], main],
-    [[range], arsenal[id].range],
-    [[mod, range], p.id === 'micky' && beam],
-    [[duck, skill], kit.lowSkill],
-    [[duck, special], kit.lowSpecial],
-    [[mod, skill], kit.tech],
-    [[mod, special], kit.ultimate],
+    [[skill], kit.skill, 'Skill'],
+    [[special], main, 'Special'],
+    [[range], arsenal[id].range, 'Ranged'],
+    [[mod, range], p.id === 'micky' && beam, 'Beam'],
+    [[duck, skill], kit.lowSkill, 'Crouch skill'],
+    [[duck, special], kit.lowSpecial, 'Crouch special'],
+    [[mod, skill], kit.tech, 'Enhanced'],
+    [[mod, special], kit.ultimate, 'Ultimate'],
   ].filter(([, move]) => move);
   return `<div class="move-list${rows.length > 5 ? ' extended' : ''}">${rows
     .map(
-      ([buttons, move]) => `
+      ([buttons, move, type]) => `
     <div class="technique">
-      <div><strong>${move.label}</strong><span>${bolt}${move.cost || 'Free'}</span></div>
+      <div><strong>${move.label}</strong><small>${type}</small><span>${bolt}${move.cost || 'Free'}</span></div>
       <div class="chord">${buttons.map(keyCap).join(' + ')}</div>
       <p>${move.hint}</p>
     </div>`,
     )
     .join('')}</div>
+    <div class="guide-tip"><b>Move types</b> Skills are free. Specials spend meter. Range fires from the ground or air. Hold Enhance with Skill for an enhanced attack or with Special for an ultimate.</div>
     ${p.trait ? `<div class="guide-tip"><b>${p.trait.name}</b> ${p.trait.description}</div>` : ''}`;
 }
 function combos(id) {
@@ -622,7 +615,7 @@ function combos(id) {
         <div class="chord">${input}</div></div>`,
     )
     .join('')}</div>
-    <div class="guide-tip">${style.flip ? '<b>Backflip</b> Hold away as you flip to go backward. ' : ''}<b>Timing</b> ${pets[id].id === 'emmy' ? 'For Sky Bounce, jump toward your rival after the second hit.' : 'Press the next key as each hit lands. Jump toward your rival after an uppercut.'}</div>`;
+    <div class="guide-tip"><b>Timing</b> Press + together. Follow › as each hit lands. ${pets[id].id === 'emmy' ? 'For Sky Bounce, jump toward your rival after the second hit.' : 'Jump toward your rival after an uppercut.'}${style.flip ? ' <b>Backflip</b> Hold away as you flip to go backward.' : ''}</div>`;
 }
 function controlList(id) {
   const labels = [
@@ -653,10 +646,13 @@ function controlList(id) {
   const kit = moves[id];
   const rows = [
     ...labels.map((label, i) => [label, i]),
+    ['Sweep', 2, 5],
     ['Uppercut', 2, 6],
     [kit.lowSkill?.label, 2, 7],
     [kit.lowSpecial?.label, 2, 8],
-    [pets[id].id === 'micky' ? beam.label : kit.ultimate.label, 4, 10],
+    ['Enhanced skill', 4, 7],
+    ['Ultimate', 4, 8],
+    [pets[id].id === 'micky' ? beam.label : 'Ultimate (alt)', 4, 10],
     ['Second Wind', 3, 4],
   ].filter(([label]) => label);
   const row = ([label, ...keys]) => {
@@ -669,18 +665,31 @@ function controlList(id) {
   return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
     ${rows.map(row).join('')}
     </tbody></table>
-    <div class="guide-tip"><b>Second Wind</b> At ${Math.floor(MAX_HP / 4)} HP or less and at least ${Math.ceil(MAX_HP / 4)} HP behind, hold Guard + Enhance for 0.25s. Regain 18 HP and deal 15% more damage for 4s. Once per round. Only the stronger bonus applies with a golden fish.</div>
+    <div class="guide-tip"><b>Second Wind</b> ${secondWind(layout())}</div>
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
+const guidePages = [
+  ['Basics', (id) => basics(id, layout())],
+  ['Modes', () => modeGuide(mode)],
+  ['Controls', controlList],
+  ['Moves', moveList],
+  ['Combos', combos],
+  ['Motions', (id, facing) => motionGuide(id, layout(), keyCap, bolt, facing)],
+];
+const movesTab = guidePages.findIndex(([label]) => label === 'Moves');
 function switchGuide(index) {
   const tabs = document.querySelectorAll('.guide-tabs button');
   guideTab = (index + tabs.length) % tabs.length;
-  tabs.forEach((tab, i) => tab.setAttribute('aria-selected', i === guideTab));
+  tabs.forEach((tab, i) => {
+    tab.setAttribute('aria-selected', i === guideTab);
+    tab.tabIndex = i === guideTab ? 0 : -1;
+  });
+  tabs[guideTab].focus({ preventScroll: true });
   const text = $('guide-body');
+  text.setAttribute('aria-labelledby', tabs[guideTab].id);
   const fighter = phase === 'moves' ? [player, enemy][guideSide] : side();
   const facing = phase === 'moves' ? match.players[guideSide].dir : guideSide ? -1 : 1;
-  const motionsTab = id => motionGuide(id, layout(), keyCap, bolt, facing);
-  text.innerHTML = [moveList, combos, motionsTab, controlList][guideTab](fighter);
+  text.innerHTML = guidePages[guideTab][1](fighter, facing);
   text.scrollTop = 0;
 }
 function closeGuide() {
@@ -707,19 +716,19 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
   const back = padGuide ? (keys === bindings.PlayStation ? '○' : 'B') : 'Esc';
   guide.hidden = false;
   guide.className = phase;
-  guide.innerHTML = `<section class="guide" role="dialog" aria-label="${pet.name} moves and controls" style="--c:var(${i ? '--b' : '--a'})">
+  guide.innerHTML = `<section class="guide" role="dialog" aria-modal="true" aria-label="Help for ${pet.name}" style="--c:var(${i ? '--b' : '--a'})">
     <aside>
       <div class="guide-photo" style="${photo(id)}"></div>
       <div class="guide-hero">
         <div class="tag"><i>${tag(i)}</i>${pet.style}</div>
         <h2>${pet.name}</h2>
         <div class="guide-finish">${heart}<div><small>Finisher</small><strong>${pet.finisher}</strong></div></div>
-        <p>Each gold segment gives 25 meter. Catch an apple for health or a golden fish for extra power.</p>
+        <p>Press buttons together for <b>+</b> and in order for <b>›</b>. Motion arrows follow the way you’re facing.</p>
       </div>
     </aside>
     <div class="guide-content">
       <div class="guide-top">
-        <div class="guide-tabs" role="tablist">${['Moves', 'Combos', 'Motions', 'Controls'].map((t) => `<button role="tab" aria-controls="guide-body">${t}</button>`).join('')}</div>
+        <div class="guide-tabs" role="tablist" aria-label="Help topics">${guidePages.map(([t], i) => `<button id="guide-tab-${i}" role="tab" aria-controls="guide-body">${t}</button>`).join('')}</div>
         <button class="close-guide" aria-label="Close">${svg('<path d="m5 5 14 14M5 19 19 5"/>')}</button>
       </div>
       <div id="guide-body" role="tabpanel"></div>
@@ -827,10 +836,10 @@ function pauseMenu() {
     [disconnected() ? 'Reconnect controller' : 'Resume', resume],
     ...(mode === 'local'
       ? [
-          ['P1 controls', () => help(true, 0, 0)],
-          ['P2 controls', () => help(true, 0, 1)],
+          ['P1 help', () => help(true, 0, 0)],
+          ['P2 help', () => help(true, 0, 1)],
         ]
-      : [['Controls', () => help(true)]]),
+      : [['Help', () => help(true)]]),
     ...(!watching() ? [['Controllers', () => settings(true)]] : []),
     [
       `Ringside voice  ${audio.commentary ? 'ON' : 'OFF'}`,
@@ -865,6 +874,9 @@ function resume() {
 function press(a, i = 0) {
   if (turnPhone) return;
   audio.unlock();
+  // C goes straight to the selected fighter's kit. H starts at the rules.
+  const helpTab = a === 'help' ? movesTab : 0;
+  if (a === 'basics') a = 'help';
   if (a === 'music') {
     if (phase === 'play' || phase === 'intro') {
       audio.nextMusic();
@@ -885,13 +897,13 @@ function press(a, i = 0) {
       const choices = order.filter((id) => id !== side());
       selectPet(choices[Math.floor(Math.random() * choices.length)]);
     }
-    if (a === 'help' || a === 'back') help();
+    if (a === 'help' || a === 'back') help(false, helpTab);
     if (a === 'pause') return chooseDifficulty();
     if (a === 'confirm') launch();
   } else if (activeRound()) {
     if (a === 'pause' || a === 'help') {
       pause();
-      if (a === 'help') help(true, 0, cpu(i) ? primary() : i);
+      if (a === 'help') help(true, helpTab, cpu(i) ? primary() : i);
       return;
     }
     if (!cpu(i) && (phase === 'play' || (phase === 'intro' && opening < 0.19))) {
@@ -924,13 +936,13 @@ function press(a, i = 0) {
       if (phase === 'graphics') return closeGraphics();
       if (phase === 'paused') {
         const keyboard = devices.indexOf('keyboard');
-        return a === 'help' ? help(true, 0, keyboard >= 0 ? keyboard : primary()) : resume();
+        return a === 'help' ? help(true, helpTab, keyboard >= 0 ? keyboard : primary()) : resume();
       }
       if (phase === 'leave') return choosing[0][1]();
       if (run && (phase === 'ladder' || phase === 'result')) {
         if (a === 'help') {
           restoreGuidePanel = keepPanel();
-          return help(false, 0, 0);
+          return help(false, helpTab, 0);
         }
         return askLeave();
       }
@@ -1065,7 +1077,7 @@ function hud() {
     else if (low) label = low.label;
     else if (p.duck && !enhanced) label = 'Duck';
     else if (p.purr) label = 'Purring +';
-    else if (p.pet.kind === 'nova' && !enhanced && p.meter < 100)
+    else if (p.pet.kind === 'nova' && !enhanced)
       label = p.meter >= 50 ? 'Honk' : 'Whisper Honk';
     if (p.powerTime > 0) label = 'Power +25%  ' + Math.ceil(p.powerTime) + 's';
     const ready = canRally(p, match.players[1 - i]);

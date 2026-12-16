@@ -50,7 +50,7 @@ test('keyboard emits once per action, cancels native clicks and preserves browse
   assert.equal(key('keydown', 'KeyZ'), false);
   assert.equal(key('keydown', 'KeyY'), false);
   assert.equal(key('keydown', 'KeyO'), false);
-  for (const code of ['Space', 'Escape', 'Tab', 'KeyQ', 'KeyE', 'KeyC', 'KeyR', 'KeyF']) {
+  for (const code of ['Space', 'Escape', 'Tab', 'KeyQ', 'KeyE', 'KeyH', 'KeyC', 'KeyR', 'KeyF']) {
     key('keydown', code);
     key('keyup', code);
   }
@@ -61,6 +61,7 @@ test('keyboard emits once per action, cancels native clicks and preserves browse
     'target',
     'stagePrev',
     'stageNext',
+    'basics',
     'help',
     'random',
     'difficulty',
@@ -550,7 +551,9 @@ test('touch and the C guide follow the keyboard seat when paired with a controll
     button.onpointerup(pointer);
     key('keydown', 'KeyC');
     key('keyup', 'KeyC');
-    assert.deepEqual(presses.splice(0), [['skill', side], ['help', side]]);
+    key('keydown', 'KeyH');
+    key('keyup', 'KeyH');
+    assert.deepEqual(presses.splice(0), [['skill', side], ['help', side], ['basics', side]]);
   }
   for (const seats of [['keyboard', 'keyboard'], ['cpu', 'cpu'], ['cpu', 'pad0'], ['pad0', 'pad1']]) {
     assert.ok(controls.assign(...seats));

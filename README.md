@@ -84,7 +84,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 **Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Look for a squirrel leading both pets on a chase. Other exits feature a flying drumstick, a broom, a giant fan, a tornado, balloons or a trampoline. Choose **Esc → Roster** to stop.
 
-**Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings and try to avoid repeating the same attack. Watch for an uppercut if you jump in or a ranged shot when you back away.
+**Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings, save meter for bigger moves and sometimes back up to line up a shot. If you close the gap, they can abandon the shot and defend.
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
 
@@ -127,7 +127,8 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 | Change arena | Q / E | LB / RB | L1 / R1 |
 | Random pet | R | X | Square |
 | CPU difficulty | F | Menu | Options |
-| Moves and controls | C | B | Circle |
+| Help | H | B | Circle |
+| Jump straight to Moves | C | — | — |
 | Graphics | G | — | — |
 | Credits | V | — | — |
 | Fight or confirm | Enter or Space | A | Cross |
@@ -185,12 +186,13 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
-- **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos, motions and controls.
+- **Open Help.** Choose **Help** on fighter select or the pause menu, or press **H**. **Basics** covers health, defense, meter, food drops and Second Wind. **Modes** explains match rules and transitions. Use left and right to change tabs, up and down to scroll and **Esc** to return.
+- **Check your moves.** Press **C** to go straight to **Moves**. **Controls** lists buttons, **Combos** shows how to chain attacks and **Motions** shows directional inputs. Local versus has separate **P1 help** and **P2 help**. With one keyboard and one controller, **C** shows the keyboard player’s fighter during a match. You can also open Help from the tournament bracket and floor results.
 - **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs pauses standard battles. Losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart battle** resets both scores and returns you to round one.
 
 ### Motion inputs
 
-Each pet has eight attacks you can only perform with a sequence of directions and a button. That’s **128 distinct directional attacks** across the roster. All pets also share the free sweep and uppercut. Open **Controls → Motions** to see your fighter’s move names, meter costs, startup times and tips. Pause mid-fight to see the arrows for the side you’re facing.
+All 16 pets share eight directional inputs. Each pet has its own attack for each input, for **128 distinct directional attacks**. For example, **↓ + Heavy** always gives you a free uppercut. Facing right, **→ ↓ → Heavy** gives Micky **Tank Takeoff**, Emmy **Aurora Flip** and Winstony **Heron Flight**. Open **Help → Motions** to see your fighter’s move names, meter costs, startup times and tips. Pause mid-fight to see the arrows for the side you’re facing.
 
 Try **↓, → + Light**. On a single keyboard, tap **S**, then **D** and **J** while facing right. Facing left, use **S**, then **A** and **J**. You can also use a shared keyboard, a stick, the D-pad or the touch arrows. With Barkleigh this gives you a bouncing **Acorn Skip**. Winstony sends **Hush Ripple** along the floor and Micky fires **Kitten Whistle** high enough to duck under.
 
@@ -378,6 +380,19 @@ open dist/index.html
 **Play offline.** The last command opens the standalone game on macOS. You can also double-click `dist/index.html`. Everything you need is in that one file.
 
 **Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
+
+### Generate all 16 animals in Blender
+
+[`npm run build`](build.mjs) packages the exported models in [`models/`](models/). To see how the animals are made, open [`blender/fighters.py`](blender/fighters.py). It runs inside Blender, builds each body and face, rigs the skeleton and records the animations.
+
+**Back up hand edits first.** This optional command replaces all 16 editable `blender/*.blend` scenes and all 16 `models/*.glb` game models. Git ignores the editable scenes. Run it from the repository root on macOS.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+  --threads 4 --python-exit-code 1 --python blender/fighters.py -- all
+```
+
+To try one fighter, change `-- all` to `-- micky`. Open `blender/micky.blend` and scrub to frame 350 to see him tuck into his tank stance. Run `npm run build` again to play with the new models. The [Blender guide](blender/README.md) lists the fighter IDs and shows where to edit the bodies, coats and poses.
 
 ## Publishing to GitHub Pages
 

@@ -16,7 +16,7 @@ const icons = {
   tower: 'M6 3h12v5a6 6 0 0 1-12 0Z M6 5H2q0 6 5 6 M18 5h4q0 6-5 6 M12 15v5 M7 21h10',
   saver: 'M2 4h20v13H2z M12 17v4 M6 21h12 M10 7.5l5 3-5 3z',
 };
-const icon = (id) =>
+export const modeIcon = (id) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${icons[id]}"/></svg>`;
 
 // Keep changes in the panel until Apply. Hot-plugging updates the device list
@@ -40,7 +40,7 @@ export function setup({
   panel.className = 'settings';
   panel.innerHTML = `<section class="setup" role="dialog" aria-label="Match setup">
   <div class="setup-title"><h2>${paused ? 'Controllers' : 'Match setup'}</h2><button id="close-setup" aria-label="Close">×</button></div>
-  <div class="formats" ${paused ? 'hidden' : ''}>${kinds.map((k) => `<button data-mode="${k}">${icon(k)}${modeNames[k]}</button>`).join('')}</div>
+  <div class="formats" ${paused ? 'hidden' : ''}>${kinds.map((k) => `<button data-mode="${k}">${modeIcon(k)}${modeNames[k]}</button>`).join('')}</div>
   <p id="description"></p>
   <div class="seats">
     ${[1, 2].map((i) => `<button id="device${i}"><small>Player ${i}</small><b></b></button>`).join('')}

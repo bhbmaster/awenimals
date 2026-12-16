@@ -24,6 +24,7 @@ const menuKeys = {
   Escape: 'back',
   KeyM: 'settings',
   KeyC: 'help',
+  KeyH: 'basics',
   KeyV: 'credits',
   KeyR: 'random',
   KeyF: 'difficulty',
@@ -213,8 +214,8 @@ export class Inputs {
     if (this.menu) return [0, menuKeys[code]];
     if (code === 'KeyN') return [0, 'music'];
     const side = this.#assignment?.indexOf('keyboard') ?? 0;
-    if (code === 'Escape' || code === 'KeyC')
-      return [Math.max(0, side), code === 'Escape' ? 'pause' : 'help'];
+    if (code === 'Escape' || code === 'KeyC' || code === 'KeyH')
+      return [Math.max(0, side), code === 'Escape' ? 'pause' : menuKeys[code]];
     if (this.sharedKeyboard) return split[0][code] ? [0, split[0][code]] : [1, split[1][code]];
     return side < 0 ? [] : [side, normal[code]];
   }

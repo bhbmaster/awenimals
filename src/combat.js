@@ -189,6 +189,8 @@ function player(id, side) {
     hold: 0,
     follow: 0,
     route: null,
+    spacing: false,
+    retreatAt: 0,
     purr: 0,
     healAt: 0,
   };
@@ -473,6 +475,8 @@ export class Match {
     if (a.stun) {
       a.route = null;
       a.follow = 0;
+      a.spacing = false;
+      a.want = 0;
       a.queue.length = 0;
     }
     // A CPU commits to the same vulnerable held guard as a human.
@@ -494,22 +498,32 @@ export class Match {
       const kit = moves[a.id];
       const style = arsenal[a.id];
       const danger = b.move || b.charge || this.shots.some((s) => s.p === b);
+      const roomBehind = EDGE + a.x * a.dir;
+      const canRetreat = this.time >= a.retreatAt && roomBehind > 1.35;
       const ready = (name) => a.lastAttack !== name && cpuInReach(name, dist, b);
-      const signature = a.meter >= 100 && a.pet.kind !== 'nova' && ready(a.pet.kind);
-      const ultimate = a.meter >= 100 && ready(kit.ultimate.name);
-      // Sometimes bank the last half bar for a signature or a full route.
-      const save = a.meter >= 50 && a.meter < 100 && r() < 0.37 + 0.1 * lv;
+      // Recheck after a retreat. A chase or an incoming hit can spoil the shot.
+      const spaced = a.spacing && !danger && !a.y && dist > 2.3;
+      a.spacing = false;
+      const powerReady = (name) => a.meter >= 100 && ready(name) && !(spaced && props[name].drive);
+      const signature = a.pet.kind !== 'nova' && powerReady(a.pet.kind);
+      const ultimate = powerReady(kit.ultimate.name);
+      // Bank the last segments more often instead of spending every quarter bar.
+      const save = !spaced && a.meter >= 50 && a.meter < 100 && r() < 0.66 + 0.06 * lv;
       const enhanced = !save && a.meter >= 25 && r() < 0.1 + lv * 0.08;
       const chase = (name) => {
         if (launches(name) && r() < 0.21 + 0.24 * lv) a.follow = 1;
       };
       let art;
-      if (!a.y && r() < 0.16 + lv * 0.08) {
+      if (!a.y && (spaced || r() < 0.24 + lv * 0.08)) {
         const options = motionKits[a.id].filter((move) =>
           move.cost <= a.meter && (!save || !move.cost) && ready(move.name) &&
-          (!move.requiresCounter || danger) && (!move.shot || dist > 1.65),
+          (!move.requiresCounter || danger) && (spaced ? move.shot : !move.shot || dist > 1.65),
         );
-        if (options.length) art = options[Math.floor(r() * options.length)];
+        // Big motions compete for the same meter as ultimates. Give them
+        // a turn instead of almost always drawing a cheaper move.
+        const big = options.filter((move) => move.cost >= 50);
+        const choices = big.length && r() < 0.4 ? big : options;
+        if (choices.length) art = choices[Math.floor(r() * choices.length)];
       }
       if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger) {
         // Moo can finish the jump for a push instead of always diving.
@@ -559,7 +573,31 @@ export class Match {
       } else if (a.pet.id === 'barkleigh' && a.traitTime > 0 && !a.y && dist < 4.5 && r() < 0.53 + lv * 0.14) {
         this.cmd('skill', a.side);
       } else if (
-        !a.y && kit.lowSpecial && !kit.lowSpecial.fortify && a.meter >= kit.lowSpecial.cost &&
+        !danger && !a.y && !a.dash && !b.y && dist < 2.65 && a.meter >= style.range.cost &&
+        canRetreat && r() < (0.32 + 0.09 * lv) * pref.retreat
+      ) {
+        // Walk back one beat, leaving both fighters time to react. Keep a
+        // buffer at the rail and leave a cooldown before backing off again.
+        a.def = a.slip = 0;
+        a.want = -a.dir;
+        a.brain = Math.min(1.8, 3.75 - dist, roomBehind - 0.45) / a.pet.speed;
+        a.spacing = true;
+        a.retreatAt = this.time + 2.3 + r();
+      } else if (
+        !danger && !a.y && !b.guard && dist > 3.5 && a.meter >= 100 &&
+        (a.pet.id === 'micky' || a.pet.id === 'rumi') && r() < 0.4 + lv * 0.08
+      ) {
+        this.cmd('range', a.side, true);
+      } else if ((signature || ultimate) && r() < (spaced || art?.cost >= 50 ? 0.26 : 0.53 + 0.1 * lv)) {
+        const useUltimate = !signature || (ultimate && r() < 0.45);
+        this.cmd('special', a.side, useUltimate);
+        chase(useUltimate ? kit.ultimate.name : a.pet.kind);
+      } else if (spaced && art && (!ready(style.range.name) || r() < 0.56)) {
+        this.cmd('motion:' + art.slot, a.side);
+      } else if (spaced && a.meter >= style.range.cost && ready(style.range.name)) {
+        this.cmd('range', a.side);
+      } else if (
+        !a.y && !save && kit.lowSpecial && !kit.lowSpecial.fortify && a.meter >= kit.lowSpecial.cost &&
         ready(kit.lowSpecial.name) && r() < (b.duck ? 0.36 : 0.11)
       ) {
         this.cmd('special', a.side, false, true);
@@ -576,11 +614,6 @@ export class Match {
         this.cmd('skill', a.side, true);
         a.follow = 1;
       } else if (
-        !danger && !a.y && !b.guard && dist > 3.5 && a.meter >= 100 &&
-        (a.pet.id === 'micky' || a.pet.id === 'rumi') && r() < 0.28 + lv * 0.08
-      ) {
-        this.cmd('range', a.side, true);
-      } else if (
         !danger && !a.y && !save && dist > 2.55 && a.meter >= 25 &&
         ready(style.range.name) && r() < (dist > 3.2 ? 0.27 + 0.06 * lv : 0.14)
       ) {
@@ -590,15 +623,12 @@ export class Match {
         // high barrage so mix in the low bounce.
         if (a.meter < 100 || b.duck) this.cmd('skill', a.side, true);
         else this.cmd('special', a.side, r() < 0.35);
-      } else if (dist < 3.7 && r() < (0.16 - 0.052 * lv) * pref.retreat) {
+      } else if (canRetreat && dist < 3.7 && r() < (0.16 - 0.052 * lv) * pref.retreat) {
         a.want = -a.dir;
+        a.retreatAt = this.time + 1.75;
       } else if (art) {
         this.cmd('motion:' + art.slot, a.side);
         chase(art.name);
-      } else if ((signature || ultimate) && r() < 0.29 + 0.12 * lv) {
-        const useUltimate = !signature || (ultimate && r() < 0.44);
-        this.cmd('special', a.side, useUltimate);
-        chase(useUltimate ? kit.ultimate.name : a.pet.kind);
       } else if (!save && a.meter >= 50 && ready(kit.tech.name) && r() < 0.12 + 0.04 * lv) {
         this.cmd('skill', a.side, true);
         chase(kit.tech.name);

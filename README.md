@@ -8,7 +8,13 @@ Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until 
 
 ## Realism preview
 
-[Compare the original and revised models](https://bhbmaster.github.io/awenimals/realism/compare/) with a draggable divider. Switch between opening and close shots, or watch a match with one of the links below. The comparison frames use Max at 1440 × 810.
+[Compare all 16 pets at Max](https://bhbmaster.github.io/awenimals/realism/compare/) with a separate slider for each animal. Drag the divider, or focus a slider and use the arrow keys. Choose a pet’s name for a larger view. For cats and dogs, select **Previous preview** to isolate the changes in this update.
+
+- [Barkleigh’s original face on her slimmer body](https://bhbmaster.github.io/awenimals/realism/compare/?pet=barkleigh&from=previous) keeps the earlier eyes, muzzle and ears. Enzo, Rumi, Kabosu and Emmy also have their original faces.
+- [Micky’s fuller coat](https://bhbmaster.github.io/awenimals/realism/compare/?pet=micky&from=previous) shows the longer hairs on his chest and cheeks. The other five cats have individual coat lengths and patterns too.
+- [Compare full matchups](https://bhbmaster.github.io/awenimals/realism/compare/matches.html) to see both pets with the arena and score display. Use **Watch** in the gallery to start the selected matchup in Screensaver mode at Max.
+
+The individual views use matching crops from 2688 × 1512 in-game frames. The full matchups show 1440 × 810 frames. Both use Max graphics.
 
 | Screensaver | What to look for |
 | --- | --- |
@@ -419,10 +425,13 @@ Thank you to the families, creators and keepers who shared these animals with th
 
 Copyright (c) 2026 bhbmaster (Kostia). The Awenimals source code and documentation are available under the [MIT License](LICENSE). Keep the copyright and permission notices with copies or substantial portions of the software.
 
-Third-party assets and separately licensed files keep their own terms.
+The game bundles two libraries with their own MIT notices. You can read both in **Credits → License notices**, even offline.
 
-- Three.js ships under its [own MIT license](THREE-LICENSE.txt).
-- Arjun Barrett’s fflate library ships under the [MIT license](FFLATE-LICENSE.txt).
+- **Three.js** draws the 3D animals, arenas and effects in your browser. [Read the Three.js MIT license](third-party/threejs-MIT.txt).
+- **fflate** by Arjun Barrett unpacks the compressed animal models if your browser can’t decompress them. [Read the fflate MIT license](third-party/fflate-MIT.txt).
+
+Fonts, audio and reference material have separate terms.
+
 - [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt), [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) and [IBM Plex Mono](fonts/ibm-plex-mono-LICENSE.txt) use the SIL Open Font License.
 - The [animal recordings and rendered voice clips](audio/README.md) carry a CC0 1.0 dedication.
 - The [reference links](PETS.md) credit the original creators. Their photos, videos and songs are outside the project license.

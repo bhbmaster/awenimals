@@ -317,6 +317,17 @@ function rumiLength({ x, y, z }, head, ear, tail) {
   return (0.25 + 0.75 * free) * (0.44 + 0.56 * smooth(y, 0.04, 0.24));
 }
 
+// Extra loft over the short undercoat. A low cheek fan blends into the bib,
+// leaving the ears, brow and projected face clear. Kitty stands upright.
+const catCoats = {
+  0: { body: 0.32, cheek: 0.49, bib: 0.37, lift: 0.06 }, // Winstony
+  2: { body: 0.56, cheek: 1.29, bib: 0.75, lift: 0.17 }, // Bender
+  4: { body: 0.68, cheek: 1.46, bib: 0.92, lift: 0.22 }, // Grumpy
+  5: { body: 0.49, cheek: 1.18, bib: 0.68, lift: 0.16 }, // Pop Cat
+  8: { body: 0.58, cheek: 1.36, bib: 1.13, lift: 0.19 }, // Micky
+  10: { body: 0.52, cheek: 1.27, bib: 0.83, lift: 0.18 }, // Kitty
+};
+
 // A small tapering fan of guard hairs follows the surface normal at each sample.
 // Sample by surface area so details with dense topology do not sprout extra fur.
 function guardHairs(o, id, rand, mobile) {
@@ -332,6 +343,8 @@ function guardHairs(o, id, rand, mobile) {
   const sleek = id === 12;
   const golden = id === 9;
   const short = sleek || id === 0 || id === 1;
+  const cat = !ear && catCoats[id];
+  let layer = 0;
   const pet = id <= 5 || (id >= 8 && id <= 12);
   const smooth = T.MathUtils.smoothstep;
   // Assign whole locks to three cumulative LODs. Interleave them over each
@@ -400,7 +413,6 @@ function guardHairs(o, id, rand, mobile) {
     // visibly draping fringes, not underneath the chin or across the belly.
     const fringe = golden && (ear || (skin && (tail || a.z > 0.57 ||
       (a.y < 0.78 && a.y > 0.19 && normal.getZ(A) < -0.22))));
-    const corners = curly ? 7 : fringe ? 5 : 3;
     const cheek = pet ? smooth(Math.abs(a.x), 0.04, 0.23) : 1;
     let coverage = 1 + ruff * 2.53 * cheek + (tail ? 0.48 : 0);
     if (golden) coverage *= fringe ? 0.48 : head ? 0.64 : 0.91;
@@ -426,6 +438,28 @@ function guardHairs(o, id, rand, mobile) {
       }
       const fleece = curly ? rumiLength(root, head, ear, tail) : 1;
       if (fleece < 0.07) continue;
+      const { x, y, z } = root;
+      let loft = 0, fan = 0, tuft = false;
+      if (cat) {
+        if (head) {
+          // Winstony has a much narrower head and very short, fine guards.
+          const sideFace = short ? smooth(Math.abs(x), 0.045, 0.165) : smooth(Math.abs(x), 0.13, 0.246);
+          fan = sideFace * (1 - smooth(y, 0.105, 0.265)) * (1 - smooth(z, 0.145, 0.21));
+          loft = cat.cheek * fan;
+        } else if (tail) {
+          loft = cat.body * 0.86;
+        } else {
+          fan = id === 10
+            ? smooth(z, 0.035, 0.23) * smooth(y, 0.69, 1.12)
+            : smooth(z, 0.26, 0.62) * smooth(y, 0.39, 0.67);
+          loft = cat.body * smooth(y, 0.17, 0.63) + cat.bib * fan;
+        }
+        // Interleave curved locks with fine, single-triangle guard hairs.
+        // An independent sequence keeps the existing strand roots and LODs.
+        layer = (layer + 0.61803398875) % 1;
+        tuft = layer < Math.min(0.48, 0.35 * loft);
+      }
+      const corners = curly ? 7 : fringe || tuft ? 5 : 3;
       skin?.root(A, B, C, u, v, w, corners);
       for (const { attr, delta } of morphs) {
         lerp(point, attr, A, B, C, u, v, w);
@@ -441,7 +475,6 @@ function guardHairs(o, id, rand, mobile) {
         const t = uv.getY(A) * w + uv.getY(B) * u + uv.getY(C) * v;
         for (let k = 0; k < corners; k++) st.push(s, t);
       }
-      const { x, y, z } = root;
       const ripple = Math.sin(43 * x + 19 * z - 15 * y) * Math.sin(20 * y + 17 * z);
       const lock = Math.sin(79 * x + 54 * y - 63 * z + ripple * 2.7);
       const mantle = T.MathUtils.smoothstep(y, 0.12, 0.76);
@@ -456,9 +489,10 @@ function guardHairs(o, id, rand, mobile) {
         : tail ? (golden ? 0.74 + 1.55 * under : 0.94)
         : 0.45 + 0.38 * mantle + (golden ? 0.88 : 0.39) * bib + 1.17 * cuff;
       if (skin && pet) region *= 0.32 + 0.68 * smooth(y, 0.04, 0.18);
+      region += loft * (tuft ? 1.1 : 0.86);
       const l = length * region * (0.64 + 0.58 * rand() + 0.22 * ripple + 0.12 * lock);
       const width = (0.00136 + 0.00154 * rand()) * (mobile ? 1.32 : 1) *
-        (short ? 0.76 : fringe ? 1.44 : 1);
+        (tuft ? (short ? 1.35 : 2.08) : short ? (cat ? 0.96 : 0.76) : fringe ? 1.44 : 1);
       shaft.set(
         (rand() - 0.5) * 0.26 + 0.18 * ripple,
         (rand() - 0.5) * 0.26,
@@ -488,6 +522,11 @@ function guardHairs(o, id, rand, mobile) {
           shaft.z -= 0.46 * cuff;
         }
       }
+      if (cat && fan) {
+        // Sweep outward at the cheekbone, down and apart on the chest.
+        shaft.x += x * fan * 1.42;
+        shaft.y -= fan * (head ? 0.38 : 0.19);
+      }
       // Project onto the skin first, then lift by a *bounded* amount.
       // Otherwise almost-normal guide vectors produce stiff radial spikes.
       shaft.addScaledVector(nw, -shaft.dot(nw));
@@ -500,7 +539,8 @@ function guardHairs(o, id, rand, mobile) {
       curl.crossVectors(nw, shaft).normalize();
       // A spatially coherent bend gathers neighboring hairs into small locks.
       shaft.addScaledVector(curl, (short ? 0.06 : 0.18) * lock);
-      shaft.addScaledVector(nw, lift * (0.65 + 0.54 * rand())).normalize().multiplyScalar(l);
+      const rise = cat ? lift + cat.lift * Math.min(1, loft * 1.8) : lift;
+      shaft.addScaledVector(nw, rise * (0.65 + 0.54 * rand())).normalize().multiplyScalar(l);
       // The ribbon lies across the guide. Small independent rolls catch
       // light on the silhouette without leaving visible gaps at the roots.
       side.copy(curl).addScaledVector(nw, (rand() - 0.5) * 1.12).normalize().multiplyScalar(width);
@@ -509,11 +549,11 @@ function guardHairs(o, id, rand, mobile) {
       const triangles = phase < 9 ? base : phase < 16 ? middle : extra;
       phase = (phase + 9) % 20;
       const k = p.length / 3;
-      if (fringe) {
+      if (fringe || tuft) {
         arc.copy(root)
           .addScaledVector(shaft, 0.51)
           .addScaledVector(curl, (0.098 * lock + 0.057 * ripple) * l)
-          .addScaledVector(nw, 0.107 * l);
+          .addScaledVector(nw, (tuft && !short ? 0.19 : 0.107) * l);
         vertex(point.copy(root).sub(side), 0.78);
         vertex(point.copy(root).add(side), 0.82);
         vertex(point.copy(arc).addScaledVector(side, -0.67), 1.01);
@@ -648,9 +688,12 @@ const coatMap = `
     texture2D(map, groom.xz * vec2(.29,.66)*scale).g,
     texture2D(map, frontUV * vec2(.282,.79)*scale).g
   );
-  vec3 blend = vCoatBlend / max(.0001,dot(vCoatBlend,vec3(1.)));
+  // On pale cat flanks, favor the dominant grain. Multiple equally strong
+  // projections crossing the atlas fibers can look like woven cloth.
+  vec3 weights = mix(vCoatBlend, vCoatBlend*vCoatBlend, petCatCoat);
+  vec3 blend = weights / max(.0001,dot(weights,vec3(1.)));
   float undercoat = texture2D(map, vMapUv * .35).g - .857;
-  float grain = dot(mats,blend) - .857 + .44 * undercoat;
+  float grain = dot(mats,blend) - .857 + mix(.44,.16,petCatCoat) * undercoat;
   float ticking = petNoise(groom*vec3(68.,26.,57.)) - .5;
   float tickingWeight=mix(.199,.094,smoothstep(.87,1.32,scale));
   diffuseColor.rgb *= clamp(.94 + 3.16 * grain + tickingWeight*ticking, .39, 1.44);
@@ -807,6 +850,8 @@ function style(mat, kind, id) {
   const sleek = id === 12 && (coat || (kind === 'wisp' && mat.isMeshStandardMaterial));
   if (sleek) mat.roughness = 0.57;
   mat.userData.coatScale = coats[id]?.[2] ?? 1;
+  // Kitty's upright chest has a downward groom rather than a long saddle.
+  mat.userData.uprightCoat = id === 10;
   const texture =
     (coat ? treatment.coat : (treatment[kind] ?? '')) +
     (curly ? ringlets : '') +
@@ -865,6 +910,7 @@ function style(mat, kind, id) {
     }
     if (coat) {
       shader.uniforms.petCoatScale = { value: mat.userData.coatScale };
+      shader.uniforms.petCatCoat = { value: catCoats[id] ? 1 : 0 };
       shader.vertexShader =
         'varying vec3 vCoatBlend;\n' +
         shader.vertexShader.replace(
@@ -872,7 +918,7 @@ function style(mat, kind, id) {
           '#include <begin_vertex>\nvCoatBlend=normal*normal;',
         );
       shader.fragmentShader =
-        'uniform float petCoatScale; varying vec3 vCoatBlend;\n' +
+        'uniform float petCoatScale, petCatCoat; varying vec3 vCoatBlend;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', coatMap);
     }
     if (cutout)

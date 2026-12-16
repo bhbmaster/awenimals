@@ -8,7 +8,7 @@ const comb = /* glsl */ `
     float shoulder = smoothstep(.35, 1.07, position.y);
     float bibFlow = smoothstep(.22, .74, position.z);
     float sweep = shoulder * (1. - .86 * bibFlow);
-    vec3 flow = vec3(position.x * (.29 + .54 * bibFlow), -.83 + .65 * sweep, -.08 - .88 * sweep);
+    vec3 flow = vec3(position.x * (.29 + .54 * bibFlow), -.83 + .65 * sweep, -.08 - petSweep * sweep);
     vCoatFlow = normalMatrix * (mat3(skinMatrix) * flow);
   #else
     vCoatFlow = normalMatrix * vec3(position.x, position.y - .29, -.62);
@@ -53,8 +53,9 @@ export function addCoat(shader, material) {
   const mapped = material.name === 'fur' && shader.uniforms.petCoatScale;
   const scale = mapped?.value ?? material.userData.coatScale ?? 1;
   shader.uniforms.petSleekness = { value: Math.min(1, Math.max(0, (scale - .77) / .69)) };
+  shader.uniforms.petSweep = { value: material.userData.uprightCoat ? .09 : .88 };
   const varying = 'varying vec3 vCoatFlow;\n';
-  shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', comb);
+  shader.vertexShader = varying + 'uniform float petSweep;\n' + shader.vertexShader.replace('#include <skinnormal_vertex>', comb);
   shader.fragmentShader = varying + 'uniform float petSleekness;\n' +
     shader.fragmentShader.replace('/*COAT_FINISH*/',
       fibers.replace('COAT_RELIEF', mapped ? 'clamp(grain, -.15, .15)' : '0.'));

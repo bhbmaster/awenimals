@@ -7,20 +7,35 @@ import { Lighting } from '../src/lighting.js';
 import { dress, setCoatQuality } from '../src/surfaces.js';
 import { pets } from '../src/pets.js';
 
-for (const id of ['emmy', 'barkleigh', 'rumi', 'enzo', 'kabosu']) {
-  test(id + ' keeps nose landmarks and reuses coat buffers across graphics changes', async () => {
+const dogs = ['emmy', 'barkleigh', 'rumi', 'enzo', 'kabosu'];
+const cats = ['micky', 'winstony', 'bender', 'kitty', 'oatmeal', 'grumpy'];
+
+for (const id of [...dogs, ...cats]) {
+  test(id + ' keeps facial animation and reuses coat buffers across graphics changes', async () => {
     const file = readFileSync(new URL('../models/' + id + '.glb', import.meta.url));
     const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
     const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-    const nose = scene.getObjectByName('head-face').userData.nose;
-    assert.equal(nose.length, 4);
-    assert.ok(nose.every((v) => v > 0 && v < 627));
+    const face = scene.getObjectByName('head-face');
+    assert.ok(face.geometry.morphAttributes.position.length > 0);
+    if (dogs.includes(id)) {
+      const nose = face.userData.nose;
+      assert.equal(nose.length, 4);
+      assert.ok(nose.every((v) => v > 0 && v < 627));
+    }
     dress(scene, pets.findIndex((p) => p.id === id));
     const buffers = new Map();
     scene.traverse((o) => {
       if (o.geometry?.userData.coatCounts) buffers.set(o, o.geometry.index);
     });
     assert.ok(buffers.size);
+    if (cats.includes(id)) {
+      for (const name of ['head-face-wisps', 'Body-wisps']) {
+        const hair = scene.getObjectByName(name);
+        assert.ok(buffers.has(hair), name);
+        assert.equal(hair.material.userData.uprightCoat, id === 'kitty');
+        assert.ok(hair.geometry.attributes.position.array.every(Number.isFinite));
+      }
+    }
     const totals = ['max', 'low', 'medium', 'max'].map((quality) => {
       setCoatQuality(scene, quality);
       let count = 0;

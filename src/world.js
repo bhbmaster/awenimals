@@ -167,6 +167,9 @@ async function loadPet(p, unpack, coatReady) {
   // still use the roster profile. Strides use the actual displayed size.
   const size = pet.size * (pet.modelScale ?? 1);
   root.scale.setScalar(size);
+  // The dogs' leaner bodies use a smaller rig. Keep the original portrait,
+  // ears, and jaw together at their native size around the neck joint.
+  if (pet.modelScale) meshes.head.scale.multiplyScalar(1 / pet.modelScale);
   const rig = {
     pet,
     size,

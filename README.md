@@ -390,8 +390,8 @@ Thank you to the families, creators and keepers who shared these animals with th
 | Micky | In loving memory of [Kostia’s fearless cat](PETS.md#in-memory-of-micky). The biggest cat with the sweetest little meow. |
 | Enzo | Gabe’s golden retriever. His family photos inspired the soft eyes and the head tilt. |
 | Kitty Cat | Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). The game uses a new voice and original beat, with no samples from the video. |
-| Rumi | His family shared his photos and stories about wrestling his stuffy, playing with Dexter and begging to be picked up. |
-| Barkleigh | Her family photos and stories inspired her tan eyebrows, teal collar, double bark and love of squirrels. |
+| Rumi | Travis’s dog. His family shared his photos and stories about wrestling his stuffy, playing with Dexter and begging to be picked up. |
+| Barkleigh | Jeff’s dog. Her family photos and stories inspired her tan eyebrows, teal collar, double bark and love of squirrels. |
 | Honey Badger | [Randall’s narration](https://www.youtube.com/watch?v=4r7wHMg5Yjg) (strong language) and [the BBC’s footage of Stoffel](https://www.youtube.com/watch?v=c36UNSoJenI). The game has its own chant and music. |
 | Harambe | The western lowland silverback and his keepers at [Cincinnati Zoo’s Gorilla World](https://cincinnatizoo.org/new-rookie-silverback-in-gorilla-world-for-spring-training/). |
 | Punch | The young Japanese macaque, his plush orangutan and the keepers at [Ichikawa City Zoo](https://www.city.ichikawa.lg.jp/site/zoo/52657.html). |

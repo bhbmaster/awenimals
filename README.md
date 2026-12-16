@@ -6,6 +6,22 @@
 
 Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
+## Realism preview
+
+[Compare the original and revised models](https://bhbmaster.github.io/awenimals/realism/compare/) with a draggable divider. Switch between opening and close shots, or watch a match with one of the links below. The comparison frames use Max at 1440 × 810.
+
+| Screensaver | What to look for |
+| --- | --- |
+| [Barkleigh and Rumi at Spring · Max](https://bhbmaster.github.io/awenimals/realism/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max) | Look for the light on Barkleigh’s short coat beside Rumi’s curls. |
+| [Enzo and Kabosu on Treasure Island · Medium](https://bhbmaster.github.io/awenimals/realism/?m=screensaver&p1=enzo&p2=kabosu&arena=treasure-island&graphics=medium) | Watch how the ears and chest move as the dogs run. |
+| [Micky and Winstony at Spring · Low](https://bhbmaster.github.io/awenimals/realism/?m=screensaver&p1=micky&p2=winstony&arena=spring&graphics=low) | Check the paw placement and weight shifts on a lighter graphics setting. |
+
+To use the preview with any matchup in this README, change `/awenimals/` to `/awenimals/realism/`. Try `&graphics=max`, `&graphics=medium` or `&graphics=low` on a matchup URL. The original game stays at [its regular address](https://bhbmaster.github.io/awenimals/).
+
+The Blender edits use the pets’ photos as the primary reference. The [Golden Retriever Club](https://grca.org/about-grca/akc-breed-standard/) and [National Shiba Club](https://www.shibas.org/newstand/judge.html) provide additional landmarks for chest depth, leg length and proportions. Dog model scale is separate from combat size, so the visual changes preserve attack reach and match balance.
+
+The coat shader uses [directional strand highlights](https://shaderwrangler.com/publications/hairsketch/) and approximates light scattering at the tips, informed by [UC San Diego’s fur research](https://today.ucsd.edu/story/fur_real_scientists_improve_computer_rendering_of_animal_fur). Max reuses the arena shadow projection to cast soft shadows across the pets with [filtered depth comparisons](https://developer.nvidia.com/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-11-shadow-map-antialiasing). Medium and Low draw fewer strands and simpler shadows. Changing quality during a match reuses the coat geometry.
+
 ![Micky and Kabosu on the fighter selection screen](preview/roster.jpg)
 
 **For Micky.** The biggest cat had the smallest, sweetest meow. Even a big dog couldn’t shake him out of his loaf. Pick Micky, hold guard, and listen for his long purr when he wins.
@@ -65,8 +81,6 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
 
 ## Share a matchup
-
-**Realism branch preview** · [Open the preview](https://bhbmaster.github.io/awenimals/realism/) or [watch Barkleigh and Rumi at Spring](https://bhbmaster.github.io/awenimals/realism/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max). Use `/awenimals/realism/` in place of `/awenimals/` in any of the links below to try the experimental build.
 
 Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
 

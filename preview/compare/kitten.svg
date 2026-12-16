@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Awenimals</title>
+  <path fill="#ffca12" stroke="#0a0909" stroke-width="3" stroke-linejoin="miter" d="M3 37 8 30 11 5 27 18 38 18 60 4 60 17 56 14 51 20 58 18 56 30 61 37 52 42 58 42 49 48 54 48 34 60 10 48 15 48 6 43 13 43Z"/>
+  <path fill="#0a0909" d="m12 28 17 11q-12 6-14-7zm44 0L38 39q12 6 14-7zM30 44h8l-4 4zM13 26l1-8 3 5z"/>
+  <path fill="#ffca12" d="M20 35l2.6 1.5v2q-1.4 1.6-2.6-.4zM46 35l-2.6 1.5v2q1.4 1.6 2.6-.4z"/>
+</svg>

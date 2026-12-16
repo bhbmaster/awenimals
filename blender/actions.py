@@ -31,6 +31,34 @@ def solve(shoulder, goal, pole, upper, lower):
     return elbow, shoulder + axis * min(diff.length, dist + 0.022)
 
 
+# Travel per stride (match world.js), stance fraction, paw clearance,
+# vertical excursion. Enzo reaches long and low, Barkleigh tracks close
+# to the ground, Rumi prances and Kabosu has a compact springy trot.
+TROTS = {
+    3: (1.34, 0.464, 0.132, 0.033),
+    9: (1.53, 0.485, 0.123, 0.027),
+    11: (1.38, 0.428, 0.166, 0.045),
+    12: (1.53, 0.476, 0.111, 0.024),
+}
+
+
+def footfall(t, sign, front, cat_walk, stance):
+    """Sample touchdown, loaded stance, toe-off and recovery in stride time."""
+    # A walking cat sets down a hind paw a quarter cycle ahead of the
+    # ipsilateral forepaw. Trotting pairs touch down on opposite diagonals.
+    delay = (0.25 if cat_walk else 0.5) if front else 0
+    cycle = (t - delay + (0.5 if sign > 0 else 0)) % 1
+    if cycle <= stance:
+        return stance * 0.5 - cycle, 0, 0, 0
+    swing = (cycle - stance) / (1 - stance)
+    # Hermite recovery. Velocity matches the ground at both ends, so a
+    # paw continues back after toe-off, then reaches through before planting.
+    travel = swing * swing * (3 - 2 * swing) - cycle + stance * 0.5
+    arch = sin(pi * swing) ** 1.4
+    early = cos(pi * swing)
+    return travel, arch * (1 + 0.26 * early), arch * (1 + early), arch * (1 - early)
+
+
 def sample(body, clip, t):
     k = body.k
     if k in SPECIES:
@@ -54,6 +82,8 @@ def sample(body, clip, t):
         hit = wind = sweep = 0.0
     stride = 1.0 if clip == "stride" else 1.26 if clip == "dash" else 0.0
     phase = t * 2 * pi
+    travelling = clip in ("stride", "dash") and not (em or pen or hip)
+    cat_walk = travelling and not dog and clip == "stride"
     yaw = pitch = roll = side = fwd = chestUp = hipUp = loaf = reach = liftPaw = swat = flap = tip = 0.0
     nod = 0.0
     both = False
@@ -70,13 +100,46 @@ def sample(body, clip, t):
             loaf = 0.069 + 0.032 * sin(phase)
         if k == 1:
             pitch = 0.032 * sin(phase)
+        if k in (3, 9):
+            # Enzo leans into a greeting with his chin tipped up, while
+            # Kabosu settles over a back paw and holds her sideways glance.
+            lean = ramp(0.04, 0.33, t) * (1 - ramp(0.51, 0.975, t))
+            side = (0.034 if k == 9 else -0.024) * lean
+            fwd = (0.041 if k == 9 else -0.018) * lean
+            chestUp -= (0.027 if k == 9 else 0.009) * lean
+            hipUp = 0.009 * sin(phase - 0.75)
+            roll += side
+            nod = -0.041 * lean + 0.016 * sin(phase - 0.41)
+            yaw = (0.047 if k == 9 else -0.086) * lean
         if k == 7:
             roll = 0.074 * sin(phase)
             flap = 0.13 + 0.11 * sin(phase)
         if k == 6:
             yaw = 0.046 * sin(phase)
             nod = 0.053 * cos(phase)
-    if stride:
+    if travelling:
+        distance, stance, clearance, bob = TROTS.get(k, (1.18, 0.604, 0.111, 0.023))
+        if clip == "dash":
+            distance *= 1.28
+            stance = 0.327 if k == 11 else 0.348
+            clearance *= 1.19
+            bob = 0.052
+        # At the trot both girdles sink into the supporting diagonal
+        # and spring up through suspension. A walking cat vaults over
+        # each planted limb instead, opposing the rise of hip and rib.
+        compression = 2 * (phase - pi * stance)
+        hipUp = -0.038 + (bob if cat_walk else -bob) * cos(compression + 0.18)
+        chestUp = -0.071 - bob * cos(compression - 0.13)
+        side = 0.021 * sin(phase)
+        yaw = -0.071 * cos(phase + 0.19)
+        roll = -0.034 * sin(phase)
+        pitch = 0.053 + 0.027 * sin(compression)
+        fwd = 0.045
+        if clip == "dash":
+            pitch += 0.055
+            chestUp -= 0.059
+            fwd += 0.065
+    elif stride:
         # Forward drive alternates with a compression at each diagonal footfall.
         side = (0.064 if pen else 0.025) * sin(phase)
         hipUp = -(0.052 if pen else 0.036) * cos(phase * 2)
@@ -468,9 +531,7 @@ def sample(body, clip, t):
             chestUp = 0.021 * cos(phase * 2 - 0.41)
             hipUp = 0.016 * sin(phase * 3)
         elif stride:
-            hipUp += 0.028 * cos(phase * 2 - 0.82)
-            chestUp += 0.038 * cos(phase * 2 - 0.23)
-            nod = -0.056 + 0.048 * sin(phase * 2)
+            nod = -0.056 + 0.023 * sin(phase * 2)
         elif clip in ("guard", "nap"):
             chestUp = -0.064 * scoop
             pitch = 0.124 * scoop
@@ -686,7 +747,10 @@ def sample(body, clip, t):
         head = V((0, 1.381 + h + lift_head, 0.361 + look_fwd))
         setbone("nape", head, euler(nod + pitch + 0.077, yaw * 0.38, roll))
     else:
-        if stride and not em and not pen:
+        if travelling:
+            rear.z += 0.017 * sin(compression + 0.21)
+            fore.z -= 0.014 * sin(compression)
+        elif stride and not em and not pen:
             # Fore and hind girdles yaw oppositely. The shorter reach under the
             # planted shoulder keeps the scapula moving rather than the neck.
             rear += V((0.028 * sin(phase + 0.85), -0.039, 0.042 * sin(phase * 2)))
@@ -709,10 +773,28 @@ def sample(body, clip, t):
         target = W.copy()
         arc = 0.0
         strideLift = 0.0
-        if stride:
-            # Walking cats touch down with the hind paw just before the
-            # forepaw on the same side. Faster gaits move toward a trot.
-            delay = pi if pen or em or clip == "dash" or dog else pi * 0.537
+        if travelling:
+            # As the shoulders take more of the weight, allow a slightly
+            # earlier push-off at the rear. Match the game's side-on travel
+            # at the 1.076 radian three-quarter body angle.
+            step, arc, curl, extend = footfall(
+                t, s, front, cat_walk, stance if front else stance - 0.024
+            )
+            target.z += step * distance / sin(1.076)
+            if front:
+                # Follow the forward lean into a dash. This also leaves
+                # room for the gathered hind paw under short-backed dogs.
+                target.z += fwd * 0.68
+            target.y += arc * clearance * (1 if front else 1.07)
+            target.x -= s * arc * (0.025 if dog else 0.012)
+            # Swing the shoulder blade forward as the forearm unfolds.
+            # Toes trail the rising wrist, then straighten ahead of contact.
+            S.z += step * distance * (0.345 if front else 0.183)
+            S.y += 0.023 * arc - 0.022
+            strideLift = -0.74 * curl + 0.43 * extend if front else 0.79 * curl
+        elif stride:
+            # Leave the two-legged shuffle and special attack beats intact.
+            delay = pi if pen or em or dog else pi * 0.537
             angle = phase + (0 if s < 0 else pi) - (delay if front else 0)
             if pen or em:
                 angle += 0.4
@@ -725,13 +807,13 @@ def sample(body, clip, t):
             rollBack = (
                 1.0 - 2.0 * (part - flight) / support if part >= flight else -cos(pi * part / flight)
             )
-            span = 0.207 if em else 0.184 if pen else 0.388 if k == 12 else 0.354 if dog else 0.367
+            span = 0.207 if em else 0.184 if pen else 0.354 if dog else 0.367
             target.z += rollBack * stride * span
             target.y += arc * (0.105 if hip or pen else 0.139 if front else 0.153)
             target.x -= s * arc * (0.036 if dog else 0.013)
             S.z += (0.105 if front else 0.074) * rollBack
             S.y += 0.029 * arc - 0.022
-        rot = -arc * 0.35
+        rot = 0.289 * curl - 0.094 * extend if travelling else -arc * 0.35
         if front:
             swipe = both or s == lead
             amount = liftPaw if swipe else 0
@@ -767,9 +849,7 @@ def sample(body, clip, t):
             target = W + V((s * (0.068 if front else 0.157), 0, 0.59 if front else -0.36)) * scoop
             rot = 0.03 * scoop
         if k == 11:
-            if stride:
-                target.y += 0.056 * arc
-            elif clip == "dexter" and not front:
+            if clip == "dexter" and not front:
                 target.y += 0.187 * pounce
                 target.z -= 0.146 * pounce
                 rot -= 0.274 * pounce
@@ -850,13 +930,19 @@ def sample(body, clip, t):
             -0.145 * lift * u if looping else 0,
         )
         if k == 9:
-            wag = 0.802 * sin(phase * 2 - 0.83 * u) * (1 if looping else sweep)
+            # A feathered retriever tail follows the pelvis while trotting.
+            # Save the quicker, broad sweep for his standing greeting.
+            wag = 0.288 * sin(phase - 1.24 * u) if travelling else (
+                0.802 * sin(phase * 2 - 0.83 * u) * (1 if looping else sweep)
+            )
             q = euler(
                 0.136 * sin(phase - u) * u + 0.157 * hit, wag * (0.53 + 0.47 * u), 0.04 * sin(phase)
             )
         if k == 11:
             # A fast wag travels from root to tip, slowing as Rumi settles.
-            energy = 1 if looping else 0.19 * sweep if clip in ("nap", "lasers") else sweep
+            energy = 0.52 if travelling else 1
+            if not looping:
+                energy = 0.19 * sweep if clip in ("nap", "lasers") else sweep
             wag = sin(phase * (3 if clip == "idle" else 2 if not stride else 1) - 1.16 * u)
             q = euler(
                 (0.32 + 0.116 * sin(phase * 2 - u)) * energy,
@@ -867,7 +953,7 @@ def sample(body, clip, t):
             # Keep the tail's natural upward hook when she's alert. The tip
             # follows the croup, trailing low as she stretches into a run.
             wag = sin(phase * (2 if clip in ("idle", "hug") else 1) - 1.49 * u)
-            wag *= 0.65 if looping else 0.88 * sweep
+            wag *= 0.367 if travelling else 0.65 if looping else 0.88 * sweep
             carry = -0.283 * stride - 0.861 * loaf + 0.094 * hit
             q = euler(carry, wag * (0.57 + 0.43 * u), -0.308 * wag * u)
         if fold > 0:

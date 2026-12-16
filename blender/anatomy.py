@@ -23,6 +23,27 @@ def ramp(start, end, x):
     return t * t * (3.0 - 2.0 * t)
 
 
+def close_diagonal_contacts(field, step):
+    # Surface nets assigns one vertex to each active cell. A checkerboard of
+    # signs on a shared cell face would give the same edge four incident
+    # polygons. At narrow hock creases and between toes, join the diagonal
+    # contacts by moving the nearest exterior sample just inside the coat.
+    for _ in range(4):
+        changed = False
+        for axis in range(3):
+            f = np.moveaxis(field, axis, 0)
+            inside = f < 0
+            a, b = inside[:, :-1, :-1], inside[:, 1:, :-1]
+            c, d = inside[:, 1:, 1:], inside[:, :-1, 1:]
+            for i, j, k in np.argwhere((a == c) & (b == d) & (a != b)):
+                corners = f[i, j:j + 2, k:k + 2]
+                exterior = np.where(corners >= 0, corners, np.inf)
+                corners[np.unravel_index(exterior.argmin(), (2, 2))] = -0.1 * step
+                changed = True
+        if not changed:
+            break
+
+
 def curl_fleece(mesh, points, colors):
     # Tufts in the skinned mesh give Rumi a wavy silhouette even when the
     # renderer hides individual guard hairs. Warp the ridges around each leg.
@@ -104,7 +125,7 @@ def coat(k, points):
     if k == 11:
         # The single apricot patch starts on top of the croup and fades into
         # white fleece a short way down the tail, with an uneven feathered edge.
-        saddle = (x / 0.128) ** 2 + ((z + 0.701) / 0.192) ** 2
+        saddle = (x / 0.128) ** 2 + ((z + 0.607) / 0.176) ** 2
         paint("fffdf9", ramp(0.5, 0.96, y + edge) * 0.58)
         paint("faf8f1", ramp(0.26, 0.095, y + edge) * 0.67)
         paint("dba978", 0.87 * ramp(1.4, 0.38, saddle + 12 * edge) * ramp(0.78, 0.94, y + edge))
@@ -235,9 +256,9 @@ class Skeleton:
             self.muscle("rib", (0, 1.063, 0.023), (0.414, 0.452, 0.384))
             self.bridge("rib", (0, 0.982, 0.042), self.neck + V((0, 0.18, 0.02)), 0.317)
         elif self.emmy:
-            self.muscle("pelvis", (0, 0.526, -0.118), (0.167, 0.226, 0.18), 0.05)
-            self.muscle("lumbar", (0, 0.722, -0.048), (0.155, 0.258, 0.169), 0.41)
-            self.muscle("rib", (0, 0.887, 0.057), (0.196, 0.277, 0.21), 0.38)
+            self.muscle("pelvis", (0, 0.526, -0.118), (0.154, 0.226, 0.167), 0.05)
+            self.muscle("lumbar", (0, 0.722, -0.048), (0.141, 0.258, 0.152), 0.41)
+            self.muscle("rib", (0, 0.887, 0.057), (0.175, 0.277, 0.192), 0.38)
             self.bridge("rib", (0, 0.975, 0.064), self.neck + V((0, 0.139, 0.003)), 0.144)
         elif not self.hip:
             trunk(self)
@@ -266,9 +287,9 @@ class Skeleton:
             for front in [True, False]:
                 side = s * B * (0.696 if front else 0.712)
                 if self.emmy and front:
-                    self.bone("arm" + l, (s * 0.137, 0.922, 0.15))
-                    self.bridge("arm" + l, (s * 0.157, 0.958, 0.166), (s * 0.172, 0.826, 0.234), 0.047)
-                    self.bridge("arm" + l, (s * 0.172, 0.82, 0.236), (s * 0.141, 0.859, 0.258), 0.041)
+                    self.bone("arm" + l, (s * 0.126, 0.922, 0.141))
+                    self.bridge("arm" + l, (s * 0.138, 0.958, 0.146), (s * 0.157, 0.826, 0.217), 0.047)
+                    self.bridge("arm" + l, (s * 0.157, 0.82, 0.219), (s * 0.129, 0.859, 0.241), 0.041)
                     continue
                 if self.bird and front:
                     self.bone("arm" + l, (s * 0.35, 1.112, 0.027))
@@ -474,6 +495,8 @@ class Skeleton:
             )
             parts.append((group, f, scale, R))
         field = np.maximum(field, -(lo[1] + np.arange(shape[1]) * step)[None, :, None] + 0.002)
+        if self.dog or self.emmy:
+            close_diagonal_contacts(field, step)
         inside = field < 0
         idx = np.full(shape, -1, np.int32)
         sums = np.zeros((*shape, 3), np.float32)

@@ -17,7 +17,7 @@ export function drawRally(fx, p, t) {
   const age = active ? RALLY_SECONDS - p.rallyTime : 0;
   const flare = active ? 1 - smooth(age / 0.42) : 0;
   const alpha = active ? smooth(p.rallyTime / 0.52) : charge * 0.75;
-  const scale = p.pet.size;
+  const scale = p.pet.size * (p.pet.modelScale ?? 1);
   const upright = ['emmy', 'pesto', 'kitty'].includes(p.pet.id);
   const x = p.x - p.dir * scale * (upright ? 0.06 : 0.27);
   const y = p.y + 0.045;

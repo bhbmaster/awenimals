@@ -10,23 +10,23 @@ PROFILES = [
     (0.201, 1.136, 0.672, 1.535, 0.841),
     (0.203, 0.689, 0.140, 1.200, 0.216),
     (0.277, 0.813, 0.623, 1.159, 0.762),
-    (0.301, 0.952, 0.674, 1.372, 0.801),
+    (0.271, 0.952, 0.570, 1.372, 0.801),
     (0.319, 0.692, 0.552, 1.064, 0.673),
     (0.254, 0.847, 0.607, 1.189, 0.735),
     (0.445, 0.708, 0.569, 1.013, 0.714),
     (0.489, 0.742, 0.180, 1.414, 0.128),
     (0.326, 0.851, 0.694, 1.219, 0.817),
-    (0.341, 1.008, 0.755, 1.428, 0.885),
+    (0.302, 1.008, 0.633, 1.428, 0.885),
     (0.317, 0.61, 0.24, 1.618, 0.165),
-    (0.249, 0.848, 0.578, 1.239, 0.683),
-    (0.271, 1.021, 0.701, 1.407, 0.828),
+    (0.220, 0.848, 0.500, 1.239, 0.683),
+    (0.243, 1.021, 0.610, 1.407, 0.828),
     (0.304, 0.676, 0.654, 0.804, 0.839),
     (0.416, 1.29, 0.573, 1.505, 0.65),
     (0.235, 0.655, 0.265, 1.27, 0.269),
 ]
 PAW = [
-    0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083,
-    0.073, 0.086, 0.072, 0.064, 0.067, 0.084, 0.115, 0.056,
+    0.054, 0.046, 0.068, 0.068, 0.073, 0.063, 0.139, 0.083,
+    0.073, 0.079, 0.072, 0.060, 0.067, 0.084, 0.115, 0.056,
 ]
 
 # Independent species supply the muscle volumes, coat and pose sampler.
@@ -37,36 +37,63 @@ def species(k):
     return import_module(SPECIES[k])
 
 
-def barkleigh_trunk(b):
-    # A deep brisket slopes up into a short tucked waist. The shoulder blades
-    # have a separate weight from the chest so they slide with her stride.
-    b.muscle("pelvis", (0, 1.003, -0.585), (0.24, 0.258, 0.342), -0.094)
-    b.muscle("lumbar", (0, 1.054, -0.203), (0.206, 0.223, 0.592), 0.041)
-    b.muscle("lumbar", (0, 0.992, -0.006), (0.222, 0.255, 0.582), 0.213)
-    b.muscle("rib", (0, 0.977, 0.269), (0.271, 0.339, 0.526), 0.143)
-    b.muscle("rib", (0, 0.953, 0.493), (0.236, 0.343, 0.323), 0.224)
-    b.muscle("rib", (0, 0.863, 0.589), (0.173, 0.229, 0.245), 0.256)
-    # A smooth, narrowing neck gives the collar a continuous contact surface.
-    b.bridge("rib", (0, 1.081, 0.279), (0, 1.315, 0.602), 0.195, 0.931)
-    b.bridge("nape", (0, 1.003, 0.472), (0, 1.381, 0.768), 0.209, 0.973, 0.864)
-    b.bridge("nape", (0, 1.063, 0.638), (0, 1.329, 0.829), 0.152, 1.018)
+def dog_trunk(b):
+    # Dog-specific landmarks keep the sternum close to elbow height. Separate
+    # the chest depth from the width, so a leaner dog still has a deep breast.
+    # The Shiba's egg-shaped rib cage tapers more quickly than the retriever's.
+    # The last two values are the underside of the brisket and the loin.
+    chest, waist, brisket, tuck = {
+        3: (0.269, 0.194, 0.635, 0.790),    # Kabosu
+        9: (0.301, 0.233, 0.645, 0.768),    # Enzo
+        11: (0.213, 0.152, 0.518, 0.662),  # Rumi, before fleece
+        12: (0.240, 0.171, 0.641, 0.836),  # Barkleigh
+    }[b.k]
+    H, L, B = b.H, b.length, b.radius
+    back = H + B * 1.01
+
+    # A short flat loin slopes into the croup. Ellipsoids overlap along the
+    # spine, but leave a hollow directly in front of the stifle.
+    b.muscle("pelvis", (0, H - 0.014, -0.86 * L), (0.865 * B, 0.942 * B, 0.497 * L), -0.129)
+    b.muscle("lumbar", (0, back - waist, -0.29 * L), (waist, waist, 0.89 * L), 0.043)
+    b.muscle("lumbar", (0, (back + tuck) / 2, -0.056 * L),
+             (waist * 1.055, (back - tuck) / 2, 0.82 * L), 0.179)
+    depth = (back - brisket) / 2
+    b.muscle("rib", (0, back - depth + 0.018, 0.421 * L),
+             (chest, depth * 0.934, 0.839 * L), 0.139)
+    b.muscle("rib", (0, back - depth, 0.767 * L),
+             (0.808 * chest, depth, 0.464 * L), 0.214)
+    b.muscle("rib", (0, brisket + 0.615 * depth, 0.876 * L),
+             (0.593 * chest, depth * 0.599, 0.349 * L), 0.272)
+
+    # Run the nape from the shoulder up behind the skull. Give the throat a
+    # separate taper, leaving clearance under the jaw in a three-quarter view.
+    ruff = {3: 0.190, 9: 0.201, 11: 0.145, 12: 0.171}[b.k]
+    b.bridge("rib", (0, H + 0.097, 0.35 * L), b.neck + V((0, 0.095, -0.094)),
+             ruff, 0.939, 0.770)
+    b.bridge("nape", (0, H + 0.031, 0.718 * L), b.neck + V((0, 0.122, -0.019)),
+             ruff, 1.016, 0.752)
+    b.bridge("nape", (0, H - 0.053, 0.976 * L), b.neck + V((0, 0.027, 0.043)),
+             ruff * 0.776, 1.013)
+    if b.k in (9, 11):
+        # Extra feathering along Enzo's brisket and the top of Rumi's bib.
+        b.bridge("rib", (0, brisket + depth * 0.41, 0.910 * L),
+                 b.neck + V((0, -0.038, -0.082)), B * 0.636, 0.932, 0.631)
     for sign, label in ((-1, "L"), (1, "R")):
-        b.bridge(
-            "arm" + label, (sign * 0.145, 1.229, 0.319), (sign * 0.191, 0.961, 0.603),
-            0.123, 0.759, 0.769,
-        )
+        scap = (sign * B * 0.509, H + 0.794 * B, L * 0.385)
+        shoulder = (sign * B * 0.668, H - 0.043, L * 0.883)
+        b.bridge("arm" + label, scap, shoulder, 0.432 * B, 0.728, 0.816)
 
 
 def trunk(b):
     k, B, H, L = b.k, b.radius, b.H, b.length
-    if k == 12:
-        return barkleigh_trunk(b)
+    if b.dog:
+        return dog_trunk(b)
     # Keep the top line of the spine continuous, with a narrower loin behind
     # the floating ribs, a sternum below the shoulder and a supple throat.
     hip = b.origin["pelvis"]
     fore = b.origin["rib"]
     withers = fore.y
-    tuck = 0.078 if b.dog else 0.045 if k in (0, 5) else 0.012
+    tuck = 0.045 if k in (0, 5) else 0.012
     b.muscle("pelvis", hip + V((0, 0.009, -0.018)), (0.91 * B, 1.018 * B, 0.505 * L), -0.074)
     b.muscle("lumbar", (0, H + 0.046, -0.248 * L), (0.817 * B, 0.828 * B, 0.861 * L), 0.072)
     b.muscle("lumbar", (0, H - 0.024 + tuck, -0.088 * L), (0.89 * B, 0.965 * B, 0.922 * L), 0.137)
@@ -80,17 +107,6 @@ def trunk(b):
         "nape", (0, withers + 0.055, L * 0.793), b.neck + V((0, 0.164, 0.012)), 0.681 * B, 1.047, 0.78
     )
     b.bridge("nape", (0, withers + 0.04, L * 0.923), b.neck + V((0, 0.046, 0.13)), 0.56 * B, 1.039)
-    if k == 11:
-        # Rumi's high, narrow waist meets a fuller bib below the leash clip.
-        b.muscle("rib", (0, withers - 0.052, L * 0.832), (0.198, 0.272, 0.216), 0.17)
-        b.bridge("rib", (0, withers - 0.178, L * 0.83), b.neck, 0.158, 0.947)
-    if k == 9:
-        # A broad retriever breast with a longer, tapered ruff, accentuated
-        # by a second layer of fine golden hair in the render groom.
-        b.muscle("rib", (0, withers - 0.055, L * 0.817), (0.299, 0.368, 0.293), 0.205)
-        b.bridge(
-            "rib", (0, withers + 0.026, L * 0.538), b.neck + V((0, 0.091, 0.019)), 0.267, 1.0, 0.924
-        )
     # Two moving shoulder blades slide backward over the outer ribs.
     for sign, label in ((-1, "L"), (1, "R")):
         scap = (sign * B * 0.577, withers + 0.79 * B, L * 0.437)
@@ -107,17 +123,22 @@ def limb(b, front, sign, label):
         e = V((sign * 0.13, 0.367, 0.061))
         h = V((sign * 0.124, 0.166, -0.068))
         p = V((sign * 0.125, 0.081, 0.012))
-    elif b.k == 12 and front:
-        # Long, nearly vertical forearms and short sloping pasterns.
-        a = V((sign * 0.187, 1.052, 0.577))
-        e = V((sign * 0.198, 0.633, 0.475))
-        h = V((sign * 0.183, 0.214, 0.526))
-        p = V((sign * 0.184, 0.086, 0.577))
-    elif b.k == 12:
-        a = V((sign * 0.178, 1.078, -0.599))
-        e = V((sign * 0.189, 0.578, -0.433))
-        h = V((sign * 0.174, 0.287, -0.784))
-        p = V((sign * 0.173, 0.091, -0.714))
+    elif b.dog and front:
+        # The elbow sits behind the shoulder and above a nearly vertical
+        # radius. Short sloping pasterns place the pads ahead of the carpus.
+        x = sign * B * (0.713 if b.k == 12 else 0.677)
+        a = V((x, H + 0.036, L * 0.893))
+        e = V((x * 1.030, H * 0.643, L * 0.690))
+        h = V((x * 0.964, H * 0.202, L * 0.732))
+        p = V((x * 0.966, R * 1.204, L * 0.822))
+    elif b.dog:
+        # Keep a pronounced bend at the stifle. The hock stands just
+        # behind the paw, including when the rear haunch flexes.
+        x = sign * B * 0.668
+        a = V((x, H + 0.048, -L * 0.858))
+        e = V((x * 1.092, H * 0.571, -L * 0.518))
+        h = V((x * 0.974, H * 0.298, -L * 1.162))
+        p = V((x * 0.976, R * 1.241, -L * 1.103))
     elif front:
         x = sign * B * 0.679
         a = V((x, rib.y + 0.062, L * 0.783))
@@ -137,6 +158,10 @@ def limb(b, front, sign, label):
     b.chains.append((front, sign, arm, mid, end))
     b.ankles[end] = flex
     upper = 1.57 if front else 1.948
+    if b.dog or b.emmy:
+        # Hindquarters are broad at the pelvis and thin below the knee.
+        # Only the proximal half of the leg carries most of the bulk.
+        upper = 1.472 if front else 1.713
     b.bridge(arm, a + V((0, 0.049, -0.012)), e, R * upper, 0.895, 0.865)
     if front:
         b.muscle(arm, a + V((0, -0.088, 0.036)), (R * 1.47, R * 2.38, R * 1.478), 0.218)
@@ -146,7 +171,9 @@ def limb(b, front, sign, label):
     else:
         # The haunch is broad at the top and narrows above the hock. The
         # gaskin and metatarsal each rotate about their own joint.
-        if b.k == 0:
+        if b.dog or b.emmy:
+            b.muscle(arm, a.lerp(e, 0.342), (R * 1.661, R * 3.41, R * 2.312), -0.334)
+        elif b.k == 0:
             b.muscle(arm, a.lerp(e, 0.399), (R * 2.236, R * 4.08, R * 2.739), -0.386)
         else:
             b.muscle(arm, a.lerp(e, 0.36), (R * 1.972, R * 3.224, R * 2.409), -0.318)
@@ -154,6 +181,13 @@ def limb(b, front, sign, label):
         b.bridge(mid, e, h, R * 1.074, 0.878, 1.02)
         b.bridge(mid, e + V((0, 0.063, 0)), e.lerp(h, 0.71), R * 1.199, 0.871)
         b.muscle(flex, h, (R * 0.834, R * 1.024, R * 0.851))
+    if b.dog or b.emmy:
+        # The flared ends of the radius/tibia and the heel should be
+        # legible through the coat without a pinched joint at the hock.
+        b.muscle(mid, e, (R * 0.946, R * 1.102, R * 1.179))
+        if not front:
+            b.muscle(flex, h + V((0, R * 0.396, -R * 0.305)),
+                     (0.655 * R, 0.965 * R, 0.709 * R), -0.325)
     b.bridge(flex, h, p, R * 0.79, 0.937, 1.075)
     b.muscle(flex, p + V((0, 0.012, 0.011)), (R * 0.872, R * 1.16, R * 0.94))
     b.muscle(end, p + V((0, -p.y + R * 0.863, 0.041)), (R * 1.16, R * 0.818, R * 1.36), -0.05)

@@ -242,7 +242,7 @@ heads = [
         312,
         22,
         461,
-        [0, 99, 133, 151, 156, 151, 140, 123, 105, 90, 0],
+        [0, 99, 133, 151, 156, 151, 140, 124, 108, 95, 0],
         (311, 365),
         (230, 188, 392, 188),
         0.00233,
@@ -323,6 +323,28 @@ ears = [
 ]
 
 
+# Nose center and radii in the same atlas space as the eye and lip controls.
+# The browser uses these landmarks to vary the roughness of the nose leather.
+NOSES = {
+    1: (318, 350, 39, 29),
+    3: (414, 377, 42, 35),
+    9: (311, 365, 53, 42),
+    11: (315, 384, 38, 30),
+    12: (313, 395, 62, 46),
+}
+
+# Projected height, skull depth, jaw advance, bridge reach and half-width.
+# The portraits look down on long muzzles, especially Enzo's. Recover the
+# three-quarter silhouette by moving some of that length into depth.
+CANINE = {
+    1: (0.97, 0.95, 0.18, 0.063, 77),
+    3: (0.98, 0.91, 0.162, 0.096, 112),
+    9: (0.912, 1.02, 0.324, 0.107, 103),
+    11: (0.92, 0.99, 0.183, 0.064, 122),
+    12: (0.90, 1.08, 0.314, 0.113, 103),
+}
+
+
 def build(k):
     global mats, orig, geo, uvcoords
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -341,7 +363,10 @@ def build(k):
     badger = k == 13
     gorilla = k == 14
     macaque = k == 15
-    dog = k in (3, 9, 11, 12)
+    dog = k in CANINE
+    if dog:
+        height, skull_depth, jaw_lead, bridge, span = CANINE[k]
+        nx, ny, rx, ry = NOSES[k]
     cx, top, bottom, widths, (mx, my), eyes, unit = heads[k]
     cy = (top + bottom) / 2
     scale = [
@@ -362,18 +387,7 @@ def build(k):
 
     def mapface(o, p):
         u = p.x / unit + cx
-        v2 = cy - (p.y - Y) / unit
-        if rumi and o == head and p.z < Z:
-            # Sample the white crown behind the temples. A straight projection
-            # through the skull would give the back of the head a second face.
-            blend = sat((Z - p.z) / 0.076)
-            v2 += ((top + 80) + (v2 - cy) * 0.17 - v2) * blend
-            u += (cx - u) * sat((Z - p.z - 0.066) / 0.108) * 0.54
-        if barkleigh and o == head and p.z < Z:
-            # Carry dark hairs around the nape, keeping the tan brows on the front.
-            blend = sat((Z - p.z) / 0.086)
-            u += (cx - u) * blend * 0.73
-            v2 += (97 + (v2 - cy) * 0.074 - v2) * blend
+        v2 = cy - (p.y - Y) / (unit * (height if dog else 1))
         if badger and p.z < Z:
             # The pale mantle continues from the crown over the nape.
             blend = sat((Z - p.z) / 0.103)
@@ -398,11 +412,39 @@ def build(k):
         ii = min(9, int(j))
         frac = j - ii
         w = widths[ii] * (1 - frac) + widths[ii + 1] * frac
+        if dog and 0 < ii < 9:
+            # Hermite tangents meet the rounded crown and chin without a ridge.
+            start = (widths[ii + 1] - widths[ii - 1]) / 2
+            end = (widths[ii + 2] - widths[ii]) / 2
+            w += frac * (1 - frac) * ((1 - frac) * start - frac * end
+                                      + (2 * frac - 1) * (widths[ii + 1] - widths[ii]))
         if ii == 0:
             w = widths[1] * sqrt(frac)
         if ii == 9:
             w = widths[9] * sqrt(1 - frac)
         return w
+
+    def face_color(a, b, p):
+        if not dog:
+            return mapface(head, p)
+        # Paint from the undeformed rings. The chin comes forward farther
+        # than the back of the forehead, so depth alone cannot decide which
+        # vertices carry the eyes and lips. Roll the back onto the crown.
+        rear = sat(-cos(a) * 2.7)
+        u = cx + sin(a) * face_width(b)
+        h = bottom - (bottom - top) * b
+        # As the rings narrow under the chin, roll the side texture
+        # out past the eyes before sampling the unbroken crown.
+        temple = face_width(0.6) * 0.92
+        edge = cx + (1 if u > cx else -1) * temple
+        u += (edge - u) * sat(-cos(a) * 4.8) * sat((h - eyes[1] + 13) / 95)
+        h += (top + 60 + (h - cy) * 0.07 - h) * rear
+        u += (cx - u) * sat(-cos(a) * 2.1 - 0.74) * 0.65
+        uvcoords.setdefault(head, []).append((u / 627, 1 - h / 627))
+        return color("ffffff")
+
+    def face_y(h):
+        return Y + (cy - h) * unit * (height if dog else 1)
 
     def ring(a, b):
         w = face_width(b)
@@ -414,6 +456,56 @@ def build(k):
 
         def mound(x, y, w, h2):
             return exp(-(((u - x) / w) ** 2) - ((h - y) / h2) ** 2)
+
+        if dog:
+            # The line from the stop (between the eyes) to the nose is
+            # straighter in a retriever than in a short-faced Chihuahua.
+            stop = (eyes[1] + eyes[3]) / 2
+            along = sat((h - stop) / (bottom - stop))
+            depth = skull_depth * w * unit * cos(a) + jaw_lead * along ** 1.85
+            # The nasal plane slopes toward the chin, above a receding lip.
+            fade = min(1, w / span) * front
+            depth += (0.60 * bridge * mound(nx, ny - 36, span * 1.33, 52)
+                      + 0.012 * mound(nx, ny, rx * 1.13, ry * 1.1)
+                      + 0.045 * mound(nx, ny + 63, span * 1.11, 46)) * fade
+            # Kabosu's source is a turned portrait. Bring the underlying
+            # snout back towards the midline without moving the pupils in UV.
+            if k == 3:
+                depth += 0.06 * mound(nx, ny + 4, 136, 89) * fade
+            muzzle = bridge * mound(nx, ny - 4, span, 59 if k == 1 else 90)
+            muzzle += 0.32 * bridge * mound(nx, ny + 41, span * 1.19, 65)
+            # Broad stop, eyelids over shallow sockets, paired flews and
+            # recessed nostrils within a rounded, raised nasal plane.
+            for x, y in (eyes[:2], eyes[2:]):
+                muzzle += 0.027 * mound(x, y - 37, 58, 36)
+                muzzle -= 0.015 * mound(x, y, 56, 34)
+                muzzle += 0.023 * mound(x, y, 28, 23)
+                muzzle += 0.023 * mound(x, y + 52, 49, 52)
+            muzzle += 0.031 * mound(nx, ny - 4, rx * 1.18, ry)
+            for d in (-1, 1):
+                muzzle += 0.037 * mound(nx + d * span * 0.54, ny + 26, span * 0.52, 37)
+                muzzle -= 0.012 * mound(nx + d * rx * 0.52, ny + ry * 0.21, rx * 0.25, ry * 0.28)
+            if k == 9:
+                # Enzo's dark nose sits just ahead of the pale lower lips.
+                # Ease the drop from the nose to the chin so the mouth
+                # stays on the front of the face as he opens his jaw.
+                muzzle -= 0.042 * mound(nx, ny + 37, 74, 29)
+                muzzle += 0.018 * mound(nx, ny - 3, 62, 31)
+                muzzle += 0.036 * mound(nx, ny + 71, 77, 22)
+            depth += muzzle * fade
+            x = (u - cx) * unit
+            if k == 3:
+                x -= unit * (46 + 74 * along) * min(1, w / 147) * front**1.3
+            if rumi:
+                # Broken curls along the crown and cheek silhouette.
+                wave = 0.0042 * sin(a * 14 + b * 23) + 0.0024 * sin(a * 27 - b * 35)
+                wave *= min(1, w / 65) * (1 - front**4)
+                depth += wave * cos(a)
+                x += wave * sin(a)
+            # Lift the nasal plane to leave room for the mouth below it.
+            nasal_rise = {9: 0.018, 12: 0.046}.get(k, 0.015)
+            lift = nasal_rise * mound(nx, ny - 13, span * 1.3, 88)
+            return v((x, face_y(h) + lift * fade, Z + depth))
 
         if k < 12:
             width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99, 108][k]
@@ -428,48 +520,8 @@ def build(k):
             relief += 0.039 * mound(mx, my + 87, 71, 42)
         if hip:
             relief += 0.086 * mound(mx, my + 111, 167, 64)
-        if k == 9:
-            # Stop, long nasal bridge, fleshy pads and the crease under the nose.
-            depth *= 1.12
-            relief += mound(312, 287, 89, 118) * 0.103
-            relief += mound(312, 396, 119, 67) * 0.089
-            for d in [-1, 1]:
-                relief += mound(312 + d * 57, 392, 47, 50) * 0.067
-                relief += mound(312 + d * 81, 154, 63, 36) * 0.031
-                relief += mound(312 + d * 81, 191, 43, 33) * 0.024
         if k == 0:
             relief += 0.106 * mound(mx, my - 5, 179, 119) + 0.072 * mound(mx, my + 55, 113, 53)
-        if rumi:
-            # A high rounded brow behind the dark eyes, a shallow stop and a
-            # shorter, broad, bearded muzzle. Keep cheek locks off the nose.
-            depth *= 1.16
-            relief += 0.054 * mound(mx, my - 57, 59, 105)
-            relief += 0.067 * mound(mx, my + 65, 103, 71)
-            for x, y in (eyes[:2], eyes[2:]):
-                relief += 0.036 * mound(x, y - 37, 65, 31)
-                relief += 0.019 * mound(x, y, 28, 24)
-            for d in (-1, 1):
-                relief += 0.055 * mound(mx + 56 * d, my + 11, 55, 65)
-            # Broken curls along the cheek and crown silhouette, in addition
-            # to the fine guard hairs laid down by the browser's coat shader.
-            wave = (0.0042 * sin(a * 14 + b * 23) + 0.0024 * sin(a * 27 - b * 35))
-            wave *= min(1, w / 65) * (1 - front**4)
-            depth += wave * cos(a)
-            u += wave * sin(a) / unit
-        if barkleigh:
-            # Shift the entire jaw ring forward, including the lower lip.
-            # The muzzle narrows gradually between the temples and nose.
-            reach = sat((h - 234) / (bottom - 234))
-            depth = depth * 1.21 + 0.32 * reach**2.3
-            relief = 0.084 * mound(mx, my - 11, 78, 70)
-            relief += 0.12 * mound(mx, my - 59, 91, 98)
-            relief += 0.068 * mound(mx, my + 30, 98, 115)
-            for d in (-1, 1):
-                relief += 0.019 * mound(cx + 102 * d, 195, 37, 34)
-                relief += 0.039 * mound(cx + 79 * d, 140, 52, 33)
-                relief += 0.032 * mound(cx + 103 * d, 279, 54, 66)
-                relief += 0.041 * mound(mx + 56 * d, my + 16, 41, 54)
-            relief *= sat((bottom - h) / 72) ** 0.7
         if badger:
             # A flat silver cap over a wedge-shaped skull. The tiny external
             # ear folds sit flush with the cheeks.
@@ -515,11 +567,11 @@ def build(k):
             ((u - cx) * unit, Y + (cy - h) * unit, Z + depth + scale * relief * min(1.0, front * 3))
         )
 
-    surface(head, ring, lambda a, b, p: mapface(head, p), "face", 96, 64)
+    surface(head, ring, face_color, "face", 112 if dog else 96, 72 if dog else 64)
     if ears[k]:
         for d, label, idx in [(-1, "L", 0), (1, "R", 1)]:
             bx, by, ax, ay, tx, ty = ears[k][idx]
-            origin = ((bx - cx) * unit, Y + (cy - by) * unit, Z - 0.043)
+            origin = ((bx - cx) * unit, face_y(by), Z - 0.043)
             ear = joint("ear" + label, origin, head)
 
             def pinna(a, b):
@@ -532,7 +584,7 @@ def build(k):
                     z = Z + 0.027 + 0.069 * cos(a) * bulge
                     z -= 0.05 * max(0, cos(a)) ** 6 * sin(pi * b) ** 3
                     z -= d * (u - ax) * 0.00056
-                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                    return v(((u - cx) * unit, face_y(h), z))
                 if barkleigh:
                     # Rolled rose ears. Each section runs across the fold
                     # from the temple out to the softly drooping tip.
@@ -548,31 +600,33 @@ def build(k):
                     curl = exp(-((b - 0.37) / 0.215) ** 2)
                     z = Z - 0.045 + 0.092 * bulge * cos(a)
                     z += bulge * (0.033 * d * sin(a) - 0.051 * curl * max(0, cos(a)) ** 7)
-                    z += 0.042 * sin(b * pi * 1.95)
-                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                    z += 0.042 * sin(b * pi * 1.95) - 0.026 * b**2
+                    # One rose ear is folded a little more deeply.
+                    return v(((u - cx) * unit, face_y(h) - b**2 * (0.031 - d * 0.014), z))
                 if rumi:
                     # The folded ears flare out past the cheek before curling
                     # inward at their tips. Lift the fringe on the outside.
                     t = 1 - b
                     bulge = sin(pi * t) ** 0.51
-                    width = (61 + 8 * t) * bulge
+                    width = (60 + 7 * t) * bulge
                     h = by + (ty - by) * t - d * width * sin(a) * 0.13
                     u = bx * (1 - t) + tx * t + (ax - (bx + tx) / 2) * bulge
                     u += width * sin(a)
-                    z = Z + 0.024 + 0.051 * t + 0.093 * bulge * cos(a)
+                    z = Z + 0.008 + 0.050 * t + 0.078 * bulge * cos(a)
                     z += bulge * (0.013 * sin(3 * a - 2 * t) + 0.006 * sin(7 * a + 5 * t))
-                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                    return v(((u - cx) * unit, face_y(h), z))
                 if k == 9:
                     # Round pendent ears with a fold at the crown and a broad
                     # soft bell. The flap pivots independently of the skull.
+                    b = 1 - b
                     shape = sin(pi * b) ** 0.448
                     h = by + (ty - by) * b
-                    r = (56 + 18 * b) * shape
-                    u = cx + d * (134 + 62 * sin(pi * b * 0.799)) + r * sin(a)
+                    r = (57 + 13 * b) * shape
+                    u = cx + d * (123 + 43 * sin(pi * b * 0.81)) + r * sin(a)
                     h += d * r * sin(a) * 0.082
-                    z = Z + 0.029 + 0.058 * b + 0.122 * shape * cos(a)
-                    z += 0.019 * sin(a * 3 + 2 * b) * shape + 0.006 * sin(a * 8 - 4 * b)
-                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                    z = Z - 0.038 + 0.095 * b + 0.098 * shape * cos(a)
+                    z += shape * (0.019 * sin(a * 3 + 2 * b) + 0.006 * sin(a * 8 - 4 * b))
+                    return v(((u - cx) * unit, face_y(h), z))
                 b = b**0.87
 
                 def q(a, c, e):
@@ -594,7 +648,14 @@ def build(k):
                     - 0.032 * b
                     + unit * r * (0.38 * cos(a) - 0.31 * max(0, cos(a)) ** 6)
                 )
-                return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                if k == 1:
+                    # The large ears rise out of a narrower base.
+                    u -= x * 0.53 * (1 - b)**3
+                    h -= 0.17 * x * d * (1 - b)
+                if k == 3:
+                    # A Shiba's pricked ears tip forward with shallow cups.
+                    z += 0.112 * b + 0.015 * b * d
+                return v(((u - cx) * unit, face_y(h), z))
 
             surface(ear, pinna, lambda a, b, p: mapface(ear, p), "face", 34, 26)
     def landmark(x, y):
@@ -605,7 +666,7 @@ def build(k):
 
     # Pivots are used by the real-time expression rig.
     for i, l in [(0, "L"), (2, "R")]:
-        if k >= 11:
+        if dog or k >= 11:
             anchor = landmark(eyes[i], eyes[i + 1])
         else:
             anchor = ((eyes[i] - cx) * unit, Y + (cy - eyes[i + 1]) * unit, Z + R * 0.79)
@@ -620,7 +681,7 @@ def build(k):
         (324, 413, 145, 0.108),
         (332, 291, 31, 0.019),
         (349, 456, 65, 0.074),
-        (311, 425, 86, 0.097),
+        (311, 424, 76, 0.086),
         (329, 423, 68, 0.077),
         (314, 434, 57, 0.064),
         (314, 465, 64, 0.089),
@@ -628,7 +689,7 @@ def build(k):
         (318, 466, 69, 0.092),
         (321, 448, 47, 0.059),
     ][k]
-    jaw_anchor = landmark(lipX, lipY) if k >= 11 else (
+    jaw_anchor = landmark(lipX, lipY) if dog or k >= 11 else (
         (mx - cx) * unit, Y + (cy - my - 20) * unit, Z + R * 0.72
     )
     joint("jaw", jaw_anchor, head)
@@ -663,13 +724,27 @@ def build(k):
                     for s in steps
                 ]
                 tube(head, pts, [0.00084 * (1 - s * 0.92) for s in steps], "a9947d", "silk", 5)
-    if k in [0, 2, 4, 5, 3, 8, 10]:
+    if dog:
+        # Root vibrissae on the actual lip pads, even on the turned Shiba.
+        for side in (-1, 1):
+            for i in range(5):
+                root = landmark(nx + side * (rx + 9 + i), ny + i * 5)
+                steps = [j / 8 for j in range(9)]
+                length = 0.096 + 0.035 * sin(2 * i) + (0.048 if k in (3, 9, 12) else 0)
+                points = [
+                    root + v((length * side * t, (0.048 - i * 0.017) * t - 0.025 * t * t,
+                              0.044 * t - 0.096 * t * t))
+                    for t in steps
+                ]
+                tint = "958679" if k in (3, 12) else "dfcbb4"
+                tube(head, points, [0.00083 * (1 - t * 0.94) for t in steps], tint, "silk", 5)
+    if k in [0, 2, 4, 5, 8, 10]:
         for sign in [-1, 1]:
             for j in range(7):
                 a = (mx - cx) * unit + sign * scale * (0.049 + random.random() * 0.02)
                 h = Y + (cy - my) * unit - 0.005 * j
                 z = Z + R + [0.018, 0, -0.003, 0.028, -0.012, 0.006, 0, 0, 0.018, 0, 0.018][k]
-                length = scale * ((0.22 if dog else 0.392) + random.random() * 0.167)
+                length = scale * (0.392 + random.random() * 0.167)
                 points = []
                 radii = []
                 for curve in range(10):
@@ -701,6 +776,8 @@ def build(k):
     # The lip landmarks are local pixels in the face atlas before packing.
     skull = bpy.data.objects["head-face"]
     skull["lips"] = [lipX, lipY, mouthWidth]
+    if dog:
+        skull["nose"] = list(NOSES[k])
     skull.shape_key_add(name="Basis")
     jaw = skull.shape_key_add(name="JawOpen")
     for item, uv in zip(jaw.data, uvcoords[head]):
@@ -711,6 +788,13 @@ def build(k):
         a = sat((h + 15) / 31)
         swing = mask * exp(-((x / width) ** 2)) * a * a * (3 - 2 * a)
         cavity = mask * exp(-((x / (mouthWidth * 0.8)) ** 2) - (h / 15) ** 2)
+        if dog:
+            # The jaw's pole shares a position but has separate UVs around
+            # the rear seam. Keep all copies together when the mouth opens.
+            chin = (cy - bottom) * unit * height + 0.17
+            cap = sat((chin + 0.042 - item.co.z) / 0.042)
+            swing += (0.83 - swing) * cap
+            cavity *= 1 - cap
         item.co.z -= depth * swing
         item.co.y += depth * (0.31 * swing + 0.21 * cavity)
     body.attach(head, "nape")

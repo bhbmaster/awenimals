@@ -66,6 +66,8 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 ## Share a matchup
 
+**Realism branch preview** · [Open the preview](https://bhbmaster.github.io/awenimals/realism/) or [watch Barkleigh and Rumi at Spring](https://bhbmaster.github.io/awenimals/realism/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max). Use `/awenimals/realism/` in place of `/awenimals/` in any of the links below to try the experimental build.
+
 Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
 
 ```text
@@ -87,6 +89,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 
 - **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
 - **Arena** (`arena`) accepts a name or number in order from 1 to 8. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert` or `zoo`. Omit it for a random arena in a direct match.
+- **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
 

@@ -5,7 +5,12 @@ export const presets = [
 ];
 const key = 'awenimals.graphics';
 
-export function loadGraphics() {
+export function loadGraphics(requested) {
+  // A shared link sets the initial preset without changing the device preference.
+  const value = requested?.trim().toLowerCase();
+  const override = value === 'best' ? presets[0] : presets.find((p) => p.id === value);
+  if (override) return override;
+
   try {
     const id = localStorage.getItem(key);
     return presets.find((p) => p.id === id) || presets[0];

@@ -198,7 +198,7 @@ function soundIcon() {
   $('sound').title = muted ? 'Turn on sound' : 'Mute sound';
 }
 const coarse = matchMedia('(pointer: coarse)');
-let graphics = loadGraphics();
+let graphics = loadGraphics(query.get('graphics'));
 const layoutStyle = $('layout');
 const normalCSS = layoutStyle.textContent;
 let rotatedCSS, manual = false, board = viewport();

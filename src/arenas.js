@@ -266,8 +266,7 @@ function studio(group, seed) {
     return rug;
   }
   function particles(mode, n) {
-    const petals = mode === 'petals',
-      rain = mode === 'rain';
+    const petals = mode === 'petals';
     const map = paint(32, 32, (c) => {
       if (petals) {
         c.beginPath();
@@ -281,11 +280,11 @@ function studio(group, seed) {
     const g = new THREE.PlaneGeometry(1, 1);
     const m = new THREE.MeshBasicMaterial({
       map,
-      color: petals ? '#ffbacb' : rain ? '#9bceff' : '#ffdf90',
+      color: petals ? '#ffbacb' : '#ffdf90',
       side: THREE.DoubleSide,
       transparent: true,
       depthWrite: false,
-      opacity: petals ? 0.9 : rain ? 0.28 : 0.8,
+      opacity: petals ? 0.9 : 0.8,
       blending: petals ? THREE.NormalBlending : THREE.AdditiveBlending,
     });
     const points = new THREE.InstancedMesh(g, m, n);
@@ -309,10 +308,6 @@ function studio(group, seed) {
             z,
           );
           o.scale.setScalar(0.087 * s);
-        } else if (rain) {
-          o.rotation.z = -0.21;
-          o.position.set(x + ((0.18 * (y + 8 * t * s)) % 1.08), 6 - ((y + 8 * t * s) % 6), z);
-          o.scale.set(0.013, 0.32 * s, 1);
         } else {
           o.position.set(x + 0.37 * sin(0.6 * t + p), y + 0.23 * sin(t + p), z);
           o.scale.setScalar((0.024 + 0.018 * sin(1.25 * t + p)) * s);
@@ -587,7 +582,6 @@ function neon(s) {
       line(c, '#bdceee', 2, -1080, y + 26, 1080, y + 26);
     }
   }, 18);
-  s.particles('rain', 300);
   return ['#140e31', new THREE.FogExp2('#533678', 0.046)];
 }
 

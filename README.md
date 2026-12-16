@@ -123,6 +123,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 
 - **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
 - **Arena** (`arena`) accepts a name or number in order from 1 to 9. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert`, `zoo` or `volcano`. Omit it for a random arena in a direct match.
+- **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
@@ -151,9 +152,11 @@ Tap the arena picture or name to see all nine previews. Pick a picture to play t
 
 ### Weather and arena effects
 
-Watch the reeds bend in the wind at [Saratoga Springs](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&arena=spring) as rain clouds change the light. Look for lightning and a passing funnel cloud. To skip lightning and thunder, turn on **Reduce Motion** on your device.
+Watch Micky and Kabosu at Spring under [clear skies](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=clear), in [light showers](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=rain) or during [a storm with distant thunder](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=storm).
 
-Try a heavy landing on the basalt at [Volcano](https://bhbmaster.github.io/awenimals/?m=solo&p1=harambe&arena=volcano) to kick up embers above the lava. Pets leave paw prints in the Desert and scatter petals at Sakura Steps. Weather and scenery have no effect on movement or damage.
+Unless you pin the weather, each outdoor battle gets one forecast for all its rounds. A rematch or new battle draws again. Spring has a **40%** chance of staying clear throughout the battle. Other outdoor arenas have a **30%** chance.
+
+Spring and [Desert](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=badger&arena=desert&weather=storm) storms bring funnel clouds. In the Desert, wind kicks up sand instead of rain. Couch Kingdom is indoors with no weather effects. [Volcano](https://bhbmaster.github.io/awenimals/?m=solo&p1=harambe&arena=volcano&weather=storm) glows in any weather. Weather never changes movement or damage. Turn on **Reduce Motion** on your device to skip lightning and thunder.
 
 ### Graphics
 

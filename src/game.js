@@ -1255,7 +1255,7 @@ async function start(drop = false) {
     battle = new Battle();
     match = newRound();
     $('world').hidden = false;
-    await world.start(match, stage, transition);
+    await world.start(match, stage, transition, query.get('weather'));
     $('bars').innerHTML = match.players
       .map(
         (p, i) =>

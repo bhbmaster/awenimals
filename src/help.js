@@ -102,8 +102,8 @@ export function modeGuide(current) {
       ${modeIcon(mode)}<div><strong>${modeNames[mode]}</strong>${mode === current ? '<small>Selected</small>' : ''}
         <p>${modeTips[mode]}</p></div></section>`).join('')}
     <section><strong>Arenas &amp; weather</strong>
-      <p>Land a heavy hit to scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. At Spring in Saratoga Springs, gusts bend the reeds as rain, lightning and a distant tornado roll in.</p>
-      <p>Weather, eruptions and scenery never affect the fight. Turn on Reduce Motion on your device to skip lightning and thunder.</p></section>
+      <p>Scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. Each outdoor battle gets one forecast for all rounds. Rematches draw again unless your link sets the weather.</p>
+      <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>
     <section><strong>Transitions</strong>
       <p>Next rival and tournament advances pick a random exit. Screensaver cycles through all seven in order. Watch for the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
       <p>The clock waits for both pets to land. Rematch and Retry floor skip the transition.</p></section>

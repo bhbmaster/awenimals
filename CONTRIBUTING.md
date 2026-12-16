@@ -130,6 +130,8 @@ The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning
 
 For changes to the score, run `node --test tests/audio.test.js`. Switch themes with **N**, preview another one from Pause, and verify that **Music / Off** still lets you hear the pets.
 
+For [weather](src/weather.js), run `node --test tests/weather.test.js tests/arenaaudio.test.js tests/launch.test.js`. Try `?m=watch&arena=spring&weather=storm` locally. Reload to check the timing, then try `rain` and `clear`. Only storms should bring thunder. With **Reduce Motion** on, expect no lightning or thunder. Remove `weather` and check that rounds share a forecast. Rematches draw again and can repeat the same forecast.
+
 For changes to [controls](src/inputs.js), [motion inputs](src/motions.js), [match modes](src/modes.js), [share links](src/launch.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/motions.test.js tests/arts.test.js tests/modes.test.js tests/versus.test.js tests/saverPace.test.js tests/launch.test.js tests/food.test.js`.
 
 Check the result in play before sharing it.

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Soundtrack } from '../src/audio.js';
-import { weatherAt } from '../src/weather.js';
+import { rollWeather, weatherAt } from '../src/weather.js';
 
 // Inspect the Web Audio schedule, keeping time under test control. Leaving
 // music off here also checks that it is independent of arena sound effects.
-function arena() {
+function arena(stage = 8) {
   const s = new Soundtrack({});
   const notes = [];
   s.choice = 'off';
@@ -29,7 +29,7 @@ function arena() {
     for (const f of [pitch].flat()) assert.ok(f > 0 && f < 22050);
     notes.push({ bus, at, wave, pitch, length, level, pan });
   };
-  s.startBattle(8);
+  s.startBattle(stage);
   return { s, notes };
 }
 
@@ -62,30 +62,43 @@ test('Play Fetch pans toward the shooter and uses the returning pet’s instrume
   assert.equal(new Set(returns).size, 2);
 });
 
-test('weather plays one roll per delayed thunder pulse and one rumble per eruption', () => {
+test('thunder follows each flash once and never replaces the volcano rumble', () => {
   for (const fps of [15, 144]) {
-    const run = (stage, reduced = false) => {
-      const { s, notes } = arena();
+    const run = (stage, kind, reduced = false) => {
+      const { s, notes } = arena(stage);
+      const forecast = rollWeather(stage, kind);
       const state = {};
       for (let frame = 0; frame < fps * 26; frame++) {
         const t = frame / fps;
         s.ctx.currentTime = t;
-        s.weather(weatherAt(stage, t, reduced, state));
+        s.weather(weatherAt(stage, t, reduced, state, forecast));
       }
       return notes;
     };
-    const spring = run(4);
-    const rolls = spring.filter((n) => n.pitch[0] === 1530);
-    assert.equal(rolls.length, 2);
-    for (const [index, flash] of [6.8, 17.9].entries()) {
-      assert.ok(Math.abs(rolls[index].at - flash - 1.1) < 1 / fps + 0.004);
+    const thunder = (notes) => notes.filter((n) => n.pitch[0] === 1530);
+    for (const stage of [4, 8]) {
+      const storm = run(stage, 'storm');
+      const rolls = thunder(storm);
+      assert.equal(rolls.length, 2);
+      for (const [index, flash] of [6.8, 17.9].entries()) {
+        assert.ok(Math.abs(rolls[index].at - flash - 1.1) < 1 / fps + 0.004);
+      }
+      assert.equal(new Set(storm.map((n) => n.bus)).size, 1);
+      assert.equal(thunder(run(stage, 'rain')).length, 0);
+      assert.equal(thunder(run(stage, 'storm', true)).length, 0);
     }
-    assert.equal(new Set(spring.map((n) => n.bus)).size, 1);
-    assert.equal(run(4, true).length, 0);
-    assert.equal(run(2).length, 0);
-    const volcano = run(8);
+    assert.equal(run(4, 'storm', true).length, 0);
+    assert.equal(run(2, 'storm').length, 0);
+    // Isolate the four notes per eruption from the wind and thunder, then
+    // check that the exact same rumble and crackles survive a storm.
+    const volcano = run(8, 'clear');
     assert.equal(volcano.filter((n) => n.at < 13).length, 4);
     assert.equal(volcano.filter((n) => n.at >= 13).length, 4);
+    const tones = new Set(volcano.map((n) => n.pitch[0]));
+    const eruption = (notes) => notes
+      .filter((n) => tones.has(n.pitch[0]))
+      .map((n) => [n.at, n.pitch]);
+    assert.deepEqual(eruption(run(8, 'storm')), eruption(volcano));
   }
 });
 

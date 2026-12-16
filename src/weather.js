@@ -6,37 +6,73 @@ import { eruptionAt } from './volcano.js';
 const { sin } = Math;
 const step = T.MathUtils.smoothstep;
 const pulse = (x, a, b, c, d) => step(x, a, b) * (1 - step(x, c, d));
-// Seconds between fronts, intensity, precipitation, distant electrical activity.
+// Seconds between fronts, intensity and precipitation. A dry outdoor stage
+// gets blowing sand instead of rain. Couch Kingdom has no outdoor climate.
 const climates = [
-  [42, .77, .86, true],  // neon roofs
-  [55, .43, .39, false], // shrine
-  [45, .28, 0, false],   // inside the house
-  [48, .95, .89, true],  // coast
-  [47, 1, 1, true],      // Wasatch foothills
-  [56, .76, .81, true],  // bay
-  [40, .84, 0, false],   // dunes
-  [53, .65, .83, false], // forest
-  [47, 0, 0, false],     // volcanic vent
+  [42, .77, .86],  // neon roofs
+  [55, .43, .39],  // shrine
+  null,            // inside the house
+  [48, .95, .89],  // coast
+  [47, 1, 1],      // Wasatch foothills
+  [56, .76, .81],  // bay
+  [40, .84, 0],    // dunes
+  [53, .65, .83],  // forest
+  [47, .54, .68],  // volcanic vent
 ];
 
-export function weatherAt(stage, t, reduced = false, out = {}) {
-  const [period, strength, rainfall, electric] = climates[stage] ?? climates[8];
-  const phase = t % period;
+// Draw once at match start, independently of CPU decisions and food drops.
+// A pinned link always uses the same timing for screenshots and replays.
+function weatherRandom() {
+  return globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+}
+
+export function rollWeather(stage, request, random = weatherRandom) {
+  const climate = climates[stage];
+  const period = climate?.[0] ?? 1;
+  const pinned = ['clear', 'rain', 'storm'].includes(request);
+  let kind = climate ? request : 'clear';
+  if (climate && !pinned) {
+    const roll = random();
+    kind = roll < (stage === 4 ? .4 : .3) ? 'clear' : roll < .65 ? 'rain' : 'storm';
+  }
+  if (kind === 'clear') return { kind, delay: 0, scale: 0, period };
+  const scale = kind === 'rain' ? .52 : 1;
+  return pinned ? { kind, delay: 0, scale, period } : {
+    kind, delay: random() * 5 - 1, scale: scale * (.8 + .2 * random()),
+    period: period + random() * 8 - 4,
+  };
+}
+
+// Sampling a clock is deterministic. Real matches supply their saved roll.
+const storms = climates.map((_, stage) => rollWeather(stage, 'storm'));
+export function weatherAt(stage, t, reduced = false, out = {}, forecast = storms[stage]) {
+  const climate = climates[stage];
+  if (!climate || forecast.kind === 'clear') {
+    out.phase = out.cycle = out.storm = out.wind = out.rain = 0;
+    out.flash = out.thunder = out.dust = out.tornado = 0;
+    out.eruption = stage === 8 ? eruptionAt(t) : 0;
+    return out;
+  }
+  const { period, delay, scale, kind } = forecast;
+  const strength = climate[1] * scale;
+  const rainfall = climate[2] * scale;
+  const elapsed = Math.max(0, t - delay);
+  const phase = elapsed % period;
   const shower = pulse(phase, 3.1, 8, 20, 27);
   const wind = .12 + .1 * sin(1.55 * t) + .06 * sin(.51 * t);
   const gust = pulse(phase, 1, 4, 21, 29) * (.5 + .5 * sin(1.67 * t + sin(.937 * t))) ** 2;
   // Give each discharge a single soft peak, then delay the thunder. No strobes.
   const since = phase - (phase < 12 ? 6.8 : 17.9);
-  const active = electric && !reduced;
+  const active = rainfall > 0 && kind === 'storm' && !reduced;
+  out.cycle = Math.floor(elapsed / period);
   out.phase = phase;
   out.storm = strength * pulse(phase, .65, 6.4, 20, 29.8) * (reduced ? .32 : 1);
   out.rain = reduced ? 0 : rainfall * shower;
-  out.wind = stage === 2 || stage === 8 || reduced ? 0
-    : T.MathUtils.clamp(wind + strength * (.18 * shower + .66 * gust), 0, 1);
+  out.wind = reduced ? 0 : T.MathUtils.clamp(scale * wind + strength * (.18 * shower + .66 * gust), 0, 1);
   out.flash = active ? pulse(since, 0, .105, .17, .69) : 0;
   out.thunder = active ? pulse(since, 1.1, 1.21, 1.35, 2.9) : 0;
   out.dust = stage === 6 ? out.storm : 0;
-  out.tornado = !reduced && (stage === 4 || stage === 6)
+  out.tornado = kind === 'storm' && !reduced && (stage === 4 || stage === 6)
     ? pulse(phase, 6.8, 10.4, 17.8, 21.9) : 0;
   out.eruption = stage === 8 ? eruptionAt(t) : 0;
   return out;
@@ -265,6 +301,8 @@ function bindScenery(group, uniforms) {
       restore.push(() => m.color.copy(start).multiply(uniforms.daylight.value));
     } else if (m.isShaderMaterial) {
       m.uniforms.daylight = uniforms.daylight;
+      // Volcano shades the rock before adding lava, which emits its own light.
+      if (m.fragmentShader.includes('uniform vec3 daylight;')) return;
       m.fragmentShader = 'uniform vec3 daylight;\n' + m.fragmentShader.replace(
         '#include <colorspace_fragment>',
         'gl_FragColor.rgb*=daylight;\n#include <colorspace_fragment>',
@@ -285,8 +323,9 @@ function bindScenery(group, uniforms) {
 }
 
 export class Weather {
-  constructor(group, stage, lights, quality = 'max') {
+  constructor(group, stage, lights, quality = 'max', requested = null) {
     this.stage = stage;
+    this.forecast = rollWeather(stage, requested);
     this.state = {};
     this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
     const u = this.uniforms = {
@@ -300,9 +339,13 @@ export class Weather {
     this.sky = lights.uniforms.petSky.value;
     this.baseSun = this.sun.clone();
     this.baseSky = this.sky.clone();
-    this.repaint = stage === 8 ? [] : bindScenery(group, u);
-    if (climates[stage]?.[3] || stage === 6) group.add(this.front = front(stage, u));
-    if (climates[stage]?.[2]) group.add(this.rain = rain(u));
+    // Clear battles keep the original scenery and need no extra GPU layers.
+    this.repaint = [];
+    if (this.forecast.kind !== 'clear') {
+      this.repaint = bindScenery(group, u);
+      group.add(this.front = front(stage, u));
+      if (climates[stage][2]) group.add(this.rain = rain(u));
+    }
     this.setQuality(quality);
     this.update(0);
   }
@@ -314,7 +357,7 @@ export class Weather {
 
   update(t) {
     const { stage, uniforms: u } = this;
-    const w = weatherAt(stage, t, this.motion?.matches, this.state);
+    const w = weatherAt(stage, t, this.motion?.matches, this.state, this.forecast);
     u.weatherTime.value = w.phase;
     u.elapsed.value = t;
     u.crosswind.value = w.wind;
@@ -326,7 +369,7 @@ export class Weather {
       const seeds = this.motion?.matches ? 0 : this.seedCount;
       u.seedCount.value = seeds;
       // Carry the displacement through the wrap at the end of a front.
-      u.travel.value = .53 * t + 11 * (Math.floor(t / climates[stage][0]) + step(w.phase, 1, 23));
+      u.travel.value = .53 * t + 11 * (w.cycle + step(w.phase, 1, 23));
       this.rain.geometry.instanceCount = w.rain > .005 ? this.dropCount : seeds;
       this.rain.visible = this.rain.geometry.instanceCount > 0;
     }

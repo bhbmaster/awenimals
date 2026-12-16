@@ -1044,7 +1044,7 @@ export class World {
     this.clear();
     this.r.setSize(1, 1, false);
   }
-  async start(match, stage, transition = null) {
+  async start(match, stage, transition = null, weather = null) {
     this.clear();
     const scene = (this.scene = new T.Scene()),
       camera = (this.cam = new T.PerspectiveCamera(32, 1, 0.06, 91));
@@ -1065,7 +1065,9 @@ export class World {
     scene.fog = this.stage.fog;
     this.stageIndex = stage;
     this.lights = new Lighting(scene, camera, stage, this.r, this.quality.id);
-    this.weather = new Weather(this.stage.group, stage, this.lights, this.quality.id);
+    // Rounds share this scene and its forecast. A new opponent or rematch
+    // builds a fresh scene, so no weather state leaks into the next bout.
+    this.weather = new Weather(this.stage.group, stage, this.lights, this.quality.id, weather);
     this.scenery = new Scenery(this.stage.group, stage, this.quality.id);
     this.focus = new Focus(this.r, scene, camera, this.quality.id);
     this.fx = new Effects(scene);

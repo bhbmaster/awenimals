@@ -67,6 +67,7 @@ const common = /* glsl */ `
 
 const sky = common + /* glsl */ `
   uniform sampler2D summit;
+  uniform vec3 daylight;
   void main() {
     // Track camera pitch on a jump. Sideways motion has much less parallax
     // at the summit than it does on the nearby lava channel.
@@ -93,7 +94,10 @@ const sky = common + /* glsl */ `
     float mist = 1.-smoothstep(.23,.58,q.y);
     color += vec3(.054,.035,.078)*mist*(.8+.4*steam.y);
     color += vec3(.014,.011,.04)*smoothstep(.4,.92,q.y);
-    gl_FragColor=vec4(color,1.);
+    // The storm shades the cone and sky. The plume and lava cascades
+    // emit their own light, even under heavy cloud cover.
+    float hot = smoothstep(.07,.26,color.r);
+    gl_FragColor=vec4(color*mix(daylight,vec3(1.),hot),1.);
     #include <colorspace_fragment>
   }`;
 
@@ -122,6 +126,7 @@ const channel = common + /* glsl */ `
   }`;
 
 const basalt = common + /* glsl */ `
+  uniform vec3 daylight;
   void main() {
     vec2 p = site.xz;
     vec2 grit = noiseAt(p*.51);
@@ -134,7 +139,7 @@ const basalt = common + /* glsl */ `
     float rock = (.63+.42*plate.g+.47*dust)*(1.-.71*vein);
     vec3 n = normalize(slope+vec3(grit.x,.0,grit.y)*.37);
     float shine = max(.0,dot(n,normalize(vec3(-.24,.61,-.8))));
-    vec3 stone = vec3(.049,.044,.071)*rock*(.27+1.15*shine);
+    vec3 stone = vec3(.049,.044,.071)*rock*(.27+1.15*shine)*daylight;
     // Orange glints on the sharp lip. Keep the playing surface cool
     // and flat under the pets to ground their contact shadows.
     float glow = rim*(.065+.85*max(.0,n.y*.25-n.z))+.56*pow(shine,8.);
@@ -145,7 +150,7 @@ const basalt = common + /* glsl */ `
       // seams that fade to dark stone higher up.
       float bounce = exp(-3.*max(site.y,.0));
       float wall = max(.0, dot(n,normalize(vec3(-sign(p.x),.4,.0))));
-      stone = vec3(.021,.012,.029) + vec3(.044,.033,.062)*wall*rock;
+      stone = (vec3(.021,.012,.029) + vec3(.044,.033,.062)*wall*rock)*daylight;
       stone += vec3(.23,.034,.008)*(bounce+.08*surge)*(.24+.46*wall+.22*vein);
       stone += vec3(.32,.027,.004)*vein*(1.-smoothstep(.0,.6,site.y));
       stone += vec3(.029,.021,.036)*smoothstep(4.,10.,-p.y);
@@ -254,6 +259,7 @@ export function volcano(s) {
   const grain = cells(s);
   const uniforms = {
     time: {value: 0}, surge: {value: 0}, grain: {value: grain}, summit: {value: summit},
+    daylight: {value: new T.Color(0xffffff)},
   };
   function surface(name, geometry, fragmentShader, map) {
     const material = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader });

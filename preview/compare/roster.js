@@ -40,17 +40,22 @@ function slider(id, from = 'original', detail = false) {
   const input = frame.querySelector('input');
   const [right,left] = frame.querySelectorAll('img');
   if (detail) left.loading = right.loading = 'eager';
-  const label = from === 'previous' ? 'Previous' : 'Original';
+  const cat = group(id) === 'cat';
+  const coatComparison = cat && from === 'previous';
+  const label = coatComparison ? 'Long coat' : from === 'previous' ? 'Previous' : 'Original';
+  const updated = coatComparison ? 'Short coat' : 'Realism';
+  frame.querySelector('.right').textContent = updated;
   frame.querySelector('.left').textContent = label;
   left.alt = names[id] + ' · ' + label;
-  right.alt = names[id] + ' · Updated preview';
-  left.src = 'frames/' + id + '-' + from + '.webp';
-  right.src = 'frames/' + id + '-realism.webp';
+  right.alt = names[id] + ' · ' + updated;
+  const version = cat ? '?v=short-coat' : '';
+  left.src = 'frames/' + id + '-' + from + '.webp' + (from === 'previous' ? version : '');
+  right.src = 'frames/' + id + '-realism.webp' + version;
   input.setAttribute('aria-label', names[id] + ' comparison');
   function split() {
     const pos = +input.value;
     frame.style.setProperty('--split', pos + '%');
-    input.setAttribute('aria-valuetext', pos + '% ' + label + ', ' + (100-pos) + '% Realism');
+    input.setAttribute('aria-valuetext', pos + '% ' + label + ', ' + (100-pos) + '% ' + updated);
     frame.querySelector('.left').style.visibility = pos < 26 ? 'hidden' : '';
     frame.querySelector('.right').style.visibility = pos > 74 ? 'hidden' : '';
   }

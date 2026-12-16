@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene, PerspectiveCamera } from 'three';
+import { Scene, PerspectiveCamera, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Lighting } from '../src/lighting.js';
 import { dress, setCoatQuality } from '../src/surfaces.js';
@@ -9,6 +9,23 @@ import { pets } from '../src/pets.js';
 
 const dogs = ['emmy', 'barkleigh', 'rumi', 'enzo', 'kabosu'];
 const cats = ['micky', 'winstony', 'bender', 'kitty', 'oatmeal', 'grumpy'];
+
+// Each short guard is a triangle or a tapered strip. A stray long edge
+// means an outlier can stick out of the face or coat, even at a lower LOD.
+function checkGuardEdges(geometry) {
+  const p = geometry.attributes.position;
+  const ix = geometry.index.array;
+  const a = new Vector3(), b = new Vector3();
+  let longest = 0;
+  for (let i = 0; i < ix.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      a.fromBufferAttribute(p, ix[i + j]);
+      b.fromBufferAttribute(p, ix[i + (j + 1) % 3]);
+      longest = Math.max(longest, a.distanceToSquared(b));
+    }
+  }
+  assert.ok(longest > 0 && longest < 0.05 ** 2, 'Keep cat guards short and non-degenerate');
+}
 
 for (const id of [...dogs, ...cats]) {
   test(id + ' keeps facial animation and reuses coat buffers across graphics changes', async () => {
@@ -33,7 +50,7 @@ for (const id of [...dogs, ...cats]) {
         const hair = scene.getObjectByName(name);
         assert.ok(buffers.has(hair), name);
         assert.equal(hair.material.userData.uprightCoat, id === 'kitty');
-        assert.ok(hair.geometry.attributes.position.array.every(Number.isFinite));
+        checkGuardEdges(hair.geometry);
       }
     }
     const totals = ['max', 'low', 'medium', 'max'].map((quality) => {

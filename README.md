@@ -11,7 +11,7 @@ Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until 
 [Compare all 16 pets at Max](https://bhbmaster.github.io/awenimals/realism/compare/) with a separate slider for each animal. Drag the divider, or focus a slider and use the arrow keys. Choose a pet’s name for a larger view. For cats and dogs, select **Previous preview** to isolate the changes in this update.
 
 - [Barkleigh’s original face on her slimmer body](https://bhbmaster.github.io/awenimals/realism/compare/?pet=barkleigh&from=previous) keeps the earlier eyes, muzzle and ears. Enzo, Rumi, Kabosu and Emmy also have their original faces.
-- [Micky’s fuller coat](https://bhbmaster.github.io/awenimals/realism/compare/?pet=micky&from=previous) shows the longer hairs on his chest and cheeks. The other five cats have individual coat lengths and patterns too.
+- [Micky’s shorter coat](https://bhbmaster.github.io/awenimals/realism/compare/?pet=micky&from=previous) shows the change on his chest and cheeks. All six cats have 80% shorter guard hairs, with the same strand density and a little lift for a soft outline. Choose **Previous preview** to see the long coat on the left and short coat on the right.
 - [Compare full matchups](https://bhbmaster.github.io/awenimals/realism/compare/matches.html) to see both pets with the arena and score display. Use **Watch** in the gallery to start the selected matchup in Screensaver mode at Max.
 
 The individual views use matching crops from 2688 × 1512 in-game frames. The full matchups show 1440 × 810 frames. Both use Max graphics.

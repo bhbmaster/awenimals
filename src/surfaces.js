@@ -29,17 +29,17 @@ const backPigment = [
 // The long, soft breast of a Shiba and a penguin chick's down need different
 // profiles from the close coat of the Oriental shorthair or Chihuahua.
 const coats = [
-  [0.023, 0.21, 1.32, 0.73],
+  [0.0046, 0.46, 1.32, 0.73],
   [0.021, 0.19, 1.41, 0.69],
-  [0.038, 0.31, 1.08, 0.98],
+  [0.0076, 0.54, 1.08, 0.98],
   [0.045, 0.36, 0.83, 1.06],
-  [0.048, 0.383, 0.89, 1.08],
-  [0.033, 0.27, 1.13, 0.93],
+  [0.0096, 0.62, 0.89, 1.08],
+  [0.0066, 0.51, 1.13, 0.93],
   [0, 0, 1, 0],
   [0.061, 0.49, 0.71, 1.14],
-  [0.041, 0.334, 0.94, 1],
+  [0.0082, 0.57, 0.94, 1],
   [0.058, 0.342, 0.851, 1.17],
-  [0.032, 0.284, 1, 1],
+  [0.0064, 0.53, 1, 1],
   [0.061, 0.49, 0.72, 0.74], // Rumi's soft, curled guard coat
   [0.022, 0.22, 1.52, 0.86], // Barkleigh's close black-and-tan coat
   [0.045, 0.37, 1.02, 1.04], // Ratel's coarse mantle
@@ -343,7 +343,8 @@ function guardHairs(o, id, rand, mobile) {
   const sleek = id === 12;
   const golden = id === 9;
   const short = sleek || id === 0 || id === 1;
-  const cat = !ear && catCoats[id];
+  const feline = catCoats[id];
+  const cat = !ear && feline;
   let layer = 0;
   const pet = id <= 5 || (id >= 8 && id <= 12);
   const smooth = T.MathUtils.smoothstep;
@@ -491,8 +492,11 @@ function guardHairs(o, id, rand, mobile) {
       if (skin && pet) region *= 0.32 + 0.68 * smooth(y, 0.04, 0.18);
       region += loft * (tuft ? 1.1 : 0.86);
       const l = length * region * (0.64 + 0.58 * rand() + 0.22 * ripple + 0.12 * lock);
-      const width = (0.00136 + 0.00154 * rand()) * (mobile ? 1.32 : 1) *
+      let width = (0.00136 + 0.00154 * rand()) * (mobile ? 1.32 : 1) *
         (tuft ? (short ? 1.35 : 2.08) : short ? (cat ? 0.96 : 0.76) : fringe ? 1.44 : 1);
+      // On a cropped coat a wide ribbon reads as a scale. Taper the
+      // shortest hairs but keep the soft curved tufts at the cheeks and bib.
+      if (feline) width = Math.min(width, l * (tuft ? 0.22 : 0.16));
       shaft.set(
         (rand() - 0.5) * 0.26 + 0.18 * ripple,
         (rand() - 0.5) * 0.26,
@@ -544,8 +548,11 @@ function guardHairs(o, id, rand, mobile) {
       // The ribbon lies across the guide. Small independent rolls catch
       // light on the silhouette without leaving visible gaps at the roots.
       side.copy(curl).addScaledVector(nw, (rand() - 0.5) * 1.12).normalize().multiplyScalar(width);
-      tint.multiplyScalar(0.856 + 0.217 * rand() + 0.09 * ripple);
-      root.addScaledVector(nw, short ? -0.0006 : -0.0014);
+      // Short, close-set fibers have less contrast. Anchor them just below
+      // the skin so the new tips stay visible on the paws and forehead.
+      const variation = 0.856 + 0.217 * rand() + 0.09 * ripple;
+      tint.multiplyScalar(feline ? 0.5 + 0.5 * variation : variation);
+      root.addScaledVector(nw, feline ? -0.05 * l : short ? -0.0006 : -0.0014);
       const triangles = phase < 9 ? base : phase < 16 ? middle : extra;
       phase = (phase + 9) % 20;
       const k = p.length / 3;
@@ -553,7 +560,7 @@ function guardHairs(o, id, rand, mobile) {
         arc.copy(root)
           .addScaledVector(shaft, 0.51)
           .addScaledVector(curl, (0.098 * lock + 0.057 * ripple) * l)
-          .addScaledVector(nw, (tuft && !short ? 0.19 : 0.107) * l);
+          .addScaledVector(nw, (tuft ? 0.23 : 0.107) * l);
         vertex(point.copy(root).sub(side), 0.78);
         vertex(point.copy(root).add(side), 0.82);
         vertex(point.copy(arc).addScaledVector(side, -0.67), 1.01);

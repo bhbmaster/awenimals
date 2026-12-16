@@ -17,6 +17,7 @@ export const STEP = 1 / 120;
 // Perfect guards share a window for strikes and shots. A successful return
 // uses the defender's power and adds this bonus before damage rounding.
 export const PARRY_WINDOW = 0.142;
+const GUARD_COOLDOWN = 0.48;
 export const FETCH_SPEED = 1.15;
 const FETCH_POWER = 2;
 export const FETCH_DAMAGE = toHP(FETCH_POWER);
@@ -174,6 +175,7 @@ function player(id, side) {
     stun: 0,
     flash: 0,
     guard: false,
+    wasGuard: false,
     duck: false,
     wasDown: false,
     evade: 0,
@@ -334,6 +336,9 @@ export class Match {
     p.charge = 0;
     p.meter = Math.max(0, p.meter - moveCost(name));
     p.move = { name, start, dur, age: 0, landed: false, n: 0, boost: false };
+    if (name === beam.name) {
+      Object.assign(p.move, { weakened: false, guardWindow: 0, guardUsed: false, deflected: 0 });
+    }
     p.flip = 0;
     trait('start', p, this.players[1 - p.side], { name });
     if (spec?.hop) p.vy = spec.hop;
@@ -346,7 +351,8 @@ export class Match {
   // including a shot which just changed direction on a perfect guard.
   hit(p, b, m, shot) {
     const name = m.name,
-      [, , range, pow, stun, push, lift] = attacks[name];
+      [, , range, base, stun, push, lift] = attacks[name];
+    const pow = name === beam.name && m.weakened ? beam.weakenedPower : base;
     const spec = props[name];
     const reach = name === 'upper' ? arsenal[p.id].upperReach ?? range : range;
     const facing = m.dir ?? p.dir;
@@ -378,9 +384,17 @@ export class Match {
       b.parry = 0.28;
       return true;
     }
-    if (b.guard) {
-      const just = b.guardTime < PARRY_WINDOW && b.guardCD <= 0;
-      b.guardCD = 0.48;
+    // Plant through incoming hits until the first pulse. Once it fires,
+    // a parry or an attack from behind can still stop the remaining pulses.
+    const chanting = defense === beam && b.move.age < b.move.start;
+    const deflect = chanting && b.move.guardWindow > 0 && b.guardCD <= 0;
+    if (b.guard || deflect) {
+      const just = deflect || (b.guardTime < PARRY_WINDOW && b.guardCD <= 0);
+      b.guardCD = GUARD_COOLDOWN;
+      if (deflect) {
+        b.move.guardWindow = 0;
+        b.move.deflected = beam.deflectTime;
+      }
       b.vx = loaf(b) ? 0 : facing * (just ? 0.16 : 1.55);
       if (just) {
         b.parry = 0.32;
@@ -389,11 +403,13 @@ export class Match {
           p.stun = 0.38;
           if (voicedMoves.has(p.move?.name)) this.emit('interrupt', p);
           p.move = null;
-          p.vx = -p.dir * 2;
+          // A beam deflection opens a little space for the release. The
+          // same parry outside a cast keeps the opponent in jab range.
+          p.vx = -p.dir * (deflect ? 9 : 2);
         }
       } else b.meter = Math.min(100, b.meter + 7);
       if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - CHIP_DAMAGE);
-      this.freeze = just ? 0.072 : 0.037;
+      if (!deflect) this.freeze = just ? 0.072 : 0.037;
       trait(just ? 'parry' : 'guard', b, p);
       if (just && shot && !shot.sender) {
         // Play Fetch. Keep the original toy and flight arc while changing
@@ -412,7 +428,11 @@ export class Match {
     }
     const armor = defense?.armor && b.move.age < defense.armor;
     if (armor && defense.fortify) b.move.boost = true;
-    if (!armor) {
+    // The cost of powering through is full incoming damage and one loss
+    // of beam strength per cast, regardless of how many hits a flurry has.
+    if (chanting) b.move.weakened = true;
+    const withstand = armor || chanting;
+    if (!withstand) {
       if (voicedMoves.has(b.move?.name)) this.emit('interrupt', b);
       b.move = null;
       b.charge = 0;
@@ -442,6 +462,9 @@ export class Match {
     this.bestBySide[p.side] = Math.max(p.combo, this.bestBySide[p.side]);
     this.best = this.bestBySide[0];
     b.hp = Math.max(0, b.hp - damage);
+    // Both sides can be due to hit in this tick. If the rival connected
+    // first and took the last HP, the planted caster gets no return pulse.
+    if (chanting && !b.hp) b.move = null;
     b.hitAgo = 0;
     b.flash = 0.15;
     b.meter = Math.min(100, b.meter + power * 0.51);
@@ -453,7 +476,7 @@ export class Match {
       p.purr = PURR_PULSES;
       p.healAt = this.time + 0.25;
     }
-    if (!armor) {
+    if (!withstand) {
       b.stun = stun;
       // Normal hits scale from 1× to 2.2× push over the full health bar.
       const lost = (b.maxHp - b.hp) / b.maxHp;
@@ -482,7 +505,9 @@ export class Match {
       p.move.landed = true;
       p.move.lastHit = p.move.age;
     }
-    this.freeze = pow >= 12 ? 0.082 : 0.043;
+    // The recorded chant continues in real time. Extra hit-stop during
+    // startup would put the release behind Micky's last syllable.
+    if (!chanting) this.freeze = pow >= 12 ? 0.082 : 0.043;
     this.emit('hit', b, { name, damage, power: pow, by: p, dir: facing });
     return true;
   }
@@ -773,6 +798,21 @@ export class Match {
     const q = p.queue[0];
     if (q && this.attack(p, q, i.axis || 0)) p.queue.shift();
     const free = !p.stun && !p.move && !p.charge && !p.dash && p.y <= 0.01 && p.vy <= 0;
+    // Sample the physical edge even outside the cast. Holding a normal
+    // block before starting must not grant a free deflection. This window
+    // survives key-up. One attempt per cast rewards reading the incoming
+    // attack instead of tapping continuously through the entire chant.
+    const guard = !!i.guard && !i.rallyOnly;
+    if (p.move?.name === beam.name) {
+      const m = p.move;
+      m.deflected = Math.max(0, m.deflected - dt);
+      if (guard && !p.wasGuard && !m.guardUsed && !p.guardCD && m.age < m.start) {
+        m.guardWindow = PARRY_WINDOW;
+        m.guardUsed = true;
+      }
+      m.guardWindow = m.age < m.start ? Math.max(0, m.guardWindow - dt) : 0;
+    }
+    p.wasGuard = guard;
     p.guard = !!(i.guard && free);
     updateRally(p, b, i, dt, this.emit);
     p.duck = !!(i.down && free && !p.guard);

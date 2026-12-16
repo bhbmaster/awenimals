@@ -98,6 +98,29 @@ test('Repeat keeps the requested beam lesson and requires all four pulses', () =
   assert.ok(game.completed.has('beam'));
 });
 
+test('Beam guard is a Micky-only detour after Beam, available by link and either arrow', () => {
+  const game = practice('BEAM-GUARD');
+  const n = game.lessonIndex;
+  assert.equal(game.lesson.id, 'beam-guard');
+  assert.deepEqual(game.lesson.keys, ['powerRange', 'guard']);
+  for (const [i, pet] of pets.entries()) {
+    if (pet.id === 'micky') continue;
+    const other = new TrainingMatch(i, i, 1, undefined, 'beam-guard');
+    assert.equal(other.lesson.id, 'signature', pet.name);
+  }
+  game.selectLesson(n - 1);
+  assert.equal(game.lesson.id, 'beam');
+  game.cmd('range', 0, true);
+  advance(game, 5);
+  assert.equal(game.lessonIndex, n + 1);
+  assert.deepEqual([...game.completed], ['beam']);
+  game.selectLesson(game.lessonIndex - 1);
+  assert.equal(game.lesson.id, 'beam-guard');
+  game.selectLesson(n - 1);
+  game.selectLesson(game.lessonIndex + 1);
+  assert.equal(game.lesson.id, 'beam-guard');
+});
+
 test('Winstony earns credit for the honk he releases, not the button he presses', () => {
   for (const drill of ['whisper', 'honk']) {
     for (const hold of [true, false]) {

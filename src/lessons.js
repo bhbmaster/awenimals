@@ -30,7 +30,12 @@ export function lessonsFor(id) {
     move('honk', 'Honk', 'loud');
   } else move('special', pet.move, 'special');
   move('range', style.range.label, 'range');
-  if (pet.id === 'micky') move('beam', beam.label, 'powerRange');
+  if (pet.id === 'micky') {
+    move('beam', beam.label, 'powerRange');
+    lessons.push({
+      id: 'beam-guard', name: 'Beam guard', group: 'Move', keys: ['powerRange', 'guard'], optional: true,
+    });
+  }
   if (kit.lowSkill) move('low-skill', kit.lowSkill.label, 'lowSkill');
   // Bender, Pesto and Honey Badger already had elemental attacks linked
   // from the old crouching-special drills. Give each move one progress mark.

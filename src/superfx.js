@@ -65,10 +65,29 @@ function gather(fx, x, y, z, r, d, age, q, abyss) {
   sphere(fx, x, y, r, a, abyss, z);
 }
 
+// Anchor the guard to Micky's paws, independent of the moving charge orb.
+// A late parry can leave a gold rim after release, but the blue shield
+// only appears while combat accepts a deflection.
+function shield(fx, p, close) {
+  const { age, start, guardWindow, deflected } = p.move;
+  const guarding = guardWindow > 0 && age < start;
+  const success = deflected > 0;
+  if (!guarding && !success) return;
+  const remaining = success ? unit(deflected / beam.deflectTime) : 1;
+  const travel = fx.motion?.matches ? 0 : out(1 - remaining);
+  const a = 1 - (1 - remaining) ** 2;
+  const tint = success ? honey : sky;
+  const x = p.x, y = p.y + 1.09;
+  const rx = p.dir * (1.1 - 0.27 * close + 0.24 * travel);
+  fx.arc(x, y, 0.5, rx * 0.93, 0.98, 0, -1.42, 2.84, 0.16, tint, 0.23 * a);
+  fx.arc(x, y, 0.51, rx, 1.05, 0, -1.49, 2.98, 0.063, tint, a);
+  fx.arc(x, y, 0.52, rx, 1.05, 0, -1.36, 2.72, 0.019, milk, a);
+}
+
 // Build the white-hot column out from the axis. The ripples and the
 // helical streamers move in the same direction, independently of facing.
-function column(fx, x, y, dx, dy, t, a, beat) {
-  const w = (0.17 + 0.047 * beat) * a;
+function column(fx, x, y, dx, dy, t, a, beat, scale) {
+  const w = (0.17 + 0.047 * beat) * a * scale;
   // Clear the lip on release, then settle back into the combat plane.
   const depth = (v) => 0.59 - 0.4 * out(v);
   for (const side of [-1, 1]) {
@@ -101,7 +120,7 @@ function column(fx, x, y, dx, dy, t, a, beat) {
         const rad = side * w * (1.35 + 0.88 * u);
         return [x + u * dx, y + u * dy + rad * cos(h), depth(u) + rad * sin(h)];
       },
-      0.034,
+      0.034 * scale,
       side > 0 ? honey : sky,
       a,
       false,
@@ -111,7 +130,7 @@ function column(fx, x, y, dx, dy, t, a, beat) {
   // Shot fronts expand in space as each new hit travels up the column.
   for (let i = 0; i < 3; i++) {
     const u = ((t / beam.gap + i) % 3) / 3;
-    const r = (0.31 + 0.28 * u) * a;
+    const r = (0.31 + 0.28 * u) * a * scale;
     fx.arc(
       x + dx * u,
       y + dy * u,
@@ -121,7 +140,7 @@ function column(fx, x, y, dx, dy, t, a, beat) {
       r * 0.78,
       0,
       tau,
-      0.034,
+      0.034 * scale,
       i === 1 ? honey : sky,
       a * sin(PI * u),
     );
@@ -132,14 +151,17 @@ function meow(fx, p, x, y, dx, dy, close) {
   const { age, start, dur } = p.move;
   const t = age - start,
     d = p.dir;
+  // A weakened beam is slimmer, with the same pulse timing, reach and palette.
+  const scale = p.move.weakened ? 0.64 : 1;
+  shield(fx, p, close);
   if (t < 0) {
     // Draw in amber flecks on the sustained call, compress on MEOW,
     // then open the gold halo in anticipation of the first HA.
     const q = unit(age / start);
     const swell = 0.13 * out((q - 0.48) / 0.19) - 0.1 * out((q - 0.77) / 0.11);
     const r = (0.039 + 0.19 * q + swell) * (1 - close * 0.36);
-    gather(fx, x, y, 0.59, r, d, age, q, false);
-    const halo = 0.64 - 0.36 * q + 0.35 * q ** 9;
+    gather(fx, x, y, 0.59, r * scale, d, age, q, false);
+    const halo = (0.64 - 0.36 * q + 0.35 * q ** 9) * scale;
     fx.arc(x, y, 0.18, 0.39 * halo, halo, halo, 0, tau, 0.035, honey, q, d * 0.39);
     if (t < -0.05) return;
   }
@@ -149,24 +171,24 @@ function meow(fx, p, x, y, dx, dy, close) {
   const reach = out((t + 0.05) / 0.05);
   const wave = max(0, t);
   const beat = 0.5 + 0.5 * cos((tau * wave) / beam.gap);
-  column(fx, x, y, dx * reach, dy * reach, wave, a, beat);
-  sphere(fx, x, y, 0.163 * a, a, false, 0.59);
+  column(fx, x, y, dx * reach, dy * reach, wave, a, beat, scale);
+  sphere(fx, x, y, 0.163 * a * scale, a, false, 0.59);
   const tip = x + dx * reach,
     cy = y + dy * reach;
-  const size = (0.32 + 0.13 * beat) * a * (1 - 0.28 * close);
+  const size = (0.32 + 0.13 * beat) * a * (1 - 0.28 * close) * scale;
   fx.disc(tip, cy, 0.21, size * 2.45, sky, a);
   fx.disc(tip, cy, 0.24, size * 0.72, milk, a, false);
   for (let i = 0; i < 19; i++) {
     const v = (wave * 4.6 + i * 0.618) % 1;
     const h = i * 2.4;
-    const r = size * 0.6 + out(v) * (0.31 + 0.36 * sin(i * 7.1) ** 2);
+    const r = size * 0.6 + out(v) * (0.31 + 0.36 * sin(i * 7.1) ** 2) * scale;
     fx.shard(
       tip + d * cos(h) * r,
       cy + sin(h) * r,
       0.17 + 0.24 * cos(i * 7),
       h * d,
-      0.06 + 0.31 * (1 - v),
-      0.027,
+      (0.06 + 0.31 * (1 - v)) * scale,
+      0.027 * scale,
       i % 3 ? sky : honey,
       a * (1 - v * v),
     );

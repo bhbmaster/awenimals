@@ -305,6 +305,7 @@ export class Soundtrack {
     this.preview = false;
     this.muted = false;
     this.last = {};
+    this.chants = new Map();
     this.chantEnd = 0;
     this.lasers = new Map();
     this.commentary = true;
@@ -489,10 +490,9 @@ export class Soundtrack {
   finishRound(winner) {
     this._quietWeather();
     this._hush();
-    const keep = winner && winner.side === this.chantOwner &&
-      (this.chantName === 'badger-chant' ||
-        (winner.move?.name === beam.name && winner.move.age >= winner.move.start));
-    this._clearCalls(keep);
+    this._clearCalls((side, name) => winner?.side === side &&
+      (name === 'badger-chant' ||
+        (name === beam.name && winner.move?.name === beam.name && winner.move.age >= winner.move.start)));
     this._stopLasers();
   }
 
@@ -524,7 +524,7 @@ export class Soundtrack {
   // Interrupt only the affected fighter, including any pulses still waiting to fire.
   cancelChant(owner) {
     this._stopLasers(owner);
-    this._stopVoice(owner);
+    this._stopVoices((side) => owner !== undefined && owner !== side);
   }
 
   _stopLasers(owner) {
@@ -535,42 +535,54 @@ export class Soundtrack {
     }
   }
 
-  _stopVoice(owner) {
-    if (!this.chant || (owner !== undefined && owner !== this.chantOwner)) return;
+  _stopVoices(keep) {
+    if (!this.chants.size) return;
     const now = this.ctx.currentTime;
-    if (this.chantEnd > now) this._hush();
-    this.chant.gain.setTargetAtTime(0, now, 0.01);
-    this.chant = null;
-    this.chantName = null;
-    if (this.music && this.chantEnd > now) {
-      this.music.gain.cancelScheduledValues(now);
-      this.music.gain.setTargetAtTime(this.musicLevel, now, 0.055);
+    for (const [side, { name, bus, end }] of this.chants) {
+      if (end > now && keep?.(side, name)) continue;
+      if (end > now) this._hush();
+      bus.gain.setTargetAtTime(0, now, 0.01);
+      this.chants.delete(side);
     }
-    this.chantEnd = 0;
+    this._mixChants(now);
   }
 
-  _clearCalls(keepChant = false) {
+  _clearCalls(keep) {
     if (this.calls) {
       this.calls.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
       this.calls = null;
     }
-    if (!keepChant) this._stopVoice();
+    this._stopVoices(keep);
   }
 
   _chant(t, name, owner) {
     this._hush();
-    this._clearCalls();
-    this.chant = this.ctx.createGain();
-    this.chantName = name;
-    this.chantOwner = owner;
-    this.chant.connect(this.master);
-    if (!this._voice(t, name, 1, 0.66, 0, this.chant)) return;
-    this.chantEnd = t + this.buffers.get(name).duration;
-    if (this.music) {
-      this.music.gain.cancelScheduledValues(t);
+    // Keep the beam's uninterrupted recording and its scheduled pulses on
+    // their own channel, even when the other fighter starts a voiced move.
+    this._clearCalls((side, other) => side !== owner && (name === beam.name || other === beam.name));
+    const bus = this.ctx.createGain();
+    bus.connect(this.master);
+    const end = this._voice(t, name, 1, 0.66, 0, bus) ? t + this.buffers.get(name).duration : 0;
+    this.chants.set(owner, { name, bus, end });
+    this._mixChants(t);
+  }
+
+  // Keep the music and ordinary hit sounds quiet through the longest voice.
+  // Canceling a shorter rival's line leaves the beam's mix untouched.
+  _mixChants(t) {
+    const previous = this.chantEnd;
+    this.chant = null;
+    this.chantEnd = 0;
+    for (const { bus, end } of this.chants.values()) {
+      this.chant = bus;
+      this.chantEnd = Math.max(this.chantEnd, end);
+    }
+    if (!this.music || previous === this.chantEnd) return;
+    this.music.gain.cancelScheduledValues(t);
+    if (this.chantEnd > t) {
       this.music.gain.setTargetAtTime(this.musicLevel * 0.44, t, 0.023);
       this.music.gain.setTargetAtTime(this.musicLevel, this.chantEnd, 0.1);
-    }
+    } else this.music.gain.setTargetAtTime(this.musicLevel, t, 0.055);
   }
 
   _bird(t, bus = this.master) {
@@ -867,7 +879,7 @@ export class Soundtrack {
     // A blocked clock stays at zero. Don't replay a backlog of hits on the first tap.
     if (this.gesture && !globalThis.navigator?.userActivation?.isActive) return;
     const t = this.ctx.currentTime + 0.003;
-    const key = id === 'lasers' || id === 'motion' || id === 'launch' ? id + owner : id;
+    const key = id === 'lasers' || id === beam.name || id === 'motion' || id === 'launch' ? id + owner : id;
     if (t - this.last[key] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[key] = t;
     if (Object.prototype.hasOwnProperty.call(transitions, id)) return this._transition(id, t);

@@ -223,7 +223,7 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
 - **Chip damage.** Blocking a special that spends meter costs up to 9 HP per hit and always leaves you at least 1 HP. A parry or Micky’s loaf blocks all chip damage.
-- **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra points of base power (about 9 HP before modifiers). A second perfect guard catches it. Hold **Guard** to block the rest of a volley.
+- **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra points of base power (about 9 HP before modifiers). A second perfect guard catches it. Hold **Guard** to block the rest of a volley. During [Micky’s beam chant](#mickys-beam), only a perfect guard works.
 - **Beam clash.** Compatible beams and sound waves cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil and spend their meter without taking damage. Check **Help → Basics** for compatible moves. Try [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
@@ -367,11 +367,21 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 | Harambe | Canopy Lift | Palm Tap | Silver Drop | Melon Roll |
 | Punch | Tree Top | Swing By | Treetop Tumble | Persimmon Toss |
 
-**Full meter.** As Micky, make some room and press **Shift+O** on the ground. Listen for his high “Kaa Meow Ha Meow Ha!” as **Meowhamehamea** charges. A hit can interrupt him before the four pulses fire. **Shift+L** still gives him Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
+**Flips.** Emmy, Bender, Pop Cat, Kitty Cat and Punch can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
+
+### Micky’s beam
+
+With a full meter, press **Shift+O** on the ground to charge [**Meowhamehamea**](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam). On Xbox use **LT + RT**, on PlayStation **L2 + R2** and on touch **Shift + Range**. Listen for Micky’s high “Kaa Meow Ha Meow Ha!” Every hit he takes during the chant costs HP. Only the first weakens this beam. He still releases it unless he’s knocked out or the beams clash. All four pulses together deal 125 HP at full strength or 44 HP after a hit, before other boosts, armor or combo effects.
+
+**Protect the charge.** You get one attempt per chant. Tap **Guard** in the last **142 ms** before impact. Use **Space** on keyboard, **LB** on Xbox, **L1** on PlayStation or **Guard** on touch. A perfect guard turns the blue shield gold and pushes the attacker back or returns a projectile with **Play Fetch**, keeping the beam at its current power. Tapping early spends the attempt.
+
+**[Try the Beam guard drill](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam-guard).** Press **Shift+O** to start the chant. Watch the countdown and tap **Space** at the prompt after **3, 2, 1**. Parry the dummy’s jab and land all four pulses to finish the drill. Choose **Repeat** to try again.
+
+**Facing Micky?** Jump over the beam, hold Guard to block all four pulses, parry just before impact or time a beam clash.
+
+**Shift+L** still gives Micky Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
 
 ![Micky fires Meowhamehamea across Spring](preview/meowhamehamea.jpg)
-
-**Flips.** Emmy, Bender, Pop Cat, Kitty Cat and Punch can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
 
 ### Elemental strikes
 

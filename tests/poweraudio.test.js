@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Soundtrack } from '../src/audio.js';
 import { arsenal, beam } from '../src/arsenal.js';
+import { pets } from '../src/pets.js';
 
 const voices = Object.fromEntries(
-  ['name-winstony', 'name-micky', 'hakai', 'beam', 'winstony', 'micky', 'honk', 'call-whoa'].map(
+  ['name-winstony', 'name-micky', 'hakai', 'beam', 'badger-chant', 'winstony', 'micky', 'honk', 'call-whoa'].map(
     (name) => [
       name,
       readFileSync(new URL('../audio/' + name + '.wav', import.meta.url))
@@ -36,6 +37,7 @@ function mix() {
     createGain: () => ({
       ...node,
       gain: {
+        value: 1,
         cancelScheduledValues() {},
         setTargetAtTime(value) {
           this.value = value;
@@ -141,16 +143,65 @@ test('ranged windups, launches, jump strikes and the rally chime use playable no
   }
 });
 
-test('interrupts in a mirror match only cancel the correct side’s chant', () => {
-  const { s } = mix();
-  s.play('beam', 8, 0);
-  s.ctx.currentTime += 0.2;
+test('Hakai, Tunnel Trouble and repeated hits leave Micky’s original chant and four pulses intact', () => {
+  for (const [pet, move, line] of [['winstony', 'nova', 'hakai'], ['badger', 'tunnel', 'badger-chant']]) {
+    const { s, clips, notes } = mix();
+    s.setMode('fight');
+    s.play('beam', 8, 0);
+    const casting = s.chant;
+    const end = clips[0].at + s.buffers.get('beam').duration;
+    s.ctx.currentTime += 0.9;
+    s.play(move, pets.findIndex(p => p.id === pet), 1);
+    const other = s.chant;
+    for (const cue of ['hit', 'heavy', 'hit']) {
+      s.ctx.currentTime += 0.15;
+      s.play(cue, 8);
+    }
+    assert.deepEqual(clips.map(c => c.name), ['beam', line]);
+    assert.equal(clips[0].end, end);
+    assert.equal(s.chantEnd, Math.max(end, clips[1].end));
+    assert.equal(casting.gain.value, 1);
+    assert.equal(other.gain.value, 1);
+    s.cancelChant(1);
+    assert.equal(other.gain.value, 0);
+    assert.equal(casting.gain.value, 1);
+    assert.equal(s.chantEnd, end);
+    const pulses = notes.filter(n => n.bus === casting && n.wave === 'sine' && n.t >= clips[0].at + beam.stats[0]);
+    assert.deepEqual(pulses.map(n => n.t), Array.from({ length: beam.hits },
+      (_, i) => clips[0].at + (beam.stats[0] + i * beam.gap)));
+  }
+});
+
+test('even simultaneous mirror beams have separate channels and interrupts', () => {
+  for (const side of [0, 1]) {
+    const { s, clips } = mix();
+    const buses = [0, 1].map(owner => {
+      s.play('beam', 8, owner);
+      return s.chant;
+    });
+    assert.equal(clips.length, 2);
+    s.cancelChant(side);
+    assert.equal(buses[side].gain.value, 0);
+    assert.equal(buses[1 - side].gain.value, 1);
+    assert.equal(s.chant, buses[1 - side]);
+    s.cancelChant(1 - side);
+    assert.equal(s.chant, null);
+    assert.equal(s.chantEnd, 0);
+  }
+});
+
+test('a winning beam can ring out even when the loser started a later chant', () => {
+  const { s, clips } = mix();
   s.play('beam', 8, 1);
-  const last = s.chant;
-  s.cancelChant(0);
-  assert.equal(s.chant, last);
-  s.cancelChant(1);
-  assert.equal(s.chant, null);
+  const winner = s.chant;
+  s.ctx.currentTime += 1;
+  s.play('beam', 8, 0);
+  const loser = s.chant;
+  s.ctx.currentTime += 0.55;
+  s.finishRound({ side: 1, move: { name: beam.name, age: 1.55, start: beam.stats[0] } });
+  assert.equal(winner.gain.value, 1);
+  assert.equal(loser.gain.value, 0);
+  assert.equal(s.chantEnd, clips[0].end);
 });
 
 test('Micky voices five separate beats and releases the beam on the last Ha', () => {

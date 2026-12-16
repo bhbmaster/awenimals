@@ -200,6 +200,51 @@ test('partial hits from two separate Soap Suds casts cannot complete one drill',
   }
 });
 
+test('tapping Guard on cue deflects one real jab and needs all four pulses before Auto or Repeat', () => {
+  for (const auto of [true, false]) {
+    const events = [];
+    const game = new TrainingMatch(id('micky'), id('emmy'), 1, type => events.push(type), 'beam-guard');
+    game.autoAdvance = auto;
+    const n = game.lessonIndex;
+    const beats = [];
+    game.cmd('range', 0, true);
+    for (let tick = 0; tick < 3 / STEP && !game.success; tick++) {
+      const beat = game.guardBeat;
+      const tap = beat === 0 && beats.at(-1) === 1;
+      if (beat !== null && beat >= 0 && beat !== beats.at(-1)) beats.push(beat);
+      game.step({ guard: tap });
+      assert.equal(game.success, game.best === 4);
+    }
+    assert.deepEqual(beats, [3, 2, 1, 0]);
+    assert.deepEqual(events.filter(e => e === 'swipe' || e === 'parry'), ['swipe', 'parry']);
+    assert.deepEqual(game.recent, ['powerRange', 'guard']);
+    assert.equal(game.players[0].hp, game.players[0].maxHp);
+    assert.ok(game.success);
+    advance(game, 3);
+    assert.equal(game.lessonIndex, auto ? n + 1 : n);
+    assert.deepEqual([...game.completed], ['beam-guard']);
+  }
+});
+
+test('Beam guard rejects holding, re-tapping, missing the jab and dropping a pulse', () => {
+  for (const miss of ['held', 'retry', 'jab', 'pulse']) {
+    const game = new TrainingMatch(id('micky'), id('winstony'), 1, undefined, 'beam-guard');
+    const [p, dummy] = game.players;
+    if (miss === 'jab') dummy.x = 3;
+    game.cmd('range', 0, true);
+    for (let tick = 0; tick < 5 / STEP; tick++) {
+      if (miss === 'pulse' && game.best === 3) dummy.y = 3;
+      const early = miss === 'retry' && tick === 12;
+      game.step({ guard: miss === 'held' || early || game.guardBeat === 0 });
+    }
+    assert.equal(p.hp < p.maxHp, miss === 'held' || miss === 'retry');
+    assert.equal(game.best, miss === 'pulse' ? 3 : 4);
+    assert.equal(game.recent.includes('guard'), miss === 'pulse');
+    assert.equal(game.lesson.id, 'beam-guard');
+    assert.equal(game.completed.size, 0);
+  }
+});
+
 test('Auto preserves the first result and deadline through repeats and extra inputs', () => {
   let hits = 0;
   const game = new TrainingMatch(id('winstony'), id('emmy'), 0, (type) => {

@@ -3,6 +3,10 @@ import { elementFor, moves } from './moves.js';
 import { lessonsFor } from './lessons.js';
 
 const practice = { cpu: [false, false], food: false };
+// Count three beats of beam time. The jab starts just after the cue so
+// tapping on the beat deflects it through the ordinary perfect-guard window.
+const BEAT = 0.3;
+const JAB_AT = 3 * BEAT + 0.05;
 const enhanced = { skill: 'tech', special: 'ultimate', light: 'flurry', heavy: 'breaker', range: 'powerRange' };
 const crouching = { light: 'sweep', heavy: 'upper', skill: 'lowSkill', special: 'lowSpecial', range: 'element' };
 
@@ -132,7 +136,7 @@ export class TrainingMatch extends Match {
     else if (key === 'up' && input.modifier && p.flip) history = 'flip';
     else if (input.facing < 0) history += ':left';
     this.record(p, key, history);
-    // Observe needs a real incoming hit. Only this drill lets the dummy jab.
+    // Observe needs a jab immediately. Beam guard waits for the countdown.
     if (this.lesson.id === 'low-skill' && key === 'lowSkill' && moves[p.id].lowSkill.requiresCounter)
       super.cmd('light', 1);
     return true;
@@ -148,7 +152,8 @@ export class TrainingMatch extends Match {
     if (this.pending || !follows(keys, this.progress, key, p.move)) this.progress = 0;
     this.pending = null;
     if (follows(keys, this.progress, key, p.move)) {
-      if (key === 'up') this.progress++;
+      // The cast sets up the deflection. Its four hits come after both inputs.
+      if (key === 'up' || keys[this.progress + 1] === 'guard') this.progress++;
       else if (p.move) {
         const link = { key, move: p.move, hits: 0 };
         // A cast can outlive recovery. Track independent attempts by their
@@ -163,18 +168,31 @@ export class TrainingMatch extends Match {
     return this.progress === 1 && this.lesson.keys[0] === 'up';
   }
 
+  get practiceBeam() {
+    const move = this.players[0].move;
+    return this.lesson.id === 'beam-guard' && move?.name === 'beam' ? move : null;
+  }
+
+  get guardBeat() {
+    const move = this.practiceBeam;
+    return move ? 3 - Math.floor(move.age / BEAT) : null;
+  }
+
   hit(p, b, move, shot) {
     if (!super.hit(p, b, move, shot)) return false;
     if (!b.hp) b.hp = b.maxHp;
+    // Save the actual parry against this cast. Its flash fades before the
+    // first pulse, and four clean hits alone can't prove the jab connected.
+    if (p.side && this.practiceBeam?.deflected > 0) this.record(b, 'guard');
     // Match also consumes evaded or countered attacks. Only count hits.
     if (p.side || !move.landed || b.hitAgo !== 0 || this.advanceAt !== Infinity) return true;
     const source = move.source ?? move;
     const single = this.singleMoves.get(source);
     const link = single ?? this.pending;
     if (link?.move === source) {
-      // A jump can precede the very first contact. Later steps must link
+      // A jump or deflection can precede first contact. Later steps must link
       // before the combo window expires, even while its counter is visible.
-      if (!single && p.combo === 1 && this.progress > 0 && !this.openingJump) {
+      if (!single && p.combo === 1 && this.progress > 0 && !this.openingJump && link.key !== 'guard') {
         this.progress = 0;
         if (!follows(this.lesson.keys, 0, link.key, link.move)) {
           this.pending = null;
@@ -198,6 +216,7 @@ export class TrainingMatch extends Match {
   demoInput(p) {
     const { keys } = this.lesson;
     const key = keys[this.demoIndex];
+    if (key === 'guard') return { guard: p.move?.age >= JAB_AT && !p.move.guardUsed };
     // Let a standalone jump rise before the next strike, so the player
     // can see the arc. Launch combos need the tighter normal cancel window.
     if (key && this.demoIndex === this.progress && !(this.openingJump && p.y < .56)) {
@@ -219,18 +238,26 @@ export class TrainingMatch extends Match {
       if (!this.halfTick) return;
       input = this.demoInput(p);
     }
+    // Cross this age once per cast, even through hit stop or a half-speed demo.
+    const charge = this.practiceBeam;
+    if (charge && this.freeze <= 0 && charge.age < JAB_AT && charge.age + dt >= JAB_AT)
+      super.cmd('light', 1);
     super.step(input, dt);
     p.meter = b.meter = 100;
     if (!p.combo) {
       b.hp = b.maxHp;
       const jumping = this.openingJump && (p.y > 0 || p.vy > 0 || this.pending?.move === p.move);
-      if (!this.success && this.progress && !jumping) {
+      if (!this.success && this.progress && !jumping && !this.practiceBeam) {
         this.progress = 0;
         this.pending = null;
       }
     }
     // A failed future route must never leave the user locked into a demo.
     if (this.playing && ((this.success && !p.combo) || this.time > 4)) this.reset();
-    if (this.time >= this.advanceAt) this.selectLesson(this.lessonIndex + 1);
+    if (this.time >= this.advanceAt) {
+      // Optional practice is available via the picker, arrows or a direct link.
+      const next = this.lessonIndex + 1;
+      this.selectLesson(this.lessons[next]?.optional ? next + 1 : next);
+    }
   }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, MAX_GAP, MAX_HP, STEP, moveData } from '../src/combat.js';
+import { Match, MAX_GAP, MAX_HP, STEP, moveData, moveHits } from '../src/combat.js';
 import { CLASH_MOVES, CLASH_WINDOW } from '../src/clashes.js';
 import { pets } from '../src/pets.js';
 
@@ -65,14 +65,20 @@ test('opposing Hakai and Laser Eyes meet between fighters even after crossing si
   assert.equal(seen('hit').length, 0);
 });
 
-test('early Laser Eyes interrupts a still-charging beam outside the release window', () => {
+test('early Laser Eyes weakens the charging beam outside the clash window and both casts finish', () => {
   const { match, a, tick, seen } = duel('micky', 'rumi');
   match.cmd('range', 0, true);
   match.cmd('special', 1, true);
-  tick(2);
-  assert.equal(seen('clash').length, 0);
+  tick(moveData.lasers[0] + STEP);
   assert.ok(a.hp < MAX_HP);
-  assert.equal(seen('interrupt').length, 1);
+  assert.equal(a.move?.weakened, true);
+  tick(moveData.beam[1]);
+  assert.equal(seen('clash').length, 0);
+  assert.equal(seen('interrupt').length, 0);
+  assert.deepEqual(
+    seen('hit').map((event) => event.data.name),
+    [...Array(moveHits('lasers')).fill('lasers'), ...Array(moveHits('beam')).fill('beam')],
+  );
 });
 
 test('every compatible mirror pair can clash, with a strict release window for longer windups', () => {

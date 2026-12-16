@@ -22,6 +22,7 @@ const fish = `<svg aria-hidden="true" viewBox="0 0 36 32">
   <circle cx="27" cy="14" r="2.2" fill="#18191b"/>
 </svg>`;
 const boost = power => Math.round((power - 1) * 100);
+const parryMs = Math.round(PARRY_WINDOW * 1000);
 
 export function secondWind(keys) {
   const input = keys === layouts.touch ? 'the <b>Second Wind</b> button'
@@ -40,6 +41,18 @@ function clashTip(id) {
   return labels.length
     ? `<b>${pet.name}</b> · ${labels.join(' · ')}`
     : `${pet.name} has no clash moves. Try Micky’s ${beam.label} against Rumi’s Laser Eyes.`;
+}
+
+// Charging keeps the perfect guard window, but loses the usual held block.
+// Show the current seat’s buttons in both match and training Help.
+function beamGuide(enhance, range, guard, mode) {
+  const tip = mode === 'training'
+    ? `Choose <b>Beam guard</b>. After 3, 2, 1, tap <kbd>${guard}</kbd> to parry the dummy’s jab and land all ${beam.hits} pulses.`
+    : 'Facing Micky? Jump over the beam, block, parry or clash.';
+  return `<section><strong>${beam.label}</strong>
+      <p>On the ground with ${beam.cost} meter, press <kbd>${enhance}</kbd> + <kbd>${range}</kbd>. Hits during the chant cost HP. Only the first weakens this beam. Micky still fires up to ${beam.hits} pulses${mode === 'training' ? '' : ' unless he’s knocked out or the beams clash'}.</p>
+      <p>You get one attempt per chant. Tap <kbd>${guard}</kbd> in the last ${parryMs} ms before impact. A <b>perfect guard</b> deflects a strike or returns a shot with <b>Play Fetch</b>. The beam keeps its current power. Holding Guard early won’t block a hit.</p>
+      <p>${tip}</p></section>`;
 }
 
 function trainingGuide(id, keys) {
@@ -72,6 +85,7 @@ export function basics(id, keys, mode) {
       <p>Tap <kbd>${light}</kbd> three times. Uppercut with <kbd>${down}</kbd> + <kbd>${heavy}</kbd>. Step back and fire <b>${arsenal[id].range.label}</b> with <kbd>${range}</kbd> for ${arsenal[id].range.cost} meter.</p></section>
     <section><strong>Spend your meter</strong>
       <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p></section>
+    ${pets[id].id === 'micky' ? beamGuide(enhance, range, guard, mode) : ''}
     <section><strong>Elemental strike</strong>
       <p>On the ground, hold <kbd>${down}</kbd> and tap <kbd>${range}</kbd>${separate ? '' : ` or <kbd>${special}</kbd>`} for <b>${element.label}</b> (${element.cost} meter). ${element.hint}</p>
       ${separate ? `<p>Hold <kbd>${down}</kbd> and tap <kbd>${special}</kbd> for <b>${low.label}</b> (${low.cost} meter). ${low.hint}</p>` : ''}</section>`;
@@ -88,7 +102,7 @@ export function basics(id, keys, mode) {
     <section><strong>Defense</strong>
       <p>Hold <kbd>${guard}</kbd> to block. A blocked special that costs meter can still chip away ${CHIP_DAMAGE} HP per hit, down to 1 HP. Guard just before impact to parry. Duck under high strikes, time a duck to evade a mid, or jump over a sweep.</p></section>
     <section><strong>Play Fetch</strong>
-      <p>Tap <kbd>${guard}</kbd> just before a projectile hits. Guard in the last ${Math.round(PARRY_WINDOW * 1000)} ms to return it ${boost(FETCH_SPEED)}% faster with +${FETCH_DAMAGE} base damage. A second parry absorbs it.</p></section>
+      <p>Tap <kbd>${guard}</kbd> just before a projectile hits. Guard in the last ${parryMs} ms to return it ${boost(FETCH_SPEED)}% faster with +${FETCH_DAMAGE} base damage. A second parry absorbs it.</p></section>
     <section><strong>Beam clashes</strong>
       <p>Time your beam or sound wave to fire within ${CLASH_WINDOW}s of your rival’s. When they meet head-on at the same height, both pets recoil. Both spend meter and neither takes damage.</p>
       <p>${clashTip(id)}</p></section>

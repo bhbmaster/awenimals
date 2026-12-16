@@ -251,6 +251,9 @@ export class Inputs {
       axis: +actions.has('right') - actions.has('left'),
       down: actions.has('down'),
       guard: actions.has('guard') || actions.has('rally'),
+      // The dedicated Second Wind button simulates a chord, not a tap
+      // of Guard. Only the latter can deflect a hit during a beam charge.
+      ...(actions.has('rally') && !actions.has('guard') && { rallyOnly: true }),
       modifier: actions.has('modifier') || actions.has('rally'),
       // The attack queue receives presses immediately, including a charged Honk.
       special: this.held('special', side),

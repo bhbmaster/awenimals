@@ -148,8 +148,18 @@ export function trainingUI(hud, command) {
       auto.title = previousAuto ? 'Switch to repeating this drill' : 'Advance after completing a drill';
       auto.setAttribute('aria-pressed', previousAuto);
     }
-    const caption = (playing ? 'Demo ½×' : success ? 'Complete' : 'Landed') +
+    let caption = (playing ? 'Demo ½×' : success ? 'Complete' : 'Landed') +
       ' · ' + progress + '/' + lesson.keys.length;
+    if (!success && lesson.id === 'beam-guard') {
+      const move = match.practiceBeam, beat = match.guardBeat;
+      // One tap per charge. Once it's spent, never prompt a second press.
+      if (!move) caption = recent.includes('powerRange') ? 'Miss · Reset' : 'One guard tap';
+      else if (match.pending) caption = 'Deflected!';
+      else if (move.weakened || beat < 0) caption = 'Miss · Reset';
+      else if (move.guardUsed && !move.guardWindow) caption = beat ? 'Early · Reset' : 'Miss · Reset';
+      else if (move.guardUsed) caption = 'Guard tapped';
+      else caption = beat ? bindings.guard + ' in ' + beat : 'Tap ' + bindings.guard + '!';
+    }
     if (caption !== previousStatus) {
       previousStatus = caption;
       status.textContent = caption;

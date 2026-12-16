@@ -282,7 +282,7 @@ test('guard covers all four pulses of a distant beam without breaking the block'
   assert.equal(rival.y, 0);
 });
 
-test('the beam needs all 100 meter and a jab can stop the charge', () => {
+test('the beam needs all 100 meter and a jab weakens the charge without stopping it', () => {
   const short = duel('micky');
   short.p.meter = 99;
   short.match.cmd('range', 0, true);
@@ -298,12 +298,15 @@ test('the beam needs all 100 meter and a jab can stop the charge', () => {
   tick(0.2);
   assert.equal(p.move?.name, beam.name);
   match.cmd('light', 1);
-  tick(2);
+  tick(moveData.jab[0] + STEP);
+  assert.ok(p.hp < MAX_HP);
+  assert.equal(p.move?.weakened, true);
+  tick(beam.stats[1]);
   assert.deepEqual(
     seen('hit').map((e) => e.data.name),
-    ['jab'],
+    ['jab', ...Array(beam.hits).fill(beam.name)],
   );
-  assert.equal(rival.hp, MAX_HP);
+  assert.ok(rival.hp < MAX_HP);
 });
 
 test('enhanced range also casts Hakai while existing enhanced specials stay accessible', () => {

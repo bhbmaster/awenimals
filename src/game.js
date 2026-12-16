@@ -671,6 +671,7 @@ function controlList(id) {
     ['Enhanced skill', 4, 7],
     ['Ultimate', 4, 8],
     [pets[id].id === 'micky' ? beam.label : 'Ultimate (alt)', 4, 10],
+    [pets[id].id === 'micky' ? 'Parry during chant · once' : null, 3],
     [training() ? null : 'Second Wind', 3, 4],
   ].filter(([label]) => label);
   const row = ([label, ...keys]) => {
@@ -1192,7 +1193,8 @@ function hud() {
     else if (p.pet.kind === 'nova' && !enhanced)
       label = p.meter >= 50 ? 'Honk' : 'Whisper Honk';
     if (p.powerTime > 0) label = 'Power +25%  ' + Math.ceil(p.powerTime) + 's';
-    const ready = canRally(p, match.players[1 - i]);
+    const cast = p.move?.name === beam.name ? p.move : null;
+    const ready = !cast && canRally(p, match.players[1 - i]);
     if (p.rallyTime > 0 && !p.powerTime) label = 'Wind +15%  ' + Math.ceil(p.rallyTime) + 's';
     if (ready) {
       const keys = layout(i);
@@ -1202,6 +1204,24 @@ function hud() {
           : cpu(i) || i === touchSeat()
             ? 'Second Wind'
             : 'Hold ' + keys[3] + ' + ' + keys[4];
+    }
+    // The meter has already been spent. Show the remaining defensive
+    // option and its outcome under the correct fighter, even in a mirror.
+    if (cast) {
+      const guardKey = layout(i)[3];
+      const charging = cast.age < cast.start;
+      if (cast.deflected) label = 'Deflected!';
+      else if (cast.weakened) label = 'Beam weakened';
+      else if (!charging) label = 'Full power';
+      else if (cast.guardWindow) label = 'Deflecting';
+      else if (cast.guardUsed) label = 'Guard spent';
+      else label = cpu(i) || p.guardCD || training() ? 'Charging' : guardKey + ' · Parry';
+      // The same countdown as the drill strip, just above the action so
+      // the player can keep watching the rival's paws on smaller screens.
+      if (i === 0 && match.practiceBeam && !cast.guardUsed && !cast.weakened && match.guardBeat >= 0) {
+        const cue = match.guardBeat ? guardKey + ' in ' + match.guardBeat : guardKey + '!';
+        if ($('call').textContent !== cue) flash(cue, match.playing ? .65 : .34);
+      }
     }
     if (i === touchSeat()) {
       const wind = $('wind');
@@ -1213,7 +1233,7 @@ function hud() {
     const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
     const power = bar.querySelector('.power');
     const text =
-      ready || board.width < 366 || (board.width <= 550 && p.meter >= 99.99)
+      cast || ready || board.width < 366 || (board.width <= 550 && p.meter >= 99.99)
         ? label
         : label + '  •  ' + amount;
     if (power.textContent !== text) power.textContent = text;

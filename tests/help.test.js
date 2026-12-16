@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basics, modeGuide, secondWind } from '../src/help.js';
-import { MAX_HP, ROUND_SECONDS } from '../src/combat.js';
+import { MAX_HP, PARRY_WINDOW, ROUND_SECONDS } from '../src/combat.js';
 import { CLASH_WINDOW } from '../src/clashes.js';
 import { HEAL, POWER_SECONDS } from '../src/food.js';
 import { layouts } from '../src/inputs.js';
 import { kinds, modeNames } from '../src/modes.js';
 import { elementFor, moves } from '../src/moves.js';
-import { arsenal } from '../src/arsenal.js';
+import { arsenal, beam } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 
 test('Basics shows the selected pet’s real attacks on every input layout', () => {
@@ -36,6 +36,34 @@ test('Basics and Training distinguish elemental strikes from dedicated crouching
         assert.ok(html.includes(`${down} ${options} for <b>${element.label}</b> (50 meter). ${element.hint}`), pet.name);
         if (low) assert.ok(html.includes(`<kbd>${keys[8]}</kbd> for <b>${low}</b>`), pet.name);
       }
+    }
+  }
+});
+
+test('Micky’s beam tip pairs the current seat’s charge and perfect guard in Basics and Training', () => {
+  const micky = pets.findIndex(p => p.id === 'micky');
+  const heading = `<strong>${beam.label}</strong>`;
+  for (const mode of ['solo', 'training']) {
+    for (const keys of Object.values(layouts)) {
+      // Check the beam section alone. Other sections also show Guard and Play Fetch.
+      const tip = basics(micky, keys, mode).split(heading)[1]?.split('</section>')[0];
+      assert.ok(tip?.includes(`On the ground with ${beam.cost} meter`));
+      assert.ok(tip.includes(`<kbd>${keys[4]}</kbd> + <kbd>${keys[10]}</kbd>`));
+      assert.ok(tip.includes(`Tap <kbd>${keys[3]}</kbd> in the last ${Math.round(PARRY_WINDOW * 1000)} ms`));
+      assert.match(tip, /cost HP.*first weakens.*still fires/s);
+      assert.ok(tip.includes(beam.hits + ' pulses'));
+      assert.match(tip, /perfect guard.*strike.*Play Fetch.*current power.*Holding Guard early won’t block/s);
+      if (mode === 'training') {
+        assert.ok(tip.includes(`3, 2, 1, tap <kbd>${keys[3]}</kbd>`));
+        assert.match(tip, /Beam guard.*parry.*jab.*land all/s);
+        assert.doesNotMatch(tip, /knocked out/);
+      } else {
+        assert.match(tip, /knocked out.*clash.*Jump.*block.*parry.*clash/s);
+        assert.doesNotMatch(tip, /Beam guard/);
+      }
+    }
+    for (const [i, pet] of pets.entries()) {
+      if (i !== micky) assert.ok(!basics(i, layouts.keyboard, mode).includes(heading), pet.name);
     }
   }
 });

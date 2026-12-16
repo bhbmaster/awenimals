@@ -78,7 +78,7 @@ test('touch slides, releases and Second Wind preserve their actual tick boundari
   assert.equal(controls.state(0, 20).axis, -1);
   assert.equal(controls.state(0, 24).guard, false);
   assert.deepEqual(controls.state(0, 40), {
-    axis: 0, down: true, guard: true, modifier: true, special: false,
+    axis: 0, down: true, guard: true, rallyOnly: true, modifier: true, special: false,
   });
   assert.equal(controls.state(0, 45).down, false);
   assert.equal(controls.state(0, 54).guard, true);

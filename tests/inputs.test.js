@@ -85,7 +85,9 @@ test('keyboard emits once per action, cancels native clicks and preserves browse
   assert.equal(key('keyup', 'Enter'), true);
   assert.equal(key('keydown', 'KeyR', { metaKey: true }), false);
   assert.equal(key('keydown', 'KeyZ'), false);
-  assert.equal(key('keydown', 'KeyY'), false);
+  // Stats has a roster shortcut. During shared play this remains P1's ranged attack.
+  assert.equal(key('keydown', 'KeyY'), true);
+  assert.equal(key('keyup', 'KeyY'), true);
   assert.equal(key('keydown', 'KeyO'), false);
   for (const code of ['Space', 'Escape', 'Tab', 'KeyQ', 'KeyE', 'KeyH', 'KeyC', 'KeyR', 'KeyF']) {
     key('keydown', code);
@@ -93,6 +95,7 @@ test('keyboard emits once per action, cancels native clicks and preserves browse
   }
   assert.deepEqual(events, [
     'confirm',
+    'stats',
     'confirm',
     'back',
     'target',

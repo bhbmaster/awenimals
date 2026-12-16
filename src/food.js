@@ -56,6 +56,7 @@ function collect(match, p) {
     duration = p.powerTime = POWER_SECONDS;
   }
   match.food = null;
+  match.fightStats?.pickup(p.side);
   match.emit('pickup', p, { kind, x, y, amount, duration });
 }
 

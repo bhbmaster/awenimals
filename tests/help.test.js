@@ -96,6 +96,17 @@ test('Training replaces round rules with the selected combo, practice controls a
   }
 });
 
+test('Help distinguishes the battle tally, practice results and untracked modes', () => {
+  const guide = mode => basics(0, layouts.keyboard, mode);
+  assert.match(guide('solo'), /battle wins and losses.*Next rival/);
+  assert.match(guide('local'), /P1 and P2 battle wins.*Next arena/);
+  assert.match(guide('tower'), /battle wins and losses across floors.*retries/);
+  assert.match(guide('training'), /Pause → Roster.*Repeat.*Demos don’t count/);
+  for (const mode of ['watch', 'saver', 'training']) assert.doesNotMatch(guide(mode), /bottom tally/);
+  assert.match(modeGuide('solo'), /Climb again.*Only finished battles.*CPU vs CPU and Screensaver skip stats/s);
+  assert.match(modeGuide('solo'), /in this browser.*Reset all → Erase stats/s);
+});
+
 test('Play Fetch uses the guard button and beam clashes identify compatible attacks', () => {
   for (const keys of Object.values(layouts)) {
     const html = basics(0, keys);

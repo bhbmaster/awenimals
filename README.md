@@ -6,6 +6,8 @@
 
 Sixteen pets, nine arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
+**[Stats and personal bests](#stats-and-personal-bests)** · Press **Y** on the roster to see your last run, career records and fighter rankings.
+
 [![Winstony’s Hakai meets Rumi’s Laser Eyes on Volcano](preview/clash.jpg)](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano)
 
 **Try a beam clash.** [Open Winstony vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano). On a shared keyboard, press **Left Shift+T** and **Right Shift+L** together when the round begins. The two specials meet in the middle. For hands-free play, [watch the CPUs fight on Volcano](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=winstony&p2=rumi&arena=volcano).
@@ -72,7 +74,7 @@ Pull apart to see more of the arena, then dash back in for a close-up. Each pet 
 
 **Win two rounds to take the battle.** Outside Training, each round starts with **1,000 HP**, a full move meter and **90 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets 1 HP and eight more seconds. The tiebreaker repeats until one pet leads.
 
-The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win.
+The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. The [tally at the bottom](#stats-and-personal-bests) counts whole battles.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **53 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
@@ -110,6 +112,25 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 **Check the balance.** Run [the CPU round robin](#test-the-fighter-balance) to see each pet’s win rate. Both seats play every matchup at all three difficulties.
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
+
+## Stats and personal bests
+
+Win a battle 2–1, pick **Next rival** and lose 0–2. The tally now shows **W 1 · L 1**. **Rematch**, **Next arena** and **Retry floor** also keep the tally going. In Local versus it shows each player’s wins.
+
+Return to the roster or choose **Climb again** to see the whole run. Leaving mid-battle keeps earlier results and drops the unfinished battle. In Training, choose **Pause → Roster** to see how many drills you finished. Completing the same drill three times counts as three completions and one distinct drill. Demos, CPU vs CPU and Screensaver skip tracking.
+
+Select **Stats** on fighter select, press **Y** on the keyboard or click the **right stick** on a controller. Review your last run, career totals and results by pet. Single player and Tournament share career records. Local P1, local P2 and Training each have their own totals.
+
+| Stat | What counts |
+| --- | --- |
+| Unique moves | Throw the same tennis ball five times and you’ve made five attacks with one move. |
+| Attacks and accuracy | Each move you start counts once. If one or more pulses of Micky’s beam land, that’s one hit. Accuracy is hits divided by attacks. |
+| Blocked and missed | A guard or parry counts as blocked if no hit lands. An attack that never connects counts as a miss, including an interruption before contact. |
+| Damage | Actual HP taken off your rival, including chip damage. A shot returned with Play Fetch can earn you damage without adding another attack. |
+| Actions per minute (APM) | Attacks, jumps, dashes and guards you start per minute of active play. Holding a button adds no extra actions. |
+| Personal bests | Beat your longest win streak, biggest combo or fastest battle win. Win an entire battle without taking damage for a flawless victory. |
+
+Stats stay in this browser. The offline game and the website keep separate records. If the browser blocks storage, stats last only until you close or reload the page. To forget all records here, choose **Stats → Reset all → Erase stats**. Your game settings stay intact.
 
 ## Share a matchup
 
@@ -156,6 +177,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 | Help | H | B | Circle |
 | Jump straight to Moves | C | — | — |
 | Graphics | G | — | — |
+| [Stats](#stats-and-personal-bests) | Y | Click right stick (RS) | R3 |
 | Credits | V | — | — |
 | Fight or confirm | Enter or Space | A | Cross |
 

@@ -245,6 +245,7 @@ export class Match {
         p.vx = 6.9 * d * (p.physics.dash ?? 1);
         p.dash = 0.18;
         p.tap = -1;
+        this.fightStats?.action(side);
         this.emit('dash', p);
       } else {
         p.lastDir = d;
@@ -280,6 +281,7 @@ export class Match {
       }
       trait('jump', p, this.players[1 - p.side], { air });
       p.move = null;
+      this.fightStats?.action(p.side);
       this.emit('jump', p);
       return true;
     }
@@ -345,7 +347,10 @@ export class Match {
     if (name === 'dive') p.vy = -(arsenal[p.id].diveSpeed ?? 4);
     if (['jab', 'cross', 'heavy', 'upper', 'slap', 'dive', 'air', 'breaker'].includes(name))
       p.vx = p.dir * (name === 'heavy' ? 2.25 : name === 'air' ? arsenal[p.id].airDrive ?? 1.64 : 1.64);
-    this.emit(specials.has(name) ? 'special' : 'swipe', p, name);
+    // Record the move that actually started, after meter and cancel checks.
+    const special = specials.has(name);
+    this.fightStats?.start(p, special);
+    this.emit(special ? 'special' : 'swipe', p, name);
   }
   // A true result consumes this hit or projectile. False leaves it in play,
   // including a shot which just changed direction on a perfect guard.
@@ -380,6 +385,7 @@ export class Match {
       b.move.age = b.move.start - 0.097;
       b.meter = Math.min(100, b.meter + 14);
       trait('parry', b, p);
+      this.fightStats?.contact(p, m, 'parry');
       this.emit('parry', b);
       b.parry = 0.28;
       return true;
@@ -408,10 +414,13 @@ export class Match {
           p.vx = -p.dir * (deflect ? 9 : 2);
         }
       } else b.meter = Math.min(100, b.meter + 7);
+      const beforeGuard = b.hp;
       if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - CHIP_DAMAGE);
       if (!deflect) this.freeze = just ? 0.072 : 0.037;
       trait(just ? 'parry' : 'guard', b, p);
-      if (just && shot && !shot.sender) {
+      const fetch = just && shot && !shot.sender;
+      this.fightStats?.contact(p, m, fetch ? 'fetch' : just ? 'parry' : 'block', beforeGuard - b.hp);
+      if (fetch) {
         // Play Fetch. Keep the original toy and flight arc while changing
         // ownership and giving the return fresh range. A second parry absorbs it.
         shot.sender = p;
@@ -461,6 +470,9 @@ export class Match {
     p.comboTime = 1.03;
     this.bestBySide[p.side] = Math.max(p.combo, this.bestBySide[p.side]);
     this.best = this.bestBySide[0];
+    // A finishing hit can have more power than the remaining HP. Record the
+    // actual loss here, before a training dummy can refill its health bar.
+    this.fightStats?.contact(p, m, 'hit', Math.min(b.hp, damage));
     b.hp = Math.max(0, b.hp - damage);
     // Both sides can be due to hit in this tick. If the rival connected
     // first and took the last HP, the planted caster gets no return pulse.
@@ -803,10 +815,12 @@ export class Match {
     // survives key-up. One attempt per cast rewards reading the incoming
     // attack instead of tapping continuously through the entire chant.
     const guard = !!i.guard && !i.rallyOnly;
+    this.fightStats?.guard(p, guard, free);
     if (p.move?.name === beam.name) {
       const m = p.move;
       m.deflected = Math.max(0, m.deflected - dt);
       if (guard && !p.wasGuard && !m.guardUsed && !p.guardCD && m.age < m.start) {
+        this.fightStats?.guard(p, guard, true);
         m.guardWindow = PARRY_WINDOW;
         m.guardUsed = true;
       }
@@ -908,6 +922,7 @@ export class Match {
       return;
     }
     this.time += dt;
+    this.fightStats?.tick(dt);
     this.remaining = Math.max(0, this.deadline - this.time);
     const [p, b] = this.players;
     const first = this.cpuSides[0] ? this.cpu(p, b, dt) : input;
@@ -973,6 +988,7 @@ export class Match {
         this.emit('overtime', p);
       } else {
         this.winner = p.hp > b.hp ? 0 : 1;
+        if (!p.hp || !b.hp) this.fightStats?.knockout(this.winner);
         this.emit('finish', this.players[this.winner]);
       }
     } else updateFood(this, dt, EDGE);

@@ -1,0 +1,92 @@
+.battle-tally {
+  display: inline-flex;
+  align-items: center;
+  gap: .42em;
+  padding: .36em .8em;
+  background: var(--dark);
+  color: var(--paper);
+  font: normal clamp(11px, min(1.05vw, 1.9dvh), 18px)/1 Mono, monospace;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.battle-tally > span {
+  color: #c7cbd2;
+  border-right: 1px solid var(--line);
+  margin-right: .32em;
+  padding-right: .78em;
+  font: normal 1.1em/1 Tall, sans-serif;
+  letter-spacing: .08em;
+}
+.battle-tally b {
+  color: var(--gold);
+}
+.battle-tally b + strong + b {
+  color: #c7cbd2;
+  margin-left: .45em;
+}
+.battle-tally.versus b:first-of-type {
+  color: var(--a);
+}
+.battle-tally.versus b:last-of-type {
+  color: var(--b);
+}
+.battle-tally strong {
+  font: normal 1.22em/1 Title, sans-serif;
+}
+#tally {
+  display: flex;
+  justify-content: center;
+}
+#tally .battle-tally {
+  border-top: 2px solid var(--gold);
+}
+/* Let the keyboard legend determine its own height. Local versus can use
+   two rows, and long special names can change the line count at any time. */
+#hud.controller:has(> #tally) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+#hud.controller #tally + #buttons {
+  position: static;
+  padding-bottom: max(.56em, env(safe-area-inset-bottom));
+}
+#hud.between #tally,
+#hud #banner:not(:empty) ~ #tally,
+#hud:has(+ #overlay:not([hidden])) #tally {
+  display: none;
+}
+/* Keep the center lane clear of both three-key pads and Second Wind. */
+#hud:not(.controller) #tally {
+  position: absolute;
+  inset-inline: calc(var(--inset) + 3 * var(--pad) + 3 * var(--gap));
+  bottom: var(--touch-bottom);
+  container-type: inline-size;
+}
+#hud:not(.controller):has(#wind:not([hidden])) #tally {
+  bottom: calc(var(--touch-bottom) + var(--pad) + var(--gap));
+}
+@container (max-width: 175px) {
+  #tally .battle-tally > span {
+    display: none;
+  }
+}
+@container (max-width: 100px) {
+  #tally .battle-tally {
+    display: none;
+  }
+}
+/* The winner strip lives in the overlay. Attach the updated tally to its
+   top edge without taking width from the action buttons on narrow phones. */
+.winner {
+  position: relative;
+}
+.winner .battle-tally {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border-bottom: 2px solid var(--gold);
+}

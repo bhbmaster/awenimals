@@ -12,7 +12,7 @@ export function credits({ overlay, close }) {
     <div id="credit-body">
       <div class="credit-intro">
         <div>
-          <small>Created by</small>
+          <small>Awenimals v${window.files.version} · Created by</small>
           <strong>bhbmaster (Kostia)</strong>
           ${link(repo, 'github.com/bhbmaster/awenimals')}
         </div>

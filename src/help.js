@@ -71,8 +71,17 @@ function trainingGuide(id, keys) {
       <p><b>Auto</b> advances when you land the full sequence. Switch to <b>Repeat</b> to stay on this drill.</p></section>
     <section><strong>Try it yourself</strong>
       <p>Choose ${button('Demo', demo)} to watch at half speed. Let it finish or choose <b>Stop</b> to practice the same drill.</p>
-      <p><b>Landed</b> tracks each step. <b>Held</b> shows buttons down now and <b>Inputs</b> shows up to six recent actions. Use ${button('Reset', reset)} to bring both pets back together.</p></section>`;
+      <p><b>Landed</b> tracks each step. <b>Held</b> shows buttons down now and <b>Inputs</b> shows up to six recent actions. Use ${button('Reset', reset)} to bring both pets back together.</p>
+      <p>Choose <b>Pause → Roster</b> to see your practice stats. Every drill you complete counts, even on Repeat. Demos don’t count.</p></section>`;
 }
+
+// The diamonds count rounds within one battle. The bottom tally survives
+// a rematch or a new opponent and only appears in human-controlled battles.
+const tallyTips = {
+  solo: 'The bottom tally keeps your battle wins and losses through Rematch and Next rival.',
+  local: 'The bottom tally keeps P1 and P2 battle wins through Rematch and Next arena.',
+  tower: 'The bottom tally keeps your battle wins and losses across floors, including retries.',
+};
 
 export function basics(id, keys, mode) {
   const [, , down, guard, enhance, light, heavy, , special, , range] = keys;
@@ -97,7 +106,8 @@ export function basics(id, keys, mode) {
       <div><strong>${ROUND_SECONDS}s</strong><small>Clock</small></div>
     </div>
     <section><strong>First to two <i class="win-marks" aria-hidden="true"></i></strong>
-      <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds for ${pets[id].name}’s cuddle finisher.</p></section>
+      <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds for ${pets[id].name}’s cuddle finisher.</p>
+      ${tallyTips[mode] ? `<p>${tallyTips[mode]}</p>` : ''}</section>
     ${attacks}
     <section><strong>Defense</strong>
       <p>Hold <kbd>${guard}</kbd> to block. A blocked special that costs meter can still chip away ${CHIP_DAMAGE} HP per hit, down to 1 HP. Guard just before impact to parry. Duck under high strikes, time a duck to evade a mid, or jump over a sweep.</p></section>
@@ -131,6 +141,9 @@ export function modeGuide(current) {
     ${kinds.map(mode => `<section class="mode-rule">
       ${modeIcon(mode)}<div><strong>${modeNames[mode]}</strong>${mode === current ? '<small>Selected</small>' : ''}
         <p>${modeTips[mode]}</p></div></section>`).join('')}
+    <section><strong>Stats</strong>
+      <p>Return to the roster or choose <b>Climb again</b> to see your run. Only finished battles count. Single player and Tournament share career records. Local versus and Training stay separate. CPU vs CPU and Screensaver skip stats.</p>
+      <p>On fighter select, tap <b>Stats</b>, press <kbd>Y</kbd> on the keyboard or click the right stick. To clear your records in this browser, choose <b>Reset all → Erase stats</b>.</p></section>
     <section><strong>Arenas &amp; weather</strong>
       <p>Scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. Each outdoor battle gets one forecast for all rounds. Rematches draw again unless your link sets the weather.</p>
       <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>

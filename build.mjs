@@ -13,7 +13,7 @@ const program = await build({
 });
 // The page has a single style sheet, including when opened directly from
 // disk. Later rules specialize the base HUD for overlays and practice.
-const css = ['game', 'hud', 'panels', 'modes', 'credits', 'training']
+const css = ['game', 'hud', 'panels', 'modes', 'credits', 'training', 'tally', 'stats']
   .map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
 const template = read('src/index.html', 'utf8');
 const fontNames = {
@@ -84,8 +84,10 @@ const layout = template
   .replace('/*STYLES*/', () => css)
   .replace('<!--LICENSES-->', () => '<script type="text/plain" id="licenses">' + licenses + '</script>');
 
+// Keep Credits in both builds tied to the same release as the package.
+const { version } = JSON.parse(read('package.json', 'utf8'));
 function page(path, logoURL, files) {
-  const preload = 'window.files=' + JSON.stringify({ ...files, voices }) + ';\n';
+  const preload = 'window.files=' + JSON.stringify({ ...files, voices, version }) + ';\n';
   const script = (preload + program.outputFiles[0].text).replace(/<\/script/gi, '<\\/script');
   const html = layout.replace('__LOGO__', () => logoURL).replace('/*GAME*/', () => script);
   save(path, html);

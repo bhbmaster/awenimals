@@ -29,6 +29,7 @@ const menuKeys = {
   KeyC: 'help',
   KeyH: 'basics',
   KeyV: 'credits',
+  KeyY: 'stats',
   KeyR: 'random',
   KeyF: 'difficulty',
   Tab: 'target',
@@ -57,6 +58,7 @@ const menuPad = {
   4: 'stagePrev',
   5: 'stageNext',
   8: 'settings',
+  11: 'stats',
 };
 const matchPad = {
   ...nav,

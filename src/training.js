@@ -69,6 +69,12 @@ export class TrainingMatch extends Match {
     return this.lessons[this.lessonIndex];
   }
 
+  trackPractice() {
+    // This session survives the fresh Match used for each drill. Repeat
+    // can earn several clears while the picker shows just one check mark.
+    return this.practiceStats ??= { completions: 0, drills: [] };
+  }
+
   selectLesson(index) {
     const n = this.lessons.length;
     this.lessonIndex = ((index % n) + n) % n;
@@ -204,6 +210,13 @@ export class TrainingMatch extends Match {
         this.pending = null;
         if (this.success && !this.playing) {
           this.completed.add(this.lesson.id);
+          // Count the final confirmed hit, not frames of the success banner.
+          // Store canonical IDs so old links and alternate inputs count once.
+          const stats = this.practiceStats;
+          if (stats) {
+            stats.completions++;
+            if (!stats.drills.includes(this.lesson.id)) stats.drills.push(this.lesson.id);
+          }
           // Leave the final hit readable. Pausing freezes simulation time,
           // and Reset or a manual selection cancels the scheduled change.
           if (this.autoAdvance) this.advanceAt = this.time + 1.6;

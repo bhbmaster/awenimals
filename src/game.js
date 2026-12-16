@@ -9,6 +9,11 @@ import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
 import { basics, modeGuide, secondWind } from './help.js';
 import { credits } from './credits.js';
+import { trackFight } from './fight-stats.js';
+import { createStatStore, statKey } from './stat-store.js';
+import { StatRun } from './stat-run.js';
+import { statsPanel } from './stats.js';
+import { updateTally, tallyMarkup } from './tally.js';
 import { setup } from './setup.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
@@ -94,6 +99,12 @@ const tag = (i) => {
   return watching() ? 'CPU ' + (i + 1) : cpu(i) ? 'CPU' : 'P' + (i + 1);
 };
 const primary = () => (cpu(0) && !cpu(1) ? 1 : 0);
+// Only a player-initiated run owns a record. The same run survives new
+// rounds, rematches, rival changes and tower retries. Idle modes opt out.
+let records, session, roundStats;
+const statStore = () => (records ??= createStatStore());
+const newSession = () => watching() ? null : new StatRun(mode, primary(), statStore());
+const battleWins = () => session?.summary?.sides.map(s => s.wins) ?? [0, 0];
 const held = (key, i = primary()) => controls.held(key, i);
 const controls = new Inputs(press, (label, lost = []) => {
   controller = label;
@@ -545,7 +556,7 @@ function keepPanel() {
 function askLeave() {
   dialog(
     'leave',
-    '<small>Tournament</small><h2>Leave the tower?</h2><p>Leaving ends this run and clears your progress.</p>',
+    '<small>Tournament</small><h2>Leave the tower?</h2><p>Leaving ends this climb. Completed battles still count.</p>',
     [
       ['Keep playing', keepPanel()],
       ['Leave tournament', backToMenu],
@@ -780,7 +791,33 @@ function showCredits() {
     },
   });
 }
-function backToMenu() {
+function showStats(summary = null, after = null) {
+  if (!summary && after) return after();
+  if (!summary && phase !== 'select') return;
+  controls.menu = true;
+  controls.reset();
+  phase = 'stats';
+  panel = statsPanel({
+    overlay: $('overlay'), store: statStore(), photo, summary, again: !!after,
+    close() {
+      panel = null;
+      controls.reset();
+      $('overlay').hidden = true;
+      // A finished climb can go directly into another bracket. Leave the
+      // original roster selections on run until the final return to select.
+      if (after) return after();
+      phase = 'select';
+      $(summary ? 'fight' : 'stats').focus({ preventScroll: true });
+    },
+  });
+}
+function backToMenu(reconnect = false) {
+  // Practice has no win screen. Reset, Demo and changing drills all
+  // belong to the same visit, so commit the human's practice once here.
+  if (training() && match?.practiceStats && roundStats)
+    session?.practice(roundStats, match.practiceStats);
+  const summary = session?.summary;
+  session = roundStats = null;
   controls.training = false;
   practiceUI.hide();
   rotation = transition = null;
@@ -804,6 +841,8 @@ function backToMenu() {
   audio.setMode('select');
   hints();
   paint();
+  if (summary) showStats(summary, reconnect ? () => settings() : null);
+  else if (reconnect) settings();
 }
 function graphicsLabel() {
   const button = $('graphics');
@@ -969,12 +1008,13 @@ function press(a, i = 0) {
     }
     return;
   }
-  if (phase === 'settings' || phase === 'credits') return panel.press(a);
+  if (phase === 'settings' || phase === 'credits' || phase === 'stats') return panel.press(a);
   if (phase === 'result') stopAuto();
   if (phase === 'select') {
     if (['left', 'right', 'up', 'down'].includes(a)) return navigate(a);
     if (a === 'settings') return settings();
     if (a === 'credits') return showCredits();
+    if (a === 'stats') return showStats();
     if (a === 'target') toggle(1 - target);
     if (a === 'difficulty') return chooseDifficulty();
     if (a === 'stageNext' || a === 'stagePrev') changeStage(a === 'stageNext' ? 1 : -1);
@@ -1051,6 +1091,8 @@ function press(a, i = 0) {
           restoreGuidePanel = keepPanel();
           return help(false, helpTab, 0);
         }
+        if (phase === 'result' && floor === run.floors.length - 1 && battle.winner === 0)
+          return backToMenu();
         return askLeave();
       }
       backToMenu();
@@ -1134,6 +1176,7 @@ function event(type, p, d) {
     controls.reset();
     const number = battle.round;
     battle.record(p.side);
+    session?.round(roundStats, p.side);
     markWins();
     if (battle.winner === null) {
       phase = 'between';
@@ -1147,6 +1190,9 @@ function event(type, p, d) {
       sound('roundWin');
       return;
     }
+    // Commit once, at the deciding hit. The results menu can be rebuilt,
+    // and leaving during the next fight must keep this one in the books.
+    session?.finish(p.side, !!run && floor === run.floors.length - 1 && p.side === 0);
     phase = 'finish';
     end = 0;
     audio.setMode('win', p);
@@ -1252,9 +1298,13 @@ function markWins() {
   }
 }
 function newRound() {
-  if (training()) return new TrainingMatch(player, enemy, level, event, query.get('drill'));
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
-  return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
+  const next = training()
+    ? new TrainingMatch(player, enemy, level, event, query.get('drill'))
+    : new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
+  roundStats = session ? trackFight(next) : null;
+  if (training()) next.trackPractice();
+  return next;
 }
 // A controller can disconnect or the tab can lose visibility while the next pair loads.
 function pauseIfUnavailable() {
@@ -1279,6 +1329,7 @@ function ready() {
   $('round').textContent = training() ? 'Training' : prefix + 'Round ' + battle.round;
   audio.decider = battle.round === 3;
   markWins();
+  updateTally($('hud'), mode, battleWins(), primary());
   battleHints();
   hud();
   flash('', 0);
@@ -1325,8 +1376,7 @@ async function start(drop = false) {
   if (disconnected()) {
     if (phase === 'paused') return settings(true);
     if (run) return settings(true, () => showTower());
-    backToMenu();
-    return settings();
+    return backToMenu(true);
   }
   exhibition = 0;
   $('overlay').className = 'loading';
@@ -1347,6 +1397,7 @@ async function start(drop = false) {
     world ??= new World($('world'), graphics);
     world.setView(board);
     battle = new Battle();
+    session?.start([pets[player].id, pets[enemy].id]);
     match = newRound();
     $('world').hidden = false;
     await world.start(match, stage, transition, query.get('weather'));
@@ -1401,6 +1452,7 @@ function launchLink() {
 }
 function launch() {
   if (disconnected()) return settings();
+  session = newSession();
   nextExit = exitSequence(mode, previewExit ?? query.get('exit'));
   rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
   bout = 0;
@@ -1478,8 +1530,11 @@ function result() {
         [
           'Climb again',
           () => {
-            floor = 0;
-            showTower();
+            showStats(session.summary, () => {
+              session = newSession();
+              floor = 0;
+              showTower();
+            });
           },
         ],
       ];
@@ -1522,7 +1577,7 @@ function result() {
   const score = battle.wins[w.side] + '–' + battle.wins[1 - w.side];
   dialog(
     'result',
-    `<section><small>${score} / ${heading}</small><h2>${victory}</h2></section>`,
+    `<section><small>${score} / ${heading}</small><h2>${victory}</h2>${tallyMarkup(mode, battleWins(), primary())}</section>`,
     actions,
   );
   if (watching()) {
@@ -1633,6 +1688,18 @@ window.addEventListener('keydown', (e) => {
 });
 $('help').onclick = () => help();
 $('credits').onclick = showCredits;
+$('stats').onclick = () => showStats();
+// A reset in another window also clears the running tally and any open
+// recap here. The current battle is still allowed to finish normally.
+window.addEventListener('storage', e => {
+  if (!records?.persistent || (e.key !== statKey && e.key !== null) || e.newValue !== null) return;
+  if (session) session.summary = null;
+  if (phase === 'stats') panel.forget(true);
+  if (session && !training()) {
+    updateTally($('hud'), mode, battleWins(), primary());
+    $('overlay').querySelector('.winner .battle-tally')?.remove();
+  }
+});
 $('fight').onclick = launch;
 $('mode').onclick = () => settings();
 $('difficulty').onclick = chooseDifficulty;

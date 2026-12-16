@@ -17,8 +17,9 @@ PROFILES = [
     (0.326, 0.851, 0.694, 1.219, 0.817),
     (0.341, 1.008, 0.755, 1.428, 0.885),
     (0.317, 0.61, 0.24, 1.618, 0.165),
+    (0.249, 0.848, 0.578, 1.239, 0.683),
 ]
-PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073, 0.086, 0.072]
+PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073, 0.086, 0.072, 0.064]
 
 
 def trunk(b):
@@ -42,6 +43,10 @@ def trunk(b):
         "nape", (0, withers + 0.055, L * 0.793), b.neck + V((0, 0.164, 0.012)), 0.681 * B, 1.047, 0.78
     )
     b.bridge("nape", (0, withers + 0.04, L * 0.923), b.neck + V((0, 0.046, 0.13)), 0.56 * B, 1.039)
+    if k == 11:
+        # Rumi's high, narrow waist meets a fuller bib below the leash clip.
+        b.muscle("rib", (0, withers - 0.052, L * 0.832), (0.198, 0.272, 0.216), 0.17)
+        b.bridge("rib", (0, withers - 0.178, L * 0.83), b.neck, 0.158, 0.947)
     if k == 9:
         # A broad retriever breast with a longer, tapered ruff, accentuated
         # by a second layer of fine golden hair in the render groom.
@@ -104,6 +109,18 @@ def limb(b, front, sign, label):
     b.bridge(flex, h, p, R * 0.79, 0.937, 1.075)
     b.muscle(flex, p + V((0, 0.012, 0.011)), (R * 0.872, R * 1.16, R * 0.94))
     b.muscle(end, p + V((0, -p.y + R * 0.863, 0.041)), (R * 1.16, R * 0.818, R * 1.36), -0.05)
+    if b.k == 11:
+        # Soft cuffs drape over the wrists and flare just above the toes.
+        b.bridge(mid, e, h, 0.081, 0.914, 0.97)
+        b.bridge(flex, h, p, 0.073, 0.976, 1.05)
+        b.muscle(end, p + V((0, -0.011, 0.035)), (0.087, 0.082, 0.114), -0.16)
+        for side in (-1, 1):
+            b.bridge(
+                end,
+                p + V((side * 0.041, 0.024, 0.016)),
+                p + V((side * 0.068, -0.035, 0.086)),
+                0.035,
+            )
     for i in range(4):
         d = i - 1.5
         b.muscle(

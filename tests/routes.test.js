@@ -16,6 +16,7 @@ const routes = {
   micky: ['jab', 'cross', 'bonk', 'meow'],
   enzo: ['plead', 'heavy', 'offer'],
   kitty: ['jab', 'groove', 'groove', 'upper', 'air', 'dive'],
+  rumi: ['jab', 'tug', 'cling', 'air', 'dive'],
 };
 
 function press(match, key) {

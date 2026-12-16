@@ -114,6 +114,10 @@ function onBeat(event, p, rival, { name }) {
   if (event === 'start' && name === 'upper') clear(p);
 }
 
+function treatPlease(event, p) {
+  if (event === 'beg') activate(p, 0.3);
+}
+
 // A new pet may reuse a moveset without inheriting another animal's trait.
 const abilities = new Map([
   ['winstony', observe],
@@ -127,6 +131,7 @@ const abilities = new Map([
   ['micky', loafGuard],
   ['enzo', bestFriend],
   ['kitty', onBeat],
+  ['rumi', treatPlease],
 ]);
 
 export function trait(event, p, rival, detail = {}) {

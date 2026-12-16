@@ -1,6 +1,7 @@
 // Color and geometry are driven by the fighter's actual kit and the simulation.
 // All shapes reuse the two dynamic layers in Effects. No meshes per projectile.
 import { arsenal } from './arsenal.js';
+import { drawBiscuit } from './rumiToys.js';
 import { shotHeight } from './combat.js';
 
 const { PI, min, max, cos, sin } = Math;
@@ -168,6 +169,8 @@ export function drawShot(fx, shot) {
   trail(fx, shot, colors, m.name === 'comet' ? 1.84 : 1.28);
   fx.disc(x, y, z, 0.49, main, 0.73);
   switch (m.name) {
+    case 'biscuit':
+      return drawBiscuit(fx, shot);
     case 'quasar':
       fx.disc(x, y, z, 0.19, accent, 0.94, false);
       for (let i = 0; i < 4; i++) {

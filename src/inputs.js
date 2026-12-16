@@ -24,6 +24,7 @@ const menuKeys = {
   Escape: 'back',
   KeyM: 'settings',
   KeyC: 'help',
+  KeyV: 'credits',
   KeyR: 'random',
   KeyF: 'difficulty',
   Tab: 'target',
@@ -300,6 +301,17 @@ export class Inputs {
       const side = this.menu ? 0 : (this.#assignment?.indexOf(id) ?? (id === this.#source(0) ? 0 : -1));
       if (side < 0) continue;
       const layout = this.menu ? menuPad : matchPad;
+      // One poll can contain a diagonal and its finishing attack. Publish the
+      // direction edges first, even when the face button has a lower index.
+      if (!this.menu) {
+        for (const index of [13, 14, 15, 12]) {
+          const dir = nav[index];
+          if (
+            (pad.buttons.has(index) && !pad.blocked.has(index)) ||
+            (pad.buttons.has(dir) && !pad.blocked.has(dir))
+          ) active[side].add(dir);
+        }
+      }
       for (const button of pad.buttons) {
         if (pad.blocked.has(button)) continue;
         const action = typeof button === 'string' ? button : layout[button];

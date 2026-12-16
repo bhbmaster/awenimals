@@ -265,7 +265,8 @@
   flex: 1;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--rule);
 }
 .guide-tabs button,
@@ -411,6 +412,37 @@
   color: var(--dark);
   padding: 0.12em 0.36em;
   margin-right: 0.25em;
+}
+.motion-intro {
+  border-top: 0;
+  border-bottom: var(--rule) solid var(--line);
+}
+.motion-list > div {
+  padding-block: 0.3em;
+}
+.motion-list .chord {
+  white-space: nowrap;
+}
+#overlay .motion-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36em;
+  color: var(--paper);
+  border-color: #6b7079;
+}
+.motion-dir svg {
+  width: 1em;
+  height: 1em;
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 2.5;
+}
+.motion-dir.left svg {
+  transform: rotate(180deg);
+}
+.motion-dir.down svg {
+  transform: rotate(90deg);
 }
 .guide-footer {
   padding: 0.86em 1.9em 0.64em;
@@ -653,6 +685,9 @@
   .guide {
     display: block;
   }
+  .guide-top {
+    height: 44px;
+  }
   .guide aside {
     display: none;
   }
@@ -661,6 +696,10 @@
   }
 }
 @media (max-width: 380px) {
+  .guide-tabs button {
+    font-size: 0.98em;
+    letter-spacing: 0.02em;
+  }
   .guide-footer {
     padding-inline: 0.45em;
   }
@@ -678,6 +717,20 @@
   .routes .chord {
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px), (max-width: 380px) {
+  .motion-list {
+    font-size: 13px;
+  }
+  .routes.motion-list > div {
+    padding-block: clamp(1px, 1.8vh - 5px, 4px);
+  }
+  .motion-intro,
+  .motion-list + .guide-tip {
+    padding-block: 0.35em;
+    font-size: 12px;
+    text-wrap: pretty;
   }
 }
 @media (max-width: 380px) and (pointer: coarse) {

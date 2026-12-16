@@ -1,7 +1,7 @@
-"""Build all eleven articulated pets with Blender. Run with blender -b -t 4 -P blender/fighters.py"""
+"""Build the articulated pets with Blender. Run with blender -b -t 4 -P blender/fighters.py"""
 
 import bpy
-from math import sqrt, sin, cos, exp, pi
+from math import sqrt, sin, cos, exp, pi, asin
 from mathutils import Vector, Euler
 from pathlib import Path
 import random, sys
@@ -27,6 +27,7 @@ names = [
     "micky",
     "enzo",
     "kitty",
+    "rumi",
 ]
 cream = "ffefda"
 white = "fff9f1"
@@ -251,6 +252,15 @@ heads = [
         (242, 282, 408, 282),
         0.00172,
     ),
+    (
+        313,
+        46,
+        475,
+        [0, 117, 154, 172, 176, 172, 165, 157, 145, 116, 0],
+        (315, 387),
+        (232, 250, 396, 252),
+        0.00159,
+    ),
 ]
 # Between the base, widest point, and tips, the pinnae twist and taper.
 ears = [
@@ -265,6 +275,7 @@ ears = [
     [(179, 231, 141, 139, 61, 78), (438, 218, 487, 102, 509, 15)],
     [(175, 125, 81, 258, 124, 409), (449, 125, 547, 258, 500, 409)],
     [(182, 228, 157, 123, 119, 23), (459, 224, 473, 133, 510, 23)],
+    [(169, 134, 100, 255, 89, 381), (455, 134, 521, 259, 528, 387)],
 ]
 
 
@@ -281,25 +292,36 @@ def build(k):
     }
     peng = k == 7
     hip = k == 6
-    dog = k in (3, 9)
+    rumi = k == 11
+    dog = k in (3, 9, 11)
     cx, top, bottom, widths, (mx, my), eyes, unit = heads[k]
     cy = (top + bottom) / 2
-    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736, 0.823, 0.70][k]
+    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736, 0.823, 0.70, 0.79][k]
     unit *= scale
     Y, Z = PROFILES[k][3:]
     R = max(widths) * unit
     root = joint("base", (0, 0, 0))
     chest = joint("chest", (0, 0.69, 0), root)
     body = Skeleton(k, (0, Y - 0.17, Z), mats)
+    if rumi:
+        from harness import harness
+
+        harness(body)
     head = joint("head", (0, Y - 0.17, Z), chest)
 
     def mapface(o, p):
         u = p.x / unit + cx
         v2 = cy - (p.y - Y) / unit
+        if rumi and o == head and p.z < Z:
+            # Sample the white crown behind the temples. A straight projection
+            # through the skull would give the back of the head a second face.
+            blend = sat((Z - p.z) / 0.076)
+            v2 += ((top + 80) + (v2 - cy) * 0.17 - v2) * blend
+            u += (cx - u) * sat((Z - p.z - 0.066) / 0.108) * 0.54
         uvcoords.setdefault(o, []).append((u / 627, 1 - v2 / 627))
         return color("ffffff")
 
-    def ring(a, b):
+    def face_width(b):
         j = (1 - b) * 10
         ii = min(9, int(j))
         frac = j - ii
@@ -308,6 +330,10 @@ def build(k):
             w = widths[1] * sqrt(frac)
         if ii == 9:
             w = widths[9] * sqrt(1 - frac)
+        return w
+
+    def ring(a, b):
+        w = face_width(b)
         u = sin(a) * w + cx
         h = bottom - (bottom - top) * b
         front = max(0.0, cos(a))
@@ -317,9 +343,9 @@ def build(k):
         def mound(x, y, w, h2):
             return exp(-(((u - x) / w) ** 2) - ((h - y) / h2) ** 2)
 
-        width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99][k]
+        width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99, 108][k]
         muzzle = mound(mx, my, width, 115 if k == 0 else 90)
-        relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122, 0.237, 0.087][k] * muzzle
+        relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122, 0.237, 0.087, 0.118][k] * muzzle
         relief += mound(mx, my, width * 0.57, 49) * (0.174 if peng else 0.038)
         if k < 6 or k in (8, 10):
             for d in [-1, 1]:
@@ -340,6 +366,23 @@ def build(k):
                 relief += mound(312 + d * 81, 191, 43, 33) * 0.024
         if k == 0:
             relief += 0.106 * mound(mx, my - 5, 179, 119) + 0.072 * mound(mx, my + 55, 113, 53)
+        if rumi:
+            # A high rounded brow behind the dark eyes, a shallow stop and a
+            # shorter, broad, bearded muzzle. Keep cheek locks off the nose.
+            depth *= 1.16
+            relief += 0.054 * mound(mx, my - 57, 59, 105)
+            relief += 0.067 * mound(mx, my + 65, 103, 71)
+            for x, y in (eyes[:2], eyes[2:]):
+                relief += 0.036 * mound(x, y - 37, 65, 31)
+                relief += 0.019 * mound(x, y, 28, 24)
+            for d in (-1, 1):
+                relief += 0.055 * mound(mx + 56 * d, my + 11, 55, 65)
+            # Broken curls along the cheek and crown silhouette, in addition
+            # to the fine guard hairs laid down by the browser's coat shader.
+            wave = (0.0042 * sin(a * 14 + b * 23) + 0.0024 * sin(a * 27 - b * 35))
+            wave *= min(1, w / 65) * (1 - front**4)
+            depth += wave * cos(a)
+            u += wave * sin(a) / unit
         return v(
             ((u - cx) * unit, Y + (cy - h) * unit, Z + depth + scale * relief * min(1.0, front * 3))
         )
@@ -352,6 +395,18 @@ def build(k):
             ear = joint("ear" + label, origin, head)
 
             def pinna(a, b):
+                if rumi:
+                    # The folded ears flare out past the cheek before curling
+                    # inward at their tips. Lift the fringe on the outside.
+                    t = 1 - b
+                    bulge = sin(pi * t) ** 0.51
+                    width = (61 + 8 * t) * bulge
+                    h = by + (ty - by) * t - d * width * sin(a) * 0.13
+                    u = bx * (1 - t) + tx * t + (ax - (bx + tx) / 2) * bulge
+                    u += width * sin(a)
+                    z = Z + 0.024 + 0.051 * t + 0.093 * bulge * cos(a)
+                    z += bulge * (0.013 * sin(3 * a - 2 * t) + 0.006 * sin(7 * a + 5 * t))
+                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
                 if k == 9:
                     # Round pendent ears with a fold at the crown and a broad
                     # soft bell. The flap pivots independently of the skull.
@@ -387,10 +442,24 @@ def build(k):
                 return v(((u - cx) * unit, Y + (cy - h) * unit, z))
 
             surface(ear, pinna, lambda a, b, p: mapface(ear, p), "face", 34, 26)
+    def landmark(x, y):
+        # Read the same curved surface used by the skin, rather than placing
+        # effect anchors on an approximate bounding sphere.
+        b = (bottom - y) / (bottom - top)
+        return ring(asin((x - cx) / face_width(b)), b)
+
     # Pivots are used by the real-time expression rig.
     for i, l in [(0, "L"), (2, "R")]:
-        joint("eye" + l, ((eyes[i] - cx) * unit, Y + (cy - eyes[i + 1]) * unit, Z + R * 0.79), head)
-    joint("jaw", ((mx - cx) * unit, Y + (cy - my - 20) * unit, Z + R * 0.72), head)
+        if rumi:
+            anchor = landmark(eyes[i], eyes[i + 1])
+        else:
+            anchor = ((eyes[i] - cx) * unit, Y + (cy - eyes[i + 1]) * unit, Z + R * 0.79)
+        joint("eye" + l, anchor, head)
+    rumi_lips = (314, 434, 57, 0.064)
+    jaw_anchor = landmark(*rumi_lips[:2]) if rumi else (
+        (mx - cx) * unit, Y + (cy - my - 20) * unit, Z + R * 0.72
+    )
+    joint("jaw", jaw_anchor, head)
     if k in [0, 2, 4, 5, 3, 8, 10]:
         for sign in [-1, 1]:
             for j in range(7):
@@ -434,6 +503,7 @@ def build(k):
         (349, 456, 65, 0.074),
         (311, 425, 86, 0.097),
         (329, 423, 68, 0.077),
+        rumi_lips,
     ][k]
     skull["lips"] = [lipX, lipY, mouthWidth]
     skull.shape_key_add(name="Basis")
@@ -511,6 +581,10 @@ def build(k):
             "disco": 2,
             "groove": 1,
             "shuffle": 1,
+            "cling": 1,
+            "tug": 2,
+            "dexter": 1,
+            "biscuit": 1,
         }.get(clip, 0)
         for frame in range(frames + 1):
             phase = frame / frames
@@ -529,6 +603,10 @@ def build(k):
                 gaze -= 0.164
                 if clip == "plead":
                     gaze -= 0.263 * sin(phase * pi)
+            if rumi:
+                gaze -= 0.115
+                if clip == "lasers":
+                    gaze += 0.434 * sin(phase * pi)
             head.rotation_euler = (
                 Matrix.Rotation(gaze, 4, "Y") @ Matrix.Rotation(-pi / 2, 4, "X")
             ).to_euler()

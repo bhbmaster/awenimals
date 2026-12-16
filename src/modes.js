@@ -1,10 +1,10 @@
-// One input per seat, including a CPU on either side. Only the tower has a
-// fixed opponent slot. These helpers can also run without a browser.
+// Watch allows either CPU to be replaced. Screensaver always runs unattended.
 export const modeNames = {
   solo: 'Single player',
   local: 'Local versus',
   watch: 'CPU vs CPU',
   tower: 'Tournament',
+  saver: 'Screensaver',
 };
 export const kinds = Object.keys(modeNames);
 export const modeFor = ([a, b]) =>
@@ -30,7 +30,7 @@ export class Battle {
 }
 
 export function presets(kind, devices, options) {
-  if (kind === 'watch') return ['cpu', 'cpu'];
+  if (kind === 'watch' || kind === 'saver') return ['cpu', 'cpu'];
   const pads = options.map((o) => o.id).filter((id) => id.startsWith('pad'));
   const available = (id) => id === 'keyboard' || pads.includes(id);
   const left = devices.find(available) ?? pads[0] ?? 'keyboard';
@@ -38,6 +38,34 @@ export function presets(kind, devices, options) {
   if (pads.length >= 2) return pads.slice(0, 2);
   const otherDevice = left === 'keyboard' ? (pads[0] ?? 'keyboard') : 'keyboard';
   return [left, otherDevice];
+}
+
+// The chosen opening fight counts towards both rotations. Draw without
+// replacement, keeping the last bout off screen when a new cycle starts.
+export function screensaver(pets, stages, player, enemy, stage, random = Math.random) {
+  function rotation(items, opening) {
+    const ids = [...items.keys()];
+    let remaining = ids.filter((id) => !opening.includes(id));
+    return (previous, partner) => {
+      if (!remaining.length) remaining = ids.slice();
+      // An odd roster or mirror opener can start a cycle between seats.
+      const available = remaining.filter((id) => id !== partner);
+      const fresh = available.filter((id) => !previous.includes(id));
+      const pool = fresh.length ? fresh : available;
+      const next = pool[Math.floor(random() * pool.length)];
+      remaining.splice(remaining.indexOf(next), 1);
+      return next;
+    };
+  }
+  const drawPet = rotation(pets, [player, enemy]);
+  const drawStage = rotation(stages, [stage]);
+  return () => {
+    const previous = [player, enemy];
+    player = drawPet(previous);
+    enemy = drawPet(previous, player);
+    stage = drawStage([stage]);
+    return { player, enemy, stage };
+  };
 }
 
 // A run visits each arena once. A retry keeps both the rival and the arena.

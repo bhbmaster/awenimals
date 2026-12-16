@@ -1,9 +1,10 @@
 # Meet the pets
 
-The eleven fighters include internet favorites, a zoo hippo, an aquarium penguin and two family pets. The special moves and cuddle finishes are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
+The twelve fighters include internet favorites, a zoo hippo, an aquarium penguin and three family pets. The special moves and cuddle finishes are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
 
 ## Family pets and a dancing cat
 
+- **[Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi)** (say “ROOM-ee,” like “roomy”) is the curly white dog in the red harness. He wrestles his stuffy when someone makes it fight back, or takes on his buddy Dexter, the dog next door. That’s where **Stuffy Tug** and **Dexter Dash** come from. Most of the time he’s begging for treats. Pick someone else up and Rumi hugs your leg with a long “c’mon!” whine. Listen for it in **Pick Me Up**. His win ends with **Up You Go**.
 - **[Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo)** is a golden retriever. Watch his chin dip and his head tilt during **Puppy Eyes**. His **Best Friend** trait draws a grounded rival close enough for a heavy strike and a **High Five**. An airborne, guarding or armored rival can resist the pull. Listen for the whimper, the full bark in **Woof**, and a bark on the first and last of the three **Golden Zoomies** bounds. His win ends with a **Golden Snuggle**.
 - **[Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty)** takes inspiration from Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). In the game, a jab and two alternating paw taps from **Groove** activate **On Beat**. For one second, a standing heavy sends the other pet into the air. **Cat Dance** has three beats and **Disco Fever** has four kicks. The win ends with a **Slow Dance**. Kitty’s new synthetic voice and original percussion are made for the game. The audio contains no samples from the video or its song.
 - **Micky** (pronounced “Mickey”) tucks into a loaf when other pets get close. His [family tribute](#in-memory-of-micky) explains how a tiny meow and a very long purr became **High Note**.

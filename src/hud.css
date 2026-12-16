@@ -635,3 +635,15 @@
     animation: none;
   }
 }
+
+/* Leave the pause target accessible throughout a screensaver changeover. */
+#hud.changing > :not(#pause) {
+  display: none;
+}
+#hud.saver.end #pause,
+#hud.changing #pause {
+  display: block;
+  left: auto;
+  right: var(--inset);
+  background: #0c0e1299;
+}

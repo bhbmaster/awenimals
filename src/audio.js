@@ -2,6 +2,7 @@
 import { songs, scoreStep } from './score.js';
 import { pets } from './pets.js';
 import { arsenal, beam } from './arsenal.js';
+import { moves } from './moves.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const commentaryKey = 'awenimals.commentary';
 // The speaker answers a honk, or calls for Winston to chirp back on Long Look.
@@ -36,6 +37,102 @@ const tune = [
   [76, 73, 69, 61],
 ];
 
+// Cue positions follow the props’ 0–1 clock. Note lengths stay in seconds.
+const transitions = {
+  broom(n) {
+    // A wooden knock, then increasingly quick strokes of straw across the floor.
+    n(0.055, 'sine', [1136, 934, 312], 1.05, 0.046, 0.55, -0.46);
+    n(0.3, 'mallet', [416, 191, 160], 0.27, 0.159, 0.006, -0.52);
+    n(0.3, 'noise', [5000, 1100], 0.25, 0.172, 0.016, -0.52);
+    for (let i = 0; i < 9; i++) {
+      const u = 0.315 + 0.56 * (i / 8) ** 0.79;
+      const pan = -0.55 + 0.15 * i;
+      n(u, 'noise', [920, 3200 + i * 210, 1400], 0.54 - i * 0.018, 0.153, 0.144, pan);
+      n(u + 0.018, 'noise', [5430, 1530], 0.11, 0.093, 0.047, pan);
+    }
+    n(0.38, 'keys', [339, 642, 504], 0.2, 0.068, 0.039, -0.22);
+    n(0.44, 'keys', [449, 891, 663], 0.2, 0.068, 0.039, 0.22);
+  },
+  tornado(n) {
+    // Each pass through the stereo field gets lighter as the funnel rises.
+    n(0.09, 'noise', [151, 378, 915, 1770], 3.8, 0.24, 1.36);
+    for (let i = 0; i < 8; i++) {
+      const u = 0.14 + i * 0.094;
+      const pan = i % 2 ? 0.57 : -0.57;
+      const f = 198 + i * 64;
+      n(u, 'noise', [550, 1510 + 320 * i, 520], 0.84, 0.17, 0.28, pan);
+      n(u, 'sine', [f * 0.74, f, f * 0.84], 0.69, 0.054, 0.29, pan);
+    }
+    n(0.815, 'glass', [530, 1131, 1540], 0.76, 0.066, 0.35);
+  },
+  comet(n) {
+    // A little dinner bell flies overhead. Two sets of paws give chase.
+    for (const [i, note] of [81, 86, 89, 93, 89, 86, 81, 77].entries()) {
+      n(0.06 + i * 0.113, 'glass', hz(note), 0.62, 0.057, 0.038, i * 0.18 - 0.67);
+    }
+    for (const u of [0.21, 0.285]) {
+      n(u, 'mallet', 1175, 0.71, 0.088, 0.006, -0.24);
+      n(u, 'sine', 2734, 0.41, 0.027, 0.004, -0.24);
+    }
+    for (let i = 0; i < 12; i++) {
+      const u = 0.57 + i * 0.034;
+      const pan = i * 0.058 + (i % 2 ? 0.18 : -0.18);
+      n(u, 'sine', [i % 2 ? 259 : 202, 86], 0.137, 0.122 - i * 0.005, 0.013, pan);
+      n(u + 0.009, 'noise', [1610, 510], 0.094, 0.098, 0.008, pan);
+    }
+  },
+  fan(n) {
+    // Winch, stand, switch, then the low motor and the pulsing rush of the blades.
+    n(0.045, 'triangle', [469, 244, 237, 130], 1.01, 0.066, 0.21, -0.49);
+    n(0.28, 'bass', [155, 62, 46], 0.285, 0.149, 0.013, -0.49);
+    n(0.36, 'mallet', [1590, 430], 0.093, 0.16, 0.003, -0.49);
+    n(0.36, 'pulse', [51, 108, 112, 111, 72], 2.65, 0.092, 0.79, -0.49);
+    for (let i = 0; i < 12; i++) {
+      const u = 0.36 + 0.51 * (i / 11) ** 0.73;
+      n(u, 'noise', [450, 1450 + i * 172, 990], 0.49, 0.183, 0.134, -0.46 + i * 0.1);
+    }
+    n(0.89, 'triangle', [260, 592, 1020], 0.43, 0.055, 0.083, -0.48);
+  },
+  balloons(n) {
+    for (const side of [-1, 1]) {
+      const u = side < 0 ? 0.12 : 0.17;
+      n(u, 'noise', [1120, 4650, 1260], 1.09, 0.136, 0.35, side * 0.37);
+      n(u, 'sine', [295, 530, 488, 826 + side * 61], 1.01, 0.053, 0.39, side * 0.37);
+    }
+    for (const [i, note] of [65, 69, 74, 77, 81, 86, 89, 93].entries()) {
+      const u = 0.415 + i * 0.067;
+      const pan = i % 2 ? 0.38 : -0.38;
+      n(u, 'sine', [hz(note) * 0.47, hz(note), hz(note) * 1.25], 0.19, 0.072, 0.06, pan);
+      n(u + 0.018, 'keys', hz(note), 0.39, 0.06, 0.026, pan);
+    }
+  },
+  trampoline(n) {
+    n(0.05, 'noise', [237, 1670, 444], 0.99, 0.149, 0.53);
+    for (const [land, jump, f] of [
+      [0.28, 0.41, 230],
+      [0.65, 0.75, 367],
+    ]) {
+      n(land, 'bass', [191, 63, 49], 0.28, 0.164);
+      n(land, 'triangle', [283, 150, 79], 0.47, 0.083, 0.17, -0.22);
+      n(jump, 'funk', [f * 0.38, f * 1.2, f * 0.77, f * 1.07, f], 0.64, 0.131, 0.067);
+      n(jump, 'noise', [580, 2945], 0.47, 0.123, 0.096, 0.22);
+    }
+    n(0.76, 'sine', [350, 746, 1635], 0.95, 0.083, 0.42);
+  },
+  drop(n) {
+    // Offset the landings to match the two rigs, including the little rebound.
+    for (const [land, pan, f] of [
+      [0.53, -0.36, 950],
+      [0.625, 0.36, 1264],
+    ]) {
+      n(land - 0.48, 'sine', [f, f * 0.83, f * 0.29], 0.69, 0.064, 0.38, pan);
+      n(land, 'bass', [193, 74, 49], 0.245, 0.147, 0.009, pan);
+      n(land, 'noise', [1770, 360], 0.175, 0.146, 0.018, pan);
+      n(land + 0.14, 'mallet', [f * 0.39, 128], 0.155, 0.08, 0.009, pan);
+    }
+  },
+};
+
 export class Soundtrack {
   constructor(voices = globalThis.files?.voices) {
     this.voices = voices;
@@ -49,6 +146,7 @@ export class Soundtrack {
     this.muted = false;
     this.last = {};
     this.chantEnd = 0;
+    this.lasers = new Map();
     this.commentary = true;
     this.nextReply = 0;
     this.answerAt = 0;
@@ -110,8 +208,10 @@ export class Soundtrack {
     if (this.muted === !!on) return;
     this.muted = !!on;
     if (this.muted) {
+      this.cancelTransition();
       this._hush();
       this._clearCalls();
+      this._stopLasers();
     }
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(on ? 0 : 0.84, this.ctx.currentTime, 0.012);
@@ -148,6 +248,7 @@ export class Soundtrack {
 
   setMode(mode, winner) {
     if (this.mode === mode) return;
+    this.cancelTransition();
     this._hush();
     // A deciding hit can land at the very start of Micky’s sustained final note.
     const finishBeam =
@@ -156,6 +257,7 @@ export class Soundtrack {
       winner.move.age >= winner.move.start &&
       winner.side === this.chantOwner;
     this._clearCalls(finishBeam);
+    this._stopLasers();
     this.preview = false;
     this.mode = mode;
     if (this.ctx) this._score();
@@ -186,9 +288,21 @@ export class Soundtrack {
     this.answerEnd = 0;
   }
 
-  // Cancel the whole vocal cue, including any accent still waiting to fire.
-  // Ordinary pet calls and ringside speech use separate buses.
+  // Interrupt only the affected fighter, including any pulses still waiting to fire.
   cancelChant(owner) {
+    this._stopLasers(owner);
+    this._stopVoice(owner);
+  }
+
+  _stopLasers(owner) {
+    for (const [side, bus] of this.lasers) {
+      if (owner !== undefined && side !== owner) continue;
+      bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
+      this.lasers.delete(side);
+    }
+  }
+
+  _stopVoice(owner) {
     if (!this.chant || (owner !== undefined && owner !== this.chantOwner)) return;
     const now = this.ctx.currentTime;
     if (this.chantEnd > now) this._hush();
@@ -206,7 +320,7 @@ export class Soundtrack {
       this.calls.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
       this.calls = null;
     }
-    if (!keepChant) this.cancelChant();
+    if (!keepChant) this._stopVoice();
   }
 
   _chant(t, name, owner) {
@@ -322,6 +436,34 @@ export class Soundtrack {
     if (noise) src.start(at, Math.random());
     else src.start(at);
     src.stop(end + 0.002);
+    return src;
+  }
+
+  // Fade live sounds and stop future ones on the audio clock, including during a tab switch.
+  cancelTransition() {
+    if (!this.transition) return;
+    const { bus, sources } = this.transition;
+    const now = this.ctx.currentTime;
+    bus.gain.setTargetAtTime(0, now, 0.008);
+    for (const source of sources) source.stop(now + 0.04);
+    this.transition = null;
+  }
+
+  _transition(kind, t) {
+    this.cancelTransition();
+    const bus = this.ctx.createGain();
+    bus.connect(this.master);
+    const sources = new Set();
+    this.transition = { bus, sources };
+    const duration = kind === 'drop' ? 1.45 : 4.4;
+    transitions[kind]((u, ...args) => {
+      const source = this._note(bus, t + u * duration, ...args);
+      sources.add(source);
+      source.onended = () => {
+        sources.delete(source);
+        if (!sources.size && this.transition?.bus === bus) this.transition = null;
+      };
+    });
   }
 
   _beat(tick, t, s) {
@@ -406,17 +548,20 @@ export class Soundtrack {
   play(id, variant = 0, owner = variant) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + 0.003;
-    if (t - this.last[id] < (id === 'hover' ? 0.044 : 0.023)) return;
-    this.last[id] = t;
+    const key = id === 'lasers' ? id + owner : id;
+    if (t - this.last[key] < (id === 'hover' ? 0.044 : 0.023)) return;
+    this.last[key] = t;
+    if (Object.hasOwn(transitions, id)) return this._transition(id, t);
     const chant = id === 'nova' || id === 'beam';
     if (chant) this._chant(t, id === 'nova' ? 'hakai' : 'beam', owner);
+    let bus = chant ? this.chant : this.master;
     if (pets[variant]?.id === 'winstony' && replies[id]) this._reply(t, id);
     const n = (delay, wave, pitch, length, level, ...options) => {
       // A hit still makes contact during a shout, at a lower level so the syllables carry.
       const ducked = !chant && t + delay < this.chantEnd;
       if (ducked && wave === 'honk') return;
       this._note(
-        chant ? this.chant : this.master,
+        bus,
         t + delay,
         wave,
         pitch,
@@ -497,9 +642,20 @@ export class Soundtrack {
       case 'range':
       case 'launch': {
         // Wait for the simulation to emit launch. An interrupted windup is silent after the inhale.
-        const { stats, pattern, speed } = arsenal[variant].range;
+        const { name, stats, pattern, speed } = arsenal[variant].range;
         const root = hz(35 + Math.round(speed * 3));
-        if (id === 'range') {
+        if (name === 'biscuit') {
+          if (id === 'range') {
+            // Crinkle the treat bag. Save the whistle for the actual toss.
+            for (const fraction of [0, 0.19, 0.54, 0.68])
+              n(stats[0] * fraction, 'noise', [2900, 8100, 3500], 0.053, 0.14, 0.013);
+            n(stats[0] * 0.44, 'mallet', [692, 353], 0.083, 0.111);
+          } else {
+            n(0, 'mallet', [841, 450, 223], 0.125, 0.17);
+            n(0, 'noise', [5910, 1120], 0.135, 0.131);
+            n(0.021, 'sine', [589, 1340, 1510, 1110, 547], 0.331, 0.079, 0.077);
+          }
+        } else if (id === 'range') {
           n(0, 'noise', [330, 1900, 4900], stats[0], 0.098, stats[0] * 0.68);
           n(0, 'sine', [root, root * 2], stats[0], 0.082, stats[0] * 0.64);
         } else if (pattern === 'wave') {
@@ -802,6 +958,46 @@ export class Soundtrack {
           n(delay + 0.16, 'sine', [162, 67], 0.141, 0.127);
         }
         break;
+      case 'tug':
+      case 'dexter': {
+        // The plush squeaks on compression. Dexter answers in a lower register.
+        const { stats, hits = 1, gap = 0 } = id === 'tug' ? moves[variant].skill : moves[variant].tech;
+        for (let i = 0; i < hits; i++) {
+          const at = stats[0] + i * gap;
+          const pan = hits === 1 ? 0 : i % 2 ? 0.41 : -0.41;
+          const f = i % 2 ? 991 : 1380;
+          n(i * gap, 'noise', [390, 2230, 600], stats[0], 0.12, stats[0] * 0.57, pan);
+          n(at, 'sine', [191, 72, 48], 0.15, id === 'tug' ? 0.11 : 0.18, 0.008, pan);
+          n(at, 'pulse', [f * 0.46, f, f * 1.08, f * 0.77, f * 0.39], 0.148, 0.092, 0.034, pan);
+          n(at, 'noise', [2200, 5600, 1300], 0.124, 0.086, 0.026, pan);
+        }
+        break;
+      }
+      case 'cling':
+        // Both beats of the “pick me up” whine, with two soft paw pats underneath.
+        this._call(t, variant);
+        n(0.175, 'sine', [262, 113, 82], 0.113, 0.063, 0.009, -0.26);
+        n(0.254, 'sine', [307, 126, 84], 0.113, 0.059, 0.009, 0.26);
+        break;
+      case 'lasers': {
+        // Two rising tones converge, then the eyes fire in stereo on each hit.
+        const { stats, hits, gap } = moves[variant].ultimate;
+        this._stopLasers(owner);
+        bus = this.ctx.createGain();
+        bus.connect(this.master);
+        this.lasers.set(owner, bus);
+        for (const pan of [-0.52, 0.52])
+          n(0, 'glass', [208 + pan * 76, 624 + pan * 82, 1248], stats[0], 0.064, stats[0] * 0.8, pan);
+        for (let i = 0; i < hits; i++) {
+          const at = stats[0] + i * gap;
+          const last = i === hits - 1;
+          const f = 1330 + i * 130;
+          n(at, 'pulse', [f, 391, 99], last ? 0.251 : gap, 0.087, 0.003, -0.46);
+          n(at, 'pulse', [f * 1.5, 621, 147], last ? 0.251 : gap, 0.081, 0.003, 0.46);
+          n(at, 'bass', [201, 75, 42], last ? 0.32 : gap, last ? 0.19 : 0.112);
+        }
+        break;
+      }
       case 'groove':
       case 'shuffle':
       case 'dance':

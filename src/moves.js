@@ -316,6 +316,29 @@ export const moves = [
       { drive: 7.18, hits: 4, gap: 0.17, endPush: 5.8, endLift: 4.4 },
     ),
   ),
+  // Rumi
+  kit(
+    move(
+      'tug',
+      'Stuffy Tug',
+      'Pull your rival in for a wrestling match. Follow with Pick Me Up.',
+      [0.13, 0.52, 2.05, 8, 0.39, -3.25, 0],
+    ),
+    move(
+      'dexter',
+      'Dexter Dash',
+      'Race in for two playful bumps with Dexter. Jump after the second to chase.',
+      [0.16, 0.72, 1.63, 7, 0.33, 0.75, 1.1],
+      { drive: 7.8, hits: 2, gap: 0.23, endPush: 1.6, endLift: 6.35 },
+    ),
+    move(
+      'lasers',
+      'Laser Eyes',
+      'Lock eyes across the arena and fire four pulses. A hit interrupts the windup.',
+      [0.395, 1.15, 8.4, 7, 0.26, 0.35, 0],
+      { hits: 4, gap: 0.125, endPush: 6.3, endLift: 3.8 },
+    ),
+  ),
 ];
 
 // A contributor can append a pet with an existing kind and immediately play

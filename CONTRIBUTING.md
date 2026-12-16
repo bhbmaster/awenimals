@@ -36,7 +36,7 @@ Run the following from the project root on macOS. **This replaces `models/kabosu
 open blender/kabosu.blend
 ```
 
-The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all eleven. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
+The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all twelve. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
 
 ### Shape the pet and preview the motion
 
@@ -46,6 +46,8 @@ The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all e
 - **Motion.** Scrub the timeline markers in the `Choreography` action. The scene runs at 24 fps. Keep the frame range, keyframes and `timings` custom property on `Rig`. It maps each clip name to a start frame and duration in frames. For Clover, inspect `curl`, `wow`, `leap` and `orbit` as well as `guard`, `duck`, `hug` and `nap`. Check `upper` for the uppercut, `air` for the jumping light and `dive` for the jumping heavy. When changing a gesture, keep the paws planted through the windup and time the contact pose to the move.
 
 The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py), [individual proportions and limb landmarks](blender/conformation.py), [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
+
+For a wearable that moves with the body, see [Rumi’s red harness](blender/harness.py). The straps share bone weights with the skin underneath. Check the fit as the dog stretches, twists and lands.
 
 To check the full coat, press **F12** in Blender. The dense `Guard coat`, `Cheek down` and `Studio floor` objects are hidden in the viewport to keep posing responsive. The web version grows lightweight guard hairs directly from the moving skin. Moo Deng uses a wet skin shader.
 
@@ -119,13 +121,14 @@ The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning
 
 For changes to the score, run `node --test tests/audio.test.js`. Switch themes with **N**, preview another one from Pause, and verify that **Music / Off** still lets you hear the pets.
 
-For changes to [controls](src/inputs.js), [match modes](src/modes.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/modes.test.js tests/versus.test.js tests/food.test.js`.
+For changes to [controls](src/inputs.js), [motion inputs](src/motions.js), [match modes](src/modes.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/motions.test.js tests/modes.test.js tests/versus.test.js tests/food.test.js`.
 
 Check the result in play before sharing it.
 
-- The twelfth pet fills the middle row. Later additions start a new row. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
+- [Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi) fills the last spot in the middle row. The thirteenth pet starts a fourth row. Check that you can reach the new tile with the arrow keys and on a touch screen. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
 - Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
 - Launch with **S+K**, chase with **W** and try **J** and **K** in the air. If flips are enabled, check **Shift+W** toward and away from your rival. Fire **O** across the arena and confirm it costs 25 meter. Try **Shift+O** on the ground with a full bar.
+- Try the [motion inputs](README.md#motion-inputs) from both sides. Roll down, then toward the other pet and press light. Check that the shot matches **O** in pose, travel and meter cost. Try back, down, forward and range with a full bar. Check the result against **Shift+O**.
 - At 75 HP or less and at least 75 HP behind, hold **Shift+Space** on the ground for a quarter second. Check that **Second Wind** restores 18 HP and shows a four-second aura. Confirm that the attack bonus ends with the aura and that you can’t trigger it twice in one round.
 - Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in landscape. Rotate a phone upright during a round and verify it pauses. Check that a tablet can play in portrait and a narrow split view.
 - Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
@@ -134,10 +137,13 @@ Check the result in play before sharing it.
 Press **M** on the roster to check other modes.
 
 - **Local versus** lets you pick the same pet twice. Check the second pet’s blue collar at rest and in motion. The collar attaches to `nape`. If the default fit clips, add your pet’s measurements in roster order to `fit` in [src/snacks.js](src/snacks.js). Pause with **Esc** and verify both guides against the [shared keyboard layout](README.md#share-a-keyboard).
-- **CPU vs CPU** lets you watch the pet from either side. Check the signature combo and wait five seconds on the results screen for the next matchup.
+- **CPU vs CPU** lets you watch the pet from either side. Check how it closes distance, reacts to a jump and mixes in shots and different combo endings. Wait five seconds on the results screen for the next matchup.
 - **Tournament** ends with Micky at Spring. Losing and choosing **Retry floor** should preserve the current rival and arena.
+- **Screensaver** lets you pick the opening pair. Put your pet on each side in turn and check the transition after the cuddle. Try **Esc → Next matchup** during a fight to test a quick exit. Watch for clipped paws or accessories, confirm the next pair lands on the floor and choose **Esc → Roster** to stop. Run `node --test tests/showProps.test.js` after changing a stage prop.
 
-Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Use artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
+Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
+
+The project uses the [MIT License](LICENSE) for code and documentation. Third-party assets keep their own terms. Include the source, creator and license for anything you reuse, and check that you have permission to distribute it with the game. Follow the [CC0 audio guide](audio/README.md) for pet calls.
 
 Stage the new files and any intentional source edits. Leave generated changes to the template fighter, editable Blender files, build output and dependencies out of the commit.
 

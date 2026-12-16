@@ -4,7 +4,7 @@ import { moves } from './moves.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
-import { canEat, updateFood } from './food.js';
+import { canEat, canBeg, updateFood } from './food.js';
 export const MAX_HP = 300;
 export const ROUND_SECONDS = 180;
 export const EDGE = 5.1;
@@ -37,6 +37,7 @@ const attacks = {
   meow: [0.2, 0.68, 4.15, 14, 0.42, 4.25, 2.2],
   woof: [0.18, 0.58, 3.9, 18, 0.48, 6.7, 3.8],
   dance: [0.17, 0.87, 3.32, 7, 0.27, 0.34, 0],
+  cling: [0.175, 0.79, 1.82, 19, 0.49, 1.35, 6.55],
 };
 // Shared properties for standard strikes and the original signature moves.
 // An absent cost means a free, meter-building attack.
@@ -59,6 +60,7 @@ const props = {
   meow: { active: 0.3, cost: 100 },
   woof: { cost: 100 },
   dance: { hits: 3, gap: 0.2, endPush: 4.9, endLift: 3.4, cost: 100 },
+  cling: { tall: true, cost: 100 },
 };
 export const specials = new Set(['honk', 'loud', ...pets.map((p) => p.kind)]);
 for (const move of [...moves.flatMap((kit) => Object.values(kit)), ...arsenal.map((a) => a.range), beam]) {
@@ -79,6 +81,17 @@ export function shotHeight(s, age = s.age) {
 export const moveData = attacks;
 export const moveCost = (name) => props[name]?.cost ?? 0;
 const launches = (name) => (props[name]?.endLift ?? attacks[name][6]) >= 5.85;
+// Estimate where the first hit will reach, including a dash or a wind-up
+// that steps back. The CPU sees the current position, never future inputs.
+function cpuInReach(name, dist, rival) {
+  const [start, , reach] = attacks[name];
+  const spec = props[name] ?? {};
+  if ((spec.high && rival.duck) || (spec.low && rival.y > 0.56)) return false;
+  if (spec.shot) return true;
+  const back = spec.retreat ?? 0;
+  const advance = (spec.drive ?? 0) * (start + 0.07 - back);
+  return dist <= reach + advance - 5 * back;
+}
 const canCancel = (m, action) => {
   if (!m.landed || m.age < m.lastHit + 0.047 || m.n < (props[m.name]?.hits ?? 1)) return false;
   if (action === 'up') return launches(m.name) || ['jab', 'cross', 'air'].includes(m.name);
@@ -90,6 +103,7 @@ const canCancel = (m, action) => {
 };
 const loaf = (p) => p.guard && p.pet.id === 'micky';
 const planted = (p) => loaf(p) || p.move?.name === 'fort' || p.move?.name === beam.name;
+const voicedMoves = new Set(['beam', 'nova', 'lasers']);
 // Seconds until an attack can act on this tick. Shots due for release
 // launch at the start of the tick and check contact after both sides move.
 function attackTime(m, dt) {
@@ -327,7 +341,7 @@ export class Match {
         b.meter = Math.min(100, b.meter + 42);
         if (!m.shot) {
           p.stun = 0.38;
-          if (p.move?.name === 'beam' || p.move?.name === 'nova') this.emit('interrupt', p);
+          if (voicedMoves.has(p.move?.name)) this.emit('interrupt', p);
           p.move = null;
           p.vx = -p.dir * 2;
         }
@@ -341,7 +355,7 @@ export class Match {
     const armor = defense?.armor && b.move.age < defense.armor;
     if (armor && defense.fortify) b.move.boost = true;
     if (!armor) {
-      if (b.move?.name === 'beam' || b.move?.name === 'nova') this.emit('interrupt', b);
+      if (voicedMoves.has(b.move?.name)) this.emit('interrupt', b);
       b.move = null;
       b.charge = 0;
       b.guard = b.duck = false;
@@ -421,6 +435,8 @@ export class Match {
     a.def -= dt;
     a.slip -= dt;
     a.hold -= dt;
+    // Remember actual attacks, not buffered commands that may be interrupted.
+    if (a.move) a.lastAttack = a.move.name;
     const pref = a.pet.tactics ?? { guard: 1, jump: 1, retreat: 1 };
     // A hit can arrive between a confirmed opener and processing the
     // buffered follow-up, even after the last link has left the route.
@@ -446,12 +462,24 @@ export class Match {
       a.want = 0;
       a.follow = 0;
       const kit = moves[a.id];
+      const style = arsenal[a.id];
       const danger = b.move || b.charge || this.shots.some((s) => s.p === b);
-      const enhanced = a.meter >= 25 && r() < 0.1 + lv * 0.08;
+      const ready = (name) => a.lastAttack !== name && cpuInReach(name, dist, b);
+      const signature = a.meter >= 100 && a.pet.kind !== 'nova' && ready(a.pet.kind);
+      const ultimate = a.meter >= 100 && ready(kit.ultimate.name);
+      // Sometimes bank the last half bar for a signature or a full route.
+      const save = a.meter >= 50 && a.meter < 100 && r() < 0.37 + 0.1 * lv;
+      const enhanced = !save && a.meter >= 25 && r() < 0.1 + lv * 0.08;
       if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger) {
         // Moo can finish the jump for a push instead of always diving.
         a.want = dist > 1.6 ? a.dir : 0;
         a.brain = 0.17;
+      } else if (
+        this.food && !danger && !a.y && dist > 1.8 && canBeg(a, this.food) &&
+        !(b.guard && canBeg(b, this.food))
+      ) {
+        // Beg from safety. If both Rumis beg, break the tie by racing for the snack.
+        a.brain = a.def = 0.88;
       } else if (
         this.food && !danger && !a.y && canEat(a, this.food) &&
         Math.abs(this.food.x - a.x) < 3.15 && (dist > 1.8 || (this.food.x - a.x) * a.dir < 0) &&
@@ -463,17 +491,22 @@ export class Match {
       } else if (danger && r() < (0.13 + 0.18 * lv) * pref.guard && !a.y && a.vy <= 0) {
         if (kit.lowSkill?.counter && dist < kit.lowSkill.stats[2] && r() < 0.32)
           this.cmd('skill', a.side, false, true);
-        else if (kit.lowSpecial?.fortify && a.meter >= kit.lowSpecial.cost && r() < 0.24)
+        else if (kit.lowSpecial?.fortify && a.meter >= kit.lowSpecial.cost && ready(kit.lowSpecial.name) && r() < 0.24)
           this.cmd('special', a.side, false, true);
         else if (r() < 0.27 && !a.evadeCD) a.slip = 0.16;
         else a.def = 0.22 + r() * 0.35;
+      } else if (
+        !a.y && b.y > 0.25 && dist <= (style.upperReach ?? attacks.upper[2]) && r() < 0.38 + lv * 0.18
+      ) {
+        this.cmd('heavy', a.side, false, true);
+        if (r() < 0.18 + lv * 0.26) a.route = ['up', 'light', 'heavy'];
       } else if (
         a.pet.combo &&
         dist < 1.44 &&
         !a.y &&
         !b.y &&
         a.meter >= a.pet.combo.cost &&
-        r() < 0.033 + 0.091 * lv
+        r() < 0.05 + 0.12 * lv
       ) {
         a.route = [...a.pet.combo.keys];
         this.nextLink(a);
@@ -484,26 +517,30 @@ export class Match {
         this.cmd('up', a.side);
       } else if (
         !a.y && kit.lowSpecial && !kit.lowSpecial.fortify && a.meter >= kit.lowSpecial.cost &&
-        dist < 3.2 && (!kit.lowSpecial.low || !b.y) && r() < (b.duck ? 0.36 : 0.11)
+        ready(kit.lowSpecial.name) && r() < (b.duck ? 0.36 : 0.11)
       ) {
         this.cmd('special', a.side, false, true);
       } else if (
-        !a.y && kit.lowSkill && !kit.lowSkill.counter && dist < kit.lowSkill.stats[2] &&
+        !a.y && kit.lowSkill && !kit.lowSkill.counter && dist < kit.lowSkill.stats[2] && ready(kit.lowSkill.name) &&
         r() < (b.duck ? 0.32 : 0.13)
       ) {
         this.cmd('skill', a.side, false, true);
       } else if (
         a.pet.id === 'enzo' && !a.y && !b.y && a.meter >= 50 && dist > 1.8 &&
-        dist < kit.tech.stats[2] && r() < 0.12 + lv * 0.05
+        ready(kit.tech.name) && r() < 0.12 + lv * 0.05
       ) {
         this.cmd('skill', a.side, true);
         a.follow = 1;
       } else if (
-        !danger && !a.y && dist > 3.95 && a.meter >= 25 &&
-        !(arsenal[a.id].range.high && b.duck) && r() < 0.24 + 0.09 * lv
+        !danger && !a.y && !b.guard && dist > 3.5 && a.meter >= 100 &&
+        (a.pet.id === 'micky' || a.pet.id === 'rumi') && r() < 0.28 + lv * 0.08
       ) {
-        const charge = a.pet.id === 'micky' && a.meter >= 100 && dist > 4.55 && r() < 0.55;
-        this.cmd('range', a.side, charge);
+        this.cmd('range', a.side, true);
+      } else if (
+        !danger && !a.y && !save && dist > 2.55 && a.meter >= 25 &&
+        ready(style.range.name) && r() < (dist > 3.2 ? 0.27 + 0.06 * lv : 0.14)
+      ) {
+        this.cmd('range', a.side);
       } else if (a.pet.kind === 'pop' && dist > 2 && a.meter >= 50 && r() < 0.16) {
         // Pop Cat works best at a distance. A ducking rival can slip the
         // high barrage so mix in the low bounce.
@@ -511,19 +548,17 @@ export class Match {
         else this.cmd('special', a.side, r() < 0.35);
       } else if (dist < 3.7 && r() < (0.16 - 0.052 * lv) * pref.retreat) {
         a.want = -a.dir;
-      } else if (
-        a.meter >= 100 &&
-        dist < (a.pet.kind === 'counter' ? 2.12 : 3.6) &&
-        r() < 0.29 + 0.12 * lv
-      ) {
-        this.cmd('special', a.side, r() < (a.pet.kind === 'nova' ? 0.8 : 0.44));
-        if (a.pet.kind === 'nova') a.hold = 0.38;
-      } else if (a.meter >= 50 && dist < 3 && r() < 0.12 + 0.04 * lv) {
+      } else if ((signature || ultimate) && r() < 0.29 + 0.12 * lv) {
+        this.cmd('special', a.side, !signature || (ultimate && r() < 0.44));
+      } else if (!save && a.meter >= 50 && ready(kit.tech.name) && r() < 0.12 + 0.04 * lv) {
         this.cmd('skill', a.side, true);
-      } else if (a.pet.kind === 'nova' && a.meter >= 20 && dist < 3.1 && r() < 0.19) {
+      } else if (
+        a.pet.kind === 'nova' && a.meter >= 20 &&
+        (ready('honk') || (a.meter >= 50 && ready('loud'))) && r() < 0.19
+      ) {
         this.cmd('special', a.side);
-        a.hold = r() < 0.52 ? 0.36 : 0;
-      } else if (dist <= kit.skill.stats[2] && r() < 0.25) {
+        a.hold = a.meter >= 50 && ready('loud') && (!ready('honk') || r() < 0.52) ? 0.36 : 0;
+      } else if (ready(kit.skill.name) && r() < 0.25) {
         this.cmd('skill', a.side);
         a.follow = r() < 0.15 + lv * 0.23 ? 1 : 0;
       } else if (dist > 1.57) {
@@ -535,14 +570,25 @@ export class Match {
           this.cmd(direction, a.side);
         }
       } else {
-        this.cmd(r() < 0.45 ? 'heavy' : 'light', a.side, enhanced, b.duck || r() < 0.19);
+        let heavy = r() < 0.45;
+        const down = b.duck || r() < 0.19;
+        const last = a.lastAttack;
+        const repeat = heavy
+          ? last === 'heavy' || last === 'upper' || last === 'breaker' || last === 'dive'
+          : last === 'jab' || last === 'sweep' || last === 'flurry' || last === 'air';
+        if (repeat && r() < 0.8) heavy = !heavy;
+        this.cmd(heavy ? 'heavy' : 'light', a.side, enhanced, down);
         a.follow = r() < 0.17 + lv * 0.27 ? 2 : 0;
       }
     }
     if (a.move?.landed && a.follow && !a.queue.length) {
-      const next = a.follow === 2 && a.move.name === 'jab' ? 'light' : 'heavy';
-      if (canCancel(a.move, next)) {
-        this.cmd(next, a.side);
+      if (launches(a.move.name) && canCancel(a.move, 'up') && dist < 1.8) {
+        a.follow = 0;
+        a.route = ['up', 'light', 'heavy'];
+        this.nextLink(a);
+      } else if (canCancel(a.move, 'heavy')) {
+        const light = a.move.name === 'jab' || (a.move.name === 'cross' && r() < 0.48);
+        this.cmd(light ? 'light' : 'heavy', a.side);
         a.follow--;
       }
     }

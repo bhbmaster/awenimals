@@ -10,7 +10,7 @@ const program = await build({
   target: 'es2021',
   legalComments: 'none',
 });
-const css = ['game', 'hud', 'panels', 'modes'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
+const css = ['game', 'hud', 'panels', 'modes', 'credits'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
 let html = read('src/index.html', 'utf8');
 const fontNames = {
   anton: 'Title',
@@ -66,6 +66,7 @@ const voices = Object.fromEntries(
     }),
 );
 const licenses = [
+  'LICENSE',
   'audio/README.md',
   'THREE-LICENSE.txt',
   ...readdirSync('fonts')

@@ -118,7 +118,20 @@ def groom(body, portrait):
             flow = np.clip((z - 0.4) * 2.1, 0, 1)
             vec = np.stack((x * 0.37, flow * 0.93, -1 + flow * 0.61), axis=1)
             vec[y > 0.84] = [0.11, 0.38, 0.79]
-            length = [0.022, 0.019, 0.032, 0.036, 0.044, 0.026, 0, 0.061, 0.035, 0.052, 0.034][body.k]
+            length = [
+                0.022,
+                0.019,
+                0.032,
+                0.036,
+                0.044,
+                0.026,
+                0,
+                0.061,
+                0.035,
+                0.052,
+                0.034,
+                0.061,
+            ][body.k]
             if body.k == 9:
                 # Downward feathering at the tail, breast and cuffs.
                 fringe = np.clip((y - 0.86) * 3.9, 0, 1)
@@ -133,27 +146,52 @@ def groom(body, portrait):
         tip = origin + length * unit(tangent + normal * lift)
         mid = origin + length * 0.53 * unit(tangent + normal * (0.43 + lift))
         roots = origin - normal * 0.0019
+        if body.k == 11:
+            # Poodle curls aligned into little locks. Keep clear of the eyes
+            # and part the breast curls around the harness webbing.
+            side = unit(np.cross(normal, tangent))
+            lock = (np.sin(49 * x + 23 * z) + np.cos(31 * y - 15 * x))[:, None]
+            if face:
+                length *= 1.45
+            else:
+                collar = np.abs((z - 1.09) * 0.84 - (y + 0.595) * 0.54)
+                chest = np.abs((z - 0.942) * 0.87 - (y + 0.415) * 0.50)
+                belly = np.abs((z - body.H) * 0.13 - (y + 0.102) * 0.99)
+                clear = np.minimum(np.minimum(collar, chest), belly)
+                under = np.clip((clear - 0.025) * 19, 0, 1)
+                length *= np.where(z > 0.46, 0.42 + 0.58 * under, 1.0)[:, None]
+            curl = [roots]
+            for u in (0.22, 0.46, 0.72, 1.0):
+                twist = 5.2 * u + lock
+                fan = side * np.sin(twist) + tangent * np.cos(twist)
+                curl.append(origin + length * u * (normal * 0.57 + tangent * 0.38 + fan * 0.31))
+            strand, taper = curl, [1, 0.94, 0.81, 0.55, 0.06]
+        else:
+            strand, taper = [roots, mid, tip], [1, 0.74, 0.056]
+        n = len(strand)
         groomMesh = bpy.data.meshes.new("Cheek down" if face else "Guard coat")
-        groomMesh.vertices.add(count * 3)
-        groomMesh.vertices.foreach_set("co", np.stack((roots, mid, tip), axis=1).astype("f").ravel())
-        groomMesh.edges.add(count * 2)
+        groomMesh.vertices.add(count * n)
+        groomMesh.vertices.foreach_set("co", np.stack(strand, axis=1).astype("f").ravel())
+        groomMesh.edges.add(count * (n - 1))
+        pairs = np.repeat(np.arange(n), 2)[1:-1]
         groomMesh.edges.foreach_set(
-            "vertices", (np.arange(count)[:, None] * 3 + [0, 1, 1, 2]).astype("i").ravel()
+            "vertices", (np.arange(count)[:, None] * n + pairs).astype("i").ravel()
         )
-        radius = rng.uniform(0.00037, 0.00071, (count, 1)) * np.array([1, 0.74, 0.056])
+        radius = rng.uniform(0.00037, 0.00071, (count, 1)) * np.array(taper)
         a = groomMesh.attributes.new("Width", "FLOAT", "POINT")
         a.data.foreach_set("value", radius.astype("f").ravel())
         col = np.clip(col * rng.uniform(0.44, 1.28, (count, 1)), 0, 1)
         a = groomMesh.attributes.new("Pigment", "FLOAT_COLOR", "POINT")
         a.data.foreach_set(
-            "color", np.repeat(np.column_stack((col, np.ones(count))), 3, axis=0).astype("f").ravel()
+            "color",
+            np.repeat(np.column_stack((col, np.ones(count))), n, axis=0).astype("f").ravel(),
         )
         groomMesh.update()
         hairs = bpy.data.objects.new(groomMesh.name, groomMesh)
         bpy.context.collection.objects.link(hairs)
         hairs.parent = src
         if not face:
-            # Quantize weights into batches and assign all three points together.
+            # Quantize weights into batches and assign all strand points together.
             nearest = corners[np.arange(count), ratios.argmax(1)]
             weights = np.zeros((len(mesh.vertices), len(src.vertex_groups)), dtype=np.float32)
             for vertex in mesh.vertices:
@@ -164,7 +202,7 @@ def groom(body, portrait):
                 batch = np.rint(weights[nearest, group.index] * 40).astype(int)
                 for i in np.unique(batch):
                     if i:
-                        indices = (np.where(batch == i)[0][:, None] * 3 + [0, 1, 2]).reshape(-1)
+                        indices = (np.where(batch == i)[0][:, None] * n + np.arange(n)).reshape(-1)
                         g.add(indices.tolist(), i / 40, "REPLACE")
             hairs.modifiers.new("Follow pose", "ARMATURE").object = body.obj
         hairs.modifiers.new("Render strands", "NODES").node_group = tree

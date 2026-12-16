@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, MAX_GAP, MAX_HP, STEP } from '../src/combat.js';
+import { Match, MAX_GAP, MAX_HP, STEP, moveData } from '../src/combat.js';
 import { arsenal, beam } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 
@@ -99,6 +99,50 @@ for (const [i, pet] of pets.entries()) {
     if (!range.high && !range.low) assert.equal(avoid.seen('evade').length, 1);
   });
 }
+
+test('Rumi can pull a rival from outside grabbing range and launch them from either side', () => {
+  for (const side of [0, 1]) {
+    const reach = moveData.cling[2];
+    const { match, p, rival, tick, seen } = duel('rumi', side, reach + 0.15);
+    match.cmd('skill', side);
+    tick(0.25);
+    assert.ok(Math.abs(p.x - rival.x) < reach, 'Stuffy Tug must close the gap');
+    match.cmd('special', side);
+    tick(0.25);
+    assert.deepEqual(
+      seen('hit').map((e) => e.data.name),
+      ['tug', 'cling'],
+    );
+    assert.ok(rival.vy > 0);
+    assert.equal(match.bestBySide[side], 2);
+  }
+});
+
+test('Laser Eyes fires four full-lane pulses unless Rumi is interrupted or parried', () => {
+  for (const side of [0, 1]) {
+    const { match, tick, seen } = duel('rumi', side);
+    match.cmd('special', side, true);
+    tick(1.4);
+    assert.deepEqual(
+      seen('hit').map((e) => e.data.name),
+      Array(4).fill('lasers'),
+    );
+    assert.equal(match.bestBySide[side], 4);
+  }
+  for (const parry of [true, false]) {
+    const { match, p, rival, tick, input, seen } = duel('rumi', 0, 1.3);
+    match.cmd('special', 0, true);
+    tick(0.3);
+    assert.equal(p.move.name, 'lasers');
+    if (parry) input[1].guard = true;
+    else match.cmd('light', 1);
+    tick(1.3);
+    assert.equal(seen('interrupt').length, 1);
+    assert.equal(rival.hp, MAX_HP);
+    assert.equal(seen('parry').length, Number(parry));
+    assert.equal(p.hp < MAX_HP, !parry);
+  }
+});
 
 test('an aerial projectile keeps its original height after its owner lands', () => {
   const { match, p, tick } = duel('kabosu');

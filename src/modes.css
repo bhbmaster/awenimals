@@ -18,7 +18,7 @@
   white-space: nowrap;
 }
 #overlay .setup {
-  width: min(48em, 94vw);
+  width: min(52em, 94vw);
   max-height: 94vh;
   overflow: auto;
   background: var(--dark);
@@ -39,7 +39,7 @@
 .setup .seats {
   display: grid;
   gap: 0.2em;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 1.25em;
 }
 .setup .formats button,
@@ -57,6 +57,9 @@
 .setup .formats button[aria-pressed='true'] {
   color: var(--dark);
   background: var(--gold);
+}
+.setup .formats button[aria-pressed='true'].cursor {
+  outline-color: var(--dark);
 }
 .setup .cursor {
   outline: 2px solid var(--paper);
@@ -99,7 +102,7 @@
   color: var(--gold);
   margin-left: 0.26em;
 }
-.setup .seats button:disabled {
+#overlay .setup .seats button:disabled {
   opacity: 0.6;
   cursor: default;
 }
@@ -127,6 +130,7 @@
 .setup #apply {
   background: var(--gold);
   color: var(--dark);
+  min-height: 40px;
   padding: 0.67em 2.76em;
   font-family: Impact;
 }
@@ -245,17 +249,8 @@
   #overlay .setup {
     padding: 1.08em;
   }
-  .setup .formats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .setup .formats svg {
-    display: inline;
-    margin: 0 0.46em 0 0;
-  }
   .setup .seats button {
     padding: 0.76em 0.51em;
-  }
-  .setup .seats button {
     font-size: 1.13em;
   }
   .setup .formats button {
@@ -278,6 +273,18 @@
     font-size: 0.86em;
   }
 }
+@media (max-width: 675px) and (min-height: 541px), (max-width: 535px) {
+  .setup .formats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .setup .formats button:last-child {
+    grid-column: 1 / -1;
+  }
+  .setup .formats svg {
+    display: inline;
+    margin: 0 0.46em 0 0;
+  }
+}
 @media (max-height: 540px) {
   #overlay .setup,
   #overlay.ladder .panel {
@@ -288,10 +295,6 @@
   .setup .seats,
   .ladder-list {
     margin-top: 0.72em;
-  }
-  .setup .formats svg {
-    display: inline;
-    margin: 0 0.31em 0 0;
   }
   .setup .formats button,
   .setup .seats button {
@@ -322,5 +325,17 @@
   }
   .setup .seats small {
     margin-bottom: 0.25em;
+  }
+}
+@media (max-height: 540px) and (min-width: 536px) {
+  .setup .setup-title button {
+    min-height: 40px;
+  }
+  .setup .formats button {
+    min-height: 40px;
+    padding-inline: 0.15em;
+  }
+  .setup .formats svg {
+    display: none;
   }
 }

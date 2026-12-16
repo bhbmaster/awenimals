@@ -14,6 +14,7 @@ The animal recordings in this table carry [CC0 1.0](https://creativecommons.org/
 | `enzo.wav`, `enzo-hop.wav` | [Barking Dog Inside](https://bigsoundbank.com/barking-dog-inside-s0112.html) and [Barking dog #3](https://bigsoundbank.com/barking-dog-3-s2955.html) by Joseph Sardin | Blended the first outdoor woof with two indoor barks at 0.01 s and 0.81 s, one for each variation. Lowered the pitch for a fuller sound. |
 | `enzo-plead.wav` | [Barking dog #1](https://bigsoundbank.com/barking-dog-s0916.html) by Joseph Sardin | Trimmed a quiet whimper at 0.73 s and lowered the pitch for Puppy Eyes. |
 | `bender.wav`, `grumpy.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | A short rising call from `cat_mewfood.wav` and a low trilling call from `cat_mewpurr.wav`. |
+| `rumi.wav` | [Dog sounds](https://opengameart.org/content/dog-sounds) by pauliuw | A little yip from `Dog 1.wav` at 0.26 s leads into a whine from `Sad Dog.wav` at 0.93 s. Two quieter dog vocalizations and a rising, falling pitch bend give the whine a pleading tone. |
 | `kabosu.wav` | [Dog sounds](https://opengameart.org/content/dog-sounds) by pauliuw | Trimmed and softened `Dog Bark 2.wav`. |
 | `oatmeal.wav` | [Mewing kitten 2 months](https://bigsoundbank.com/mewing-kitten-2-months-s0372.html) by Joseph Sardin | Two quick chirps beginning at 1.34 s. |
 | `moo.wav` | [Hippopotamus sound effect](https://commons.wikimedia.org/wiki/File:Hippopotamus_sound_effect.wav) by Zagzav12 | Pitched up a short snort at 9.37 s. |
@@ -57,6 +58,7 @@ The spectator uses the stock `af_heart` voice.
 | File | Line | Performance |
 | --- | --- | --- |
 | `name-winstony.wav` | Winstony! | The stock `af_heart` voice blends “Wins” into “Tony” with the stress on “To”. |
+| `name-rumi.wav` | Rumi! | The stock `af_heart` voice says “Room-ee”. |
 | `name-micky.wav` | Micky! | The stock `af_heart` voice says “Mick-ee”. |
 | `beam.wav` | Kaa Meow Ha Meow Ha! | Five individually timed, pitched-up syllables from `af_heart` with two kitten calls from `micky.wav`, a chirp from `mew.wav` and a short echo. The final Ha sustains the vowel using pitch-preserving overlap-add. |
 | `hakai.wav` | Hakai! | A lowered `am_fenrir` take with a quiet second layer and echo. |

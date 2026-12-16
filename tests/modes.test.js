@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pets } from '../src/pets.js';
 import { stages } from '../src/arenas.js';
-import { Battle, tournament, presets, modeFor } from '../src/modes.js';
+import { Battle, tournament, presets, modeFor, modeNames, screensaver } from '../src/modes.js';
 
 test('Tournament visits six distinct stages, ending with Micky at Spring for every selection', () => {
   for (const player of pets.keys()) {
@@ -24,6 +24,47 @@ test('Match presets reserve distinct pads, permit shared keys, and support watch
     assert.equal(modeFor(presets('watch', p, devices)), 'watch');
     assert.equal(modeFor(['cpu', p[0]]), 'solo');
     assert.deepEqual(presets('tower', ['cpu', 'cpu'], devices), [pads[0] ?? 'keyboard', 'cpu']);
+  }
+});
+
+test('Screensaver selects two CPUs without changing the ordinary CPU vs CPU preset', () => {
+  const options = ['keyboard', 'pad1', 'pad2', 'cpu'].map((id) => ({ id }));
+  const seats = presets('saver', ['pad1', 'pad2'], options);
+  assert.deepEqual(seats, ['cpu', 'cpu']);
+  assert.equal(modeNames.saver, 'Screensaver');
+  assert.equal(modeFor(seats), 'watch');
+  assert.deepEqual(presets('local', seats, options), ['pad1', 'pad2']);
+});
+
+test('Screensaver counts the opening bout and exhausts each rotation before repeating', () => {
+  // An odd roster or a mirror match offsets the fighter and arena cycles.
+  for (const roster of [pets, pets.slice(0, -1)]) {
+    for (const enemy of [0, roster.length - 1]) {
+      for (const roll of [0, 0.42, 0.999]) {
+        let last = { player: 0, enemy, stage: 2 };
+        const next = screensaver(roster, stages, last.player, last.enemy, last.stage, () => roll);
+        const seen = new Set([last.player, last.enemy]);
+        const arenas = new Set([last.stage]);
+        for (let i = 0; i < 60; i++) {
+          const bout = next();
+          assert.notEqual(bout.player, bout.enemy);
+          for (const id of [bout.player, bout.enemy]) {
+            assert.ok(roster[id]);
+            assert.notEqual(id, last.player);
+            assert.notEqual(id, last.enemy);
+            if (seen.size === roster.length) seen.clear();
+            assert.ok(!seen.has(id));
+            seen.add(id);
+          }
+          assert.ok(stages[bout.stage]);
+          assert.notEqual(bout.stage, last.stage);
+          if (arenas.size === stages.length) arenas.clear();
+          assert.ok(!arenas.has(bout.stage));
+          arenas.add(bout.stage);
+          last = bout;
+        }
+      }
+    }
   }
 });
 

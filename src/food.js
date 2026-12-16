@@ -1,5 +1,7 @@
 // Snacks run on match time, so pausing or freezing on a big hit also freezes
 // the fall, the pickup window and any active power boost.
+import { trait } from './traits.js';
+
 export const HEAL = 12;
 export const POWER = 1.25;
 export const POWER_SECONDS = 6;
@@ -23,6 +25,22 @@ function dropX(players, edge, random) {
 
 export function canEat(p, food) {
   return p.hp > 0 && (food.kind === 'heal' ? p.hp < p.maxHp : !p.powerTime);
+}
+
+export function canBeg(p, food) {
+  return p.pet.id === 'rumi' && Math.abs(food.x - p.x) <= 2.4 && canEat(p, food);
+}
+
+function beckon(players, food, dt) {
+  // Sample both players before moving anything. Equal opposing pulls cancel.
+  let pull = 0;
+  for (const p of players) {
+    if (!p.guard || p.guardTime + 1e-8 < 0.2 || !canBeg(p, food)) continue;
+    trait('beg', p, players[1 - p.side]);
+    const gap = p.x - food.x;
+    pull += Math.sign(gap) * Math.min(Math.abs(gap), 3 * dt);
+  }
+  food.x += pull;
 }
 
 function collect(match, p) {
@@ -57,6 +75,7 @@ export function updateFood(match, dt, edge) {
   food.y = Math.max(landing, 3.1 - 4.8 * food.age ** 2);
   if (food.life <= 0) match.food = null;
   else {
+    beckon(players, food, dt);
     // Both fighters get a chance on the same frame, including a midair catch.
     let eater, best = Infinity;
     for (const p of players) {

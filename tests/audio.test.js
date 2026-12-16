@@ -14,9 +14,9 @@ const voices = Object.fromEntries(
 );
 
 test('every original pet has an individual call and Micky has a full four-second purr', () => {
-  const calls = pets.slice(0, 11).map(({ id }) => voices[id]);
+  const calls = pets.slice(0, 12).map(({ id }) => voices[id]);
   assert.ok(calls.every(Boolean));
-  assert.equal(new Set(calls).size, 11);
+  assert.equal(new Set(calls).size, 12);
   assert.equal(read('purr.wav').length - 44, 24000 * 2 * 4);
 });
 

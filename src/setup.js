@@ -4,8 +4,9 @@ import { kinds, modeNames, modeFor, presets } from './modes.js';
 const descriptions = {
   solo: `Win two rounds against the CPU. Each round starts at ${MAX_HP} HP.`,
   local: 'First to two wins. Share a keyboard, pair two controllers or mix both.',
-  watch: 'Choose two pets. After a CPU wins two rounds, a new battle starts.',
+  watch: 'Watch two CPUs battle. Pick a rematch or let the next fight start.',
   tower: 'Win two rounds per floor. Face Micky at Spring on the sixth floor.',
+  saver: 'Pick the first two pets and arena. The CPUs take it from there.',
 };
 const icons = {
   solo: 'M4 22v-3a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v3 M12 2a4 4 0 1 1 0 8 4 4 0 1 1 0-8',
@@ -13,6 +14,7 @@ const icons = {
     'M2 21v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M8 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7 M16 4a3.5 3.5 0 0 1 0 7 M17 14q5 0 5 5v2',
   watch: 'M1 12Q12 -4 23 12Q12 28 1 12Z M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8',
   tower: 'M6 3h12v5a6 6 0 0 1-12 0Z M6 5H2q0 6 5 6 M18 5h4q0 6-5 6 M12 15v5 M7 21h10',
+  saver: 'M2 4h20v13H2z M12 17v4 M6 21h12 M10 7.5l5 3-5 3z',
 };
 const icon = (id) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${icons[id]}"/></svg>`;
@@ -32,7 +34,7 @@ export function setup({
 }) {
   let index = 0,
     warning = '';
-  let slots = [...devices];
+  let slots = mode === 'saver' ? presets(mode) : [...devices];
   const panel = overlay;
   panel.hidden = false;
   panel.className = 'settings';
@@ -49,7 +51,11 @@ export function setup({
  </section>`;
   const el = (id) => panel.querySelector('#' + id);
   const modes = [...panel.querySelectorAll('.formats button')];
-  const buttons = [...modes, el('device1'), el('device2'), el('cpulevel'), el('apply')];
+  const seats = [el('device1'), el('device2')];
+  const buttons = [...modes, ...seats, el('cpulevel'), el('apply')];
+  const firstSeat = modes.length;
+  const difficulty = firstSeat + seats.length;
+  const submit = buttons.length - 1;
   el('close-setup').onclick = close;
   function focus(i, scroll = true) {
     index = i;
@@ -74,37 +80,43 @@ export function setup({
     const touch = document.documentElement.classList.contains('touch');
     if (touch && !split && slots.includes('keyboard'))
       labels[slots.indexOf('keyboard')] = 'Touch / keys';
-    buttons.slice(4, 6).forEach((b, i) => {
-      b.disabled = (i === 1 && mode === 'tower') || (paused && slots[i] === 'cpu');
+    const saver = mode === 'saver';
+    seats.forEach((b, i) => {
+      b.disabled = saver || (i === 1 && mode === 'tower') || (paused && slots[i] === 'cpu');
       b.querySelector('b').textContent = split ? 'Keyboard ' + (i + 1) : labels[i];
     });
     el('cpulevel').disabled = paused || mode === 'local';
     el('cpulevel').querySelector('b').textContent = mode === 'local' ? '—' : levels[level];
-    el('seat-help').innerHTML = split
-      ? `<div><b>P1</b> WASD &nbsp;F G R T &nbsp;Left Shift &nbsp;Space</div><div><b>P2</b> Arrows &nbsp;J K I L &nbsp;Right Shift &nbsp;Enter</div>`
-      : `<div>${mode === 'watch' ? 'Change either CPU to play that side.' : 'Select a device to cycle through connected controllers and keyboard.'}</div>
-         <div>Apples restore health. Golden fish boost attack power.</div>`;
+    el('seat-help').innerHTML = saver
+      ? '<div>After each cuddle, a new pair takes the stage.</div><div>Every pet and arena gets a turn before the loop repeats.</div>'
+      : split
+        ? `<div><b>P1</b> WASD &nbsp;F G R T &nbsp;Left Shift &nbsp;Space</div><div><b>P2</b> Arrows &nbsp;J K I L &nbsp;Right Shift &nbsp;Enter</div>`
+        : `<div>${mode === 'watch' ? 'Change either CPU to play that side.' : 'Select a device to cycle through connected controllers and keyboard.'}</div>
+           <div>Apples restore health. Golden fish boost attack power.</div>`;
     el('device-hint').textContent = missing()
       ? 'Choose a replacement for the disconnected controller.'
       : warning ||
-        (touch && split
-          ? 'Connect a pad to play against touch, or share a physical keyboard.'
-          : 'Press a button on a controller to connect it.');
+        (saver
+          ? 'Choose Pause, then Roster to exit.'
+          : touch && split
+            ? 'Connect a pad to play against touch, or share a physical keyboard.'
+            : 'Press a button on a controller to connect it.');
     el('device-hint').classList.toggle('warning', missing() || !!warning);
-    if (buttons[index]?.disabled) focus(7);
+    if (buttons[index]?.disabled) focus(submit);
   }
   function act(i, dir = 1) {
     warning = '';
-    if (i < 4) {
+    if (buttons[i].disabled) return;
+    if (i < firstSeat) {
       mode = kinds[i];
       slots = presets(mode, slots, controls.options());
-    } else if (i < 6) {
-      const s = i - 4,
+    } else if (i < difficulty) {
+      const s = i - firstSeat,
         list = choices(s);
       const current = list.findIndex((o) => o.id === slots[s]);
       slots[s] = list[(current + dir + list.length) % list.length].id;
       if (!paused && mode !== 'tower') mode = modeFor(slots);
-    } else if (i === 6) level = (level + levels.length + dir) % levels.length;
+    } else if (i === difficulty) level = (level + levels.length + dir) % levels.length;
     else if (!missing() && controls.assign(...slots)) return apply(mode, slots, level);
     else warning = 'Select an available device for each side.';
     refresh();
@@ -118,9 +130,8 @@ export function setup({
       act(i);
     };
   });
-  index = paused ? 4 + slots.findIndex((v) => v !== 'cpu') : kinds.indexOf(mode);
   refresh();
-  focus(index);
+  focus(paused ? buttons.findIndex((b, i) => i >= firstSeat && !b.disabled) : kinds.indexOf(mode));
   return {
     refresh,
     press(a) {
@@ -128,10 +139,13 @@ export function setup({
       if (a === 'confirm') return act(index);
       const step = ['up', 'left'].includes(a) ? -1 : 1;
       if (!['up', 'down', 'left', 'right'].includes(a)) return;
-      if (index >= 4 && index < 7 && ['left', 'right'].includes(a)) return act(index, step);
-      if (index < 4 && ['left', 'right'].includes(a)) return focus((index + step + 4) % 4);
-      const order = [...(paused ? [] : [index < 4 ? index : kinds.indexOf(mode)]), 4, 5, 6, 7].filter(
-        (i) => !buttons[i].disabled,
+      if (['left', 'right'].includes(a)) {
+        if (index < firstSeat) return focus((index + step + modes.length) % modes.length);
+        if (index < submit) return act(index, step);
+      }
+      const currentMode = index < firstSeat ? index : kinds.indexOf(mode);
+      const order = [...buttons.keys()].filter(
+        (i) => (i >= firstSeat || (!paused && i === currentMode)) && !buttons[i].disabled,
       );
       focus(order[(order.indexOf(index) + order.length + step) % order.length]);
     },

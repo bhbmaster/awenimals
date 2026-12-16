@@ -90,6 +90,7 @@ kbd {
   --label: clamp(11px, 1.38vh, 19px);
   display: grid;
   grid-template-rows: var(--cap) 1fr var(--base);
+  grid-template-columns: minmax(0, 1fr);
   text-transform: uppercase;
 }
 #menu header,
@@ -357,7 +358,7 @@ kbd {
 }
 #roster {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   background: var(--ink);
   gap: var(--rule);
@@ -370,16 +371,12 @@ kbd {
 }
 .tile {
   position: relative;
-  grid-column: span 3;
   min-width: 0;
   min-height: 0;
   color: var(--paper);
   background: #100f10;
   font: normal min(3.7cqw, 2.23vh)/1 Tall;
   letter-spacing: 0.016em;
-}
-.tile.wide {
-  grid-column: span 4;
 }
 .tile:hover,
 .tile:focus-visible {
@@ -891,9 +888,13 @@ kbd {
     bottom: 24dvh;
   }
 }
-@media (orientation: landscape) and (max-width: 755px) {
-  .phone #menu nav #help span,
-  .phone #menu nav #commentary span {
+@media (max-width: 925px) {
+  #menu nav #commentary span {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  #menu nav #help span {
     display: none;
   }
 }

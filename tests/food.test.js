@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, moveData } from '../src/combat.js';
+import { pets } from '../src/pets.js';
 
 function round(roll = 0.5, food = true) {
   const pickups = [];
@@ -105,6 +106,57 @@ test('an airborne catch grants six seconds of extra damage only to the collector
   assert.equal(a.powerTime, 0);
   assert.equal(a.powerBoost, 1);
   assert.equal(pickups.length, 1);
+});
+
+function beg(kind, age = 1) {
+  const rumi = pets.findIndex((p) => p.id === 'rumi');
+  const match = new Match(rumi, rumi, 0, undefined, { cpu: [false, false], food: false });
+  match.food = { kind, x: 0, age };
+  function hold(seconds, left, right = false) {
+    for (let i = 0; i < Math.round(seconds / STEP); i++)
+      match.step({ guard: left }, STEP, { guard: right });
+  }
+  return { match, hold };
+}
+
+test('Treat Please starts after a held guard, stops on release and collects edible snacks', () => {
+  for (const [kind, age] of [['heal', 1], ['power', 0]]) {
+    const { match, hold } = beg(kind, age);
+    const [p] = match.players;
+    p.hp = MAX_HP - 30;
+    hold(0.2 - STEP, true);
+    assert.equal(match.food.x, 0);
+    hold(0.1, true);
+    assert.ok(Math.abs(match.food.x + 0.3) < 1e-8);
+    assert.equal(p.traitLabel, 'Treat Please');
+    const x = match.food.x;
+    hold(0.4, false);
+    assert.equal(match.food.x, x);
+    assert.equal(p.traitTime, 0);
+    hold(0.7, true);
+    assert.equal(match.food, null);
+    assert.equal(p.hp, MAX_HP - (kind === 'heal' ? 18 : 30));
+    assert.equal(p.powerTime > 0, kind === 'power');
+  }
+});
+
+test('a snack stays put when neither Rumi can eat it or opposing pulls cancel', () => {
+  const { match, hold } = beg('heal');
+  const [a, b] = match.players;
+  hold(0.4, true);
+  assert.equal(match.food.x, 0, 'full health');
+  a.hp = b.hp = MAX_HP - 25;
+  a.x = -2.41;
+  hold(0.4, true);
+  assert.equal(match.food.x, 0, 'beyond reach');
+  hold(0.4, false);
+  a.x = -b.x;
+  hold(0.7, true, true);
+  assert.equal(match.food.x, 0, 'opposed pulls');
+  assert.ok(a.traitTime && b.traitTime);
+  hold(0.6, false, true);
+  assert.equal(match.food, null);
+  assert.equal(b.hp - a.hp, 12);
 });
 
 test('a contested pickup has exactly one winner and either seat can win', () => {

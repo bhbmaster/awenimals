@@ -19,6 +19,7 @@ const backPigment = [
   '#755e4b',
   '#c5874f',
   '#4d3829',
+  '#f0ece8',
 ];
 // Guard length, lift from the skin, scale of the undercoat and relative density.
 // The long, soft breast of a Shiba and a penguin chick's down need different
@@ -35,6 +36,7 @@ const coats = [
   [0.041, 0.334, 0.94, 1],
   [0.058, 0.342, 0.851, 1.17],
   [0.032, 0.284, 1, 1],
+  [0.061, 0.49, 0.72, 0.74], // Rumi's soft, curled guard coat
 ];
 const bibPigment = [
   '#ecdbc5',
@@ -48,6 +50,7 @@ const bibPigment = [
   '#eee3da',
   '#f1c896',
   '#f4ede3',
+  '#f6f3ee',
 ];
 
 // Estimate short-range contact shadows in the bind pose. Each vertex owns one third
@@ -239,7 +242,7 @@ function hairSkin(o) {
     }
   }
   return {
-    root(a, b, c, u, v, w) {
+    root(a, b, c, u, v, w, corners) {
       add(a, w);
       add(b, u);
       add(c, v);
@@ -259,7 +262,7 @@ function hairSkin(o) {
         strongest[k] = value;
       }
       const sum = strongest[0] + strongest[1] + strongest[2] + strongest[3];
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < corners; i++) {
         for (let k = 0; k < 4; k++) {
           joints.push(best[k]);
           weights.push(strongest[k] / sum);
@@ -279,6 +282,29 @@ function hairSkin(o) {
   };
 }
 
+// The harness compresses the coat in three bands and along the breast piece.
+// Evaluate in the bind pose, before the ribs and shoulder blades move.
+function rumiLength({ x, y, z }, head, ear, tail) {
+  const smooth = T.MathUtils.smoothstep;
+  if (ear) return 1.18;
+  if (head) {
+    if (z < 0.075) return 0.81;
+    // Keep the shorter strands on the bridge away from the eyes, nose and lips.
+    const eye = Math.hypot(Math.abs(x) - 0.103, (y - 0.182) * 1.25);
+    const snout = Math.hypot(x, Math.max(0, Math.abs(y + 0.018) - 0.042));
+    return (0.67 + 0.29 * smooth(y, 0.28, 0.43)) * smooth(Math.min(eye, snout - 0.018), 0.05, 0.112);
+  }
+  if (tail) return 1.52;
+  const strap = Math.min(
+    Math.abs((y - 1.09) * 0.84 + (z - 0.595) * 0.54),
+    Math.abs((y - 0.942) * 0.87 + (z - 0.415) * 0.5),
+    Math.abs((y - 0.848) * 0.13 + (z - 0.102) * 0.99),
+    z > 0.14 ? Math.abs(x) - 0.027 : 1,
+  );
+  const free = 1 - smooth(y, 0.42, 0.5) * (1 - smooth(strap, 0.034, 0.075));
+  return (0.25 + 0.75 * free) * (0.44 + 0.56 * smooth(y, 0.04, 0.24));
+}
+
 // A small tapering fan of guard hairs follows the surface normal at each sample.
 // Sample by surface area so details with dense topology do not sprout extra fur.
 function guardHairs(o, id, rand, mobile) {
@@ -290,12 +316,15 @@ function guardHairs(o, id, rand, mobile) {
     ear = joint.startsWith('ear');
   if (joint === 'jaw') return;
   const [length, lift, , densityScale] = coats[id] ?? coats[2];
+  const curly = id === 11;
+  const corners = curly ? 7 : 3;
+  const triangles = [];
   const density = (ear ? 2960 : head ? 5050 : 3630) * (mobile ? 0.35 : 1) * densityScale;
   if (!length) return;
   const skin = o.isSkinnedMesh ? hairSkin(o) : null;
   const tails = o.skeleton?.bones.map((bone) => bone.name.startsWith('tail'));
   // Blend jaw displacement at each root, using the same live weights as the
-  // expression rig. The three hair vertices receive a single translation.
+  // expression rig. All vertices of a lock receive the same translation.
   const morphs = (g.morphAttributes.position || []).map((attr) => ({ attr, delta: [] }));
   const p = [],
     n = [],
@@ -309,6 +338,8 @@ function guardHairs(o, id, rand, mobile) {
     side = vec(),
     tint = vec(),
     nw = vec(),
+    curl = vec(),
+    arc = vec(),
     point = vec();
   function vertex(v, f) {
     p.push(v.x, v.y, v.z);
@@ -343,13 +374,15 @@ function guardHairs(o, id, rand, mobile) {
       }
       const w = 1 - u - v;
       root.copy(a).addScaledVector(b, u).addScaledVector(c, v);
-      if (head && root.z > 0.21 && Math.abs(root.x) < 0.334 && root.y < 0.411) continue;
+      if (!curly && head && root.z > 0.21 && Math.abs(root.x) < 0.334 && root.y < 0.411) continue;
       if (!head && root.y < (skin ? 0.038 : -0.398)) continue;
-      skin?.root(A, B, C, u, v, w);
+      const fleece = curly ? rumiLength(root, head, ear, tail) : 1;
+      if (fleece < 0.07) continue;
+      skin?.root(A, B, C, u, v, w, corners);
       for (const { attr, delta } of morphs) {
         lerp(point, attr, A, B, C, u, v, w);
         if (!g.morphTargetsRelative) point.sub(root);
-        for (let k = 0; k < 3; k++) delta.push(point.x, point.y, point.z);
+        for (let k = 0; k < corners; k++) delta.push(point.x, point.y, point.z);
       }
       lerp(nw, normal, A, B, C, u, v, w);
       nw.normalize();
@@ -358,7 +391,7 @@ function guardHairs(o, id, rand, mobile) {
       if (uv && o.material.map && kindOf(o) === 'face') {
         const s = uv.getX(A) * w + uv.getX(B) * u + uv.getX(C) * v;
         const t = uv.getY(A) * w + uv.getY(B) * u + uv.getY(C) * v;
-        st.push(s, t, s, t, s, t);
+        for (let k = 0; k < corners; k++) st.push(s, t);
       }
       const { x, y, z } = root;
       const ripple = Math.sin(43 * x + 19 * z - 15 * y) * Math.sin(20 * y + 17 * z);
@@ -367,17 +400,19 @@ function guardHairs(o, id, rand, mobile) {
       const bib = mantle * T.MathUtils.smoothstep(z, 0.22, 0.74);
       const golden = id === 9;
       const fringe = golden && skin ? (1 - mantle) * Math.max(0, -nw.z) : 0;
-      const region = ear
-        ? golden
-          ? 0.956
-          : 0.43
-        : head
-          ? 0.59 + 0.81 * ruff
-          : tail
-            ? golden
-              ? 1.86
-              : 0.94
-            : 0.45 + 0.38 * mantle + (golden ? 0.88 : 0.39) * bib + fringe;
+      const region = curly
+        ? fleece
+        : ear
+          ? golden
+            ? 0.956
+            : 0.43
+          : head
+            ? 0.59 + 0.81 * ruff
+            : tail
+              ? golden
+                ? 1.86
+                : 0.94
+              : 0.45 + 0.38 * mantle + (golden ? 0.88 : 0.39) * bib + fringe;
       const l = length * region * (0.61 + 0.73 * rand() + 0.22 * ripple + 0.09 * lock);
       const width = (0.00118 + 0.00185 * rand()) * (mobile ? 1.26 : 1);
       shaft.set(
@@ -385,13 +420,13 @@ function guardHairs(o, id, rand, mobile) {
         (rand() - 0.5) * 0.26,
         (rand() - 0.5) * 0.29 + 0.12 * lock,
       );
-      if (ear) shaft.y += golden ? -0.91 : 0.75;
+      if (ear) shaft.y += golden || curly ? -0.91 : 0.75;
       else if (head) {
         shaft.x += x * 1.43;
         shaft.y += y - 0.235 - 0.41 * ruff;
         shaft.z -= 0.61;
       } else if (tail) {
-        shaft.y += golden ? -0.86 : 0.68;
+        shaft.y += golden || curly ? -0.86 : 0.68;
         shaft.z -= 0.34;
       } else if (skin) {
         // Lay the coat back along the ribs, then down toward the paws.
@@ -412,6 +447,59 @@ function guardHairs(o, id, rand, mobile) {
         .multiplyScalar(width);
       tint.multiplyScalar(0.838 + 0.258 * rand() + 0.091 * ripple);
       root.addScaledVector(nw, -0.0019);
+      if (curly) {
+        // Swept, tapering locks. Neighbouring roots bend together, then hook
+        // back toward the coat. The ear and plume carry straighter fringes.
+        const k = p.length / 3;
+        curl.crossVectors(nw, shaft).normalize();
+        const turn =
+          l * (ear || tail ? 0.105 : 0.235) * (0.82 * lock + 0.52 * ripple + 0.51 * (rand() - 0.5));
+        side
+          .addScaledVector(curl, side.dot(curl) < 0 ? -width : width)
+          .normalize()
+          .multiplyScalar(width * 1.69);
+        vertex(point.copy(root).sub(side), 0.7);
+        vertex(point.copy(root).add(side), 0.75);
+        arc
+          .copy(root)
+          .addScaledVector(shaft, 0.37)
+          .addScaledVector(nw, l * 0.17)
+          .addScaledVector(curl, -turn * 0.36);
+        vertex(point.copy(arc).sub(side), 0.91);
+        vertex(point.copy(arc).add(side), 0.98);
+        arc
+          .copy(root)
+          .addScaledVector(shaft, 0.72)
+          .addScaledVector(nw, l * 0.23)
+          .addScaledVector(curl, turn * 0.62);
+        vertex(point.copy(arc).addScaledVector(side, -0.65), 1.16);
+        vertex(point.copy(arc).addScaledVector(side, 0.65), 1.08);
+        vertex(
+          point
+            .copy(root)
+            .add(shaft)
+            .addScaledVector(curl, turn * 1.56),
+          0.99,
+        );
+        triangles.push(
+          k,
+          k + 1,
+          k + 2,
+          k + 2,
+          k + 1,
+          k + 3,
+          k + 2,
+          k + 3,
+          k + 4,
+          k + 4,
+          k + 3,
+          k + 5,
+          k + 4,
+          k + 5,
+          k + 6,
+        );
+        continue;
+      }
       vertex(point.copy(root).sub(side), 0.81);
       vertex(point.copy(root).add(side), 0.84);
       vertex(point.copy(root).add(shaft), 1.17);
@@ -419,6 +507,7 @@ function guardHairs(o, id, rand, mobile) {
   }
   if (!p.length) return;
   const geo = new T.BufferGeometry();
+  if (curly) geo.setIndex(triangles);
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
   geo.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(t, 3));
@@ -485,6 +574,22 @@ const coatMap = `
   float ticking = petNoise(groom*vec3(68.,26.,57.)) - .5;
   float tickingWeight=mix(.199,.094,smoothstep(.87,1.32,scale));
   diffuseColor.rgb *= clamp(.94 + 3.16 * grain + tickingWeight*ticking, .39, 1.44);
+`;
+
+// Low-frequency bunches and winding ridges fill the gaps between actual locks.
+// Fade fine ridges at distance, especially where the fur is foreshortened.
+const ringlets = `
+    vec3 wool = vLocalPet * vec3(22.,17.,22.);
+    float relief = petNoise(wool*.64);
+    wool += .27*sin(wool.yzx*1.94 + relief*4.) + .2*cos(wool.zxy*3.15);
+    float tufts = petNoise(wool);
+    float fidelity = 1.-smoothstep(.16,.61,length(fwidth(wool)));
+    float curl = .34*(tufts-.5)+.115*sin(11.*tufts+5.*relief)*fidelity;
+    float pale = smoothstep(.16,.58,max3(diffuseColor.rgb));
+    float nap = pale*(.85+curl+.15*(relief-.5));
+    diffuseColor.rgb *= 1.-pale+nap;
+    vec2 ridges=clamp(vec2(dFdx(nap),dFdy(nap)),vec2(-.21),vec2(.21));
+    normal=normalize(normal-vec3(ridges,0.));
 `;
 
 const treatment = {
@@ -622,7 +727,8 @@ function style(mat, kind, id) {
   if (kind === 'fur') mat.roughness = 0.936;
   const damp = id === 6 && kind === 'skin';
   const coat = kind === 'fur' && mat.map;
-  const texture = coat ? treatment.coat : (treatment[kind] ?? '');
+  const curly = id === 11 && (kind === 'fur' || kind === 'face');
+  const texture = (coat ? treatment.coat : (treatment[kind] ?? '')) + (curly ? ringlets : '');
   const cutout = mat.userData.petCutout;
   const back = kind === 'face' || mat.userData.petBack;
   const chin = mat.userData.chin;
@@ -638,6 +744,7 @@ function style(mat, kind, id) {
     'pet-surface-2-' +
     kind +
     (damp ? '-wet' : '') +
+    (curly ? '-curls' : '') +
     (cutout ? '-cutout' : '') +
     (back ? '-back' : '') +
     (coat ? '-fibers' : '') +

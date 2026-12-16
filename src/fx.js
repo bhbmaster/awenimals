@@ -4,6 +4,8 @@ import * as T from 'three';
 import { moves } from './moves.js';
 import { arsenal, beam } from './arsenal.js';
 import { drawArc, drawFlip, chargeShot, impactShot, drawShot } from './arcfx.js';
+import { drawRumi } from './rumiToys.js';
+import { drawLasers } from './rumiFX.js';
 import { drawSuper } from './superfx.js';
 import { drawRally } from './rallyfx.js';
 
@@ -96,13 +98,27 @@ export class Effects {
     this.light = new Layer(scene, true);
     this.bursts = [];
   }
+  resetPlush() {
+    if (this.plush) {
+      this.plush.count = 0;
+      this.plush.visible = false;
+    }
+  }
   clear() {
+    this.resetPlush();
     this.bursts.length = this.ink.count = this.light.count = 0;
     this.ink.commit();
     this.light.commit();
   }
   dispose() {
     this.clear();
+    if (this.plush) {
+      this.plush.removeFromParent();
+      this.plush.geometry.dispose();
+      this.plush.material.dispose();
+      this.plush.dispose();
+      this.plush = null;
+    }
     this.ink.dispose();
     this.light.dispose();
   }
@@ -861,7 +877,7 @@ export class Effects {
     }
   }
 
-  fighter(p, other, time) {
+  fighter(p, other, time, rig) {
     const m = p.move;
     if (p.rallyTime > 0 || p.rallyCharge > 0) drawRally(this, p, time);
     if (p.flip && p.flipDuration > 0) drawFlip(this, p);
@@ -877,6 +893,10 @@ export class Effects {
     if (!m) return;
     if (m.name === arsenal[p.id].range.name) return chargeShot(this, p);
     switch (m.name) {
+      case 'tug': case 'dexter': case 'cling':
+        return drawRumi(this, p, other, rig);
+      case 'lasers':
+        return drawLasers(this, p, other, rig);
       case 'nova': case beam.name:
         return drawSuper(this, p, other, time);
       case 'air': case 'dive': case 'upper':
@@ -917,12 +937,13 @@ export class Effects {
         return this.strike(p, m);
     }
   }
-  update(dt, match) {
+  update(dt, match, rigs) {
+    this.resetPlush();
     this.ink.count = this.light.count = 0;
     if (match && match.winner == null) {
       const [p, b] = match.players;
-      this.fighter(p, b, match.time);
-      this.fighter(b, p, match.time);
+      this.fighter(p, b, match.time, rigs?.[0]);
+      this.fighter(b, p, match.time, rigs?.[1]);
       for (const s of match.shots) {
         if (s.m.name === arsenal[s.p.id].range.name) drawShot(this, s);
         else this.bubble(s);

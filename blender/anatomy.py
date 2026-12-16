@@ -23,6 +23,28 @@ def ramp(start, end, x):
     return t * t * (3.0 - 2.0 * t)
 
 
+def curl_fleece(mesh, points, colors):
+    # Tufts in the skinned mesh give Rumi a wavy silhouette even when the
+    # renderer hides individual guard hairs. Warp the ridges around each leg.
+    x, y, z = points.T
+    lock = np.sin(42 * x + 33 * z + 1.1 * np.sin(39 * y + 15 * x))
+    fold = np.cos(54 * y + 19 * x + 0.94 * np.sin(40 * z - 13 * y))
+    bend = np.sin(30 * z - 38 * x - 28 * y + 0.83 * np.cos(26 * x + 14 * z))
+    crest = 0.5 + 0.19 * lock + 0.17 * fold + 0.14 * bend
+    # Finer plume on the tail. Do not displace the soles or the underside of the jaw.
+    scale = ramp(0.01, 0.073, y) * ramp(1.36, 1.13, y)
+    scale *= 0.47 + 0.53 * ramp(-1.04, -0.617, z)
+    depth = scale * (0.019 * crest - 0.004)
+    colors *= (1 + scale * (0.14 * crest - 0.095))[:, None]
+    coords = np.empty((len(points), 3), np.float32)
+    normals = np.empty_like(coords)
+    mesh.vertices.foreach_get("co", coords.ravel())
+    mesh.vertices.foreach_get("normal", normals.ravel())
+    coords += normals * depth[:, None]
+    mesh.vertices.foreach_set("co", coords.ravel())
+    mesh.update()
+
+
 def coat(k, points):
     """Body-specific markings in rest coordinates; shading follows the same skin weights."""
     x, y, z = points.T
@@ -40,6 +62,7 @@ def coat(k, points):
         "efe6dd",
         "db9c60",
         "f4ede3",
+        "f3f1ed",
     ][k]
     c = np.tile(rgb(base), (len(x), 1))
 
@@ -75,6 +98,13 @@ def coat(k, points):
         paint("f3d4a7", ramp(0.69, 0.126, y + edge) * 0.92 + ramp(0.36, 0.9, z - 0.12 * y + edge))
         paint("f9deba", ramp(0.9, 0.59, flank + edge) * ramp(0.24, 0.76, z + edge))
         paint("b76b33", 0.042 * (1 + np.sin(53 * y + 16 * z + 2 * patch)))
+    if k == 11:
+        # The single apricot patch starts on top of the croup and fades into
+        # white fleece a short way down the tail, with an uneven feathered edge.
+        saddle = (x / 0.128) ** 2 + ((z + 0.701) / 0.192) ** 2
+        paint("fffdf9", ramp(0.5, 0.96, y + edge) * 0.58)
+        paint("faf8f1", ramp(0.26, 0.095, y + edge) * 0.67)
+        paint("dba978", 0.87 * ramp(1.4, 0.38, saddle + 12 * edge) * ramp(0.78, 0.94, y + edge))
     if k == 4:
         paint("6a473c", ramp(-0.35, -1.08, z + edge) + ramp(0.41, 0.123, y) * 0.81)
         paint("fff2de", ramp(0.33, 0.71, z) + ramp(0.166, 0.095, y + edge))
@@ -135,7 +165,7 @@ class Skeleton:
         self.bird = k == 7
         self.emmy = k == 1
         self.hip = k == 6
-        self.dog = k in (3, 9)
+        self.dog = k in (3, 9, 11)
         self.body()
         self.rig()
         self.surface()
@@ -286,6 +316,13 @@ class Skeleton:
                     (0.058 * np.sin(3 * u), -0.239 * np.sin(2.45 * u) + 0.193 * u**3, -0.967 * u)
                     for u in [i / 13 for i in range(14)]
                 ]
+            elif k == 11:
+                # A loose downward curve with a raised, softly tapered tip.
+                ctr = V((0, H + 0.087, -L * 1.142))
+                path = [
+                    (0.056 * u, -0.325 * np.sin(2.57 * u), -0.585 * u)
+                    for u in [i / 12 for i in range(13)]
+                ]
             elif self.dog:
                 path = [
                     (0, 0, 0),
@@ -313,11 +350,18 @@ class Skeleton:
                 point = ctr + V(pt)
                 name = self.bone("tail%02d" % i, point)
                 self.tail.append(name)
-                rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086, 0.096][k] * (
-                    1.0 - 0.33 * i / len(path)
-                )
+                u = i / (len(path) - 1)
+                if k == 11:
+                    rad = 0.078 * (1 - 0.61 * u**4)
+                    fringe = 0.049 * np.sin(pi * u) ** 2
+                    self.muscle(
+                        name, point + V((0, -fringe * 0.78, 0)), (rad, rad + fringe, rad * 1.16)
+                    )
+                else:
+                    rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086, 0.096][k] * (
+                        1.0 - 0.33 * i / len(path)
+                    )
                 if k == 9:
-                    u = i / (len(path) - 1)
                     rad *= 1 - 0.65 * u**4
                     fringe = 0.107 * np.sin(np.pi * u) ** 0.76
                     self.muscle(
@@ -362,6 +406,9 @@ class Skeleton:
         # muscle. Crossing cells get one shared vertex and quads along their edges.
         k = self.k
         step = 0.0195 if k not in [1, 6, 7] else (0.0168 if self.emmy else 0.0245)
+        if k == 11:
+            # Keep the gaps below the toe tufts clear of ambiguous cell crossings.
+            step = 0.0196
         lo = np.array([-0.824, -0.13, -1.78])
         hi = np.array([0.824, 2.21, 1.18])
         shape = np.ceil((hi - lo) / step).astype(int)
@@ -459,6 +506,8 @@ class Skeleton:
         vals = np.take_along_axis(weights, picks, axis=1)
         vals /= np.sum(vals, axis=1, keepdims=True)
         colors = coat(k, points)
+        if k == 11:
+            curl_fleece(mesh, points, colors)
         for i, bone in enumerate(self.tail):
             mask = picks[:, 0] == names.index(bone)
             if k == 3:

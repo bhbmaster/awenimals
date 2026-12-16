@@ -7,6 +7,8 @@ import { Focus } from './focus.js';
 import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
 import { Love } from './love.js';
+import { ShowProps } from './showProps.js';
+import { foodPosition } from './Comet.js';
 import { pets } from './pets.js';
 import { arsenal, beam } from './arsenal.js';
 import { clamp, specials, START_GAP } from './combat.js';
@@ -80,7 +82,7 @@ function expression(mesh, id, amount, mouth) {
     s.uniforms.blink = amount;
     const lips = mesh.userData.lips ?? [0, 0, 1];
     s.uniforms.mouth = mouth;
-    s.uniforms.lip = { value: new T.Vector4(...lips, [0, 8, 9, 10].includes(id) ? 1 : 0) };
+    s.uniforms.lip = { value: new T.Vector4(...lips, [0, 8, 9, 10, 11].includes(id) ? 1 : 0) };
 
     s.uniforms.centers = { value: new T.Vector4(x, y, z, w) };
     s.uniforms.radiusE = { value: new T.Vector2(rx, ry) };
@@ -160,6 +162,7 @@ async function loadPet(p) {
   const play = rigPlayer(meshes, animations[0]);
   root.scale.setScalar(pet.size);
   return {
+    pet,
     model: root,
     j: meshes,
     mats,
@@ -281,7 +284,7 @@ function somersault(r, p, dt, travel, kitty) {
 
 const finalHa = (release) => pulse(release, -0.035, 0.055, 0.54, 0.72);
 
-function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
+function pose(r, p, t, dt, intro, end, won, answer, finishingHa, upYouGo, waking = false) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -291,7 +294,8 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     hip = id === 6,
     micky = id === 8,
     enzo = id === 9,
-    kitty = id === 10;
+    kitty = id === 10,
+    rumi = p.pet.id === 'rumi';
   const snuggle = done ? ease(0.57, 1.75, end) : 0,
     sleep = done && !won ? ease(1.93, 3.43, end) : 0;
   const move = done ? null : p.move,
@@ -313,7 +317,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     ? 3.95
     : abs(p.walk) /
       (p.pet.size *
-        (em ? 1.14 : pen ? 0.89 : hip ? 1.05 : id === 3 ? 1.34 : enzo ? 1.53 : kitty ? 0.985 : 1.18));
+        (em ? 1.14 : pen ? 0.89 : hip ? 1.05 : id === 3 ? 1.34 : enzo ? 1.53 : rumi ? 1.38 : kitty ? 0.985 : 1.18));
   r.step = (1 + r.step + dt * speed * (p.walk * d >= 0 ? 1 : -1)) % 1;
   const action = done
     ? won
@@ -341,6 +345,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     transition = 0.097;
   if (done) {
     phase = won ? snuggle : ease(1.1, 3.33, end);
+    if (won && rumi) phase *= 1 - 0.69 * ease(1.81, 3.23, end);
     transition = 0.3;
   } else if (move) {
     // Peak of the authored swing meets the first active frame of the hitbox.
@@ -375,7 +380,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
       : 0.4 + 0.09 * sat(release / 0.35) + 0.51 * ease(0.35, move.dur - move.start, release);
   }
   const clip = casting ? beam.pose : shot ? style.range.pose : action;
-  r.play(clip, phase, dt, transition);
+  r.play(clip, phase, dt, waking ? 0.53 : transition);
   const travel = catFlip && p.flipDuration > 0 ? sat(p.flipAge / p.flipDuration) : null;
   const tuck = somersault(r, p, dt, travel, kitty);
   const cycle = (t + id * 0.51) % 4.15;
@@ -399,6 +404,19 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
   // Mouth envelopes follow the vowel and bark onsets in audio/ instead
   // of the moment the hit connects. A held puppy look relaxes into a pant.
   const age = move?.age ?? 0;
+  const aiming = n === 'lasers' ? pulse(release, -0.37, -0.08, 0.53, 0.755) : 0;
+  const asking = n === 'cling' ? pulse(age, 0, 0.156, 0.46, 0.776) : 0;
+  if (rumi) {
+    // The pitch rises through the whine as his front feet close around the leg.
+    if (asking) vocal = asking * (0.37 + 0.21 * sin(18 * age));
+    if (n === 'tug') vocal = 0.49 * pulse(age, 0, 0.061, 0.111, 0.168);
+    if (n === 'dexter') vocal = 0.65 * max(
+      pulse(age, 0.067, 0.132, 0.157, 0.238), pulse(age, 0.281, 0.344, 0.389, 0.491),
+    );
+    if (n === 'biscuit') vocal = 0.71 * pulse(release, -0.104, -0.015, 0.06, 0.204);
+    if (action === 'idle') vocal = pulse(cycle, 1.52, 1.87, 2.74, 3.11) * (0.37 + 0.1 * sin(22 * t));
+    if (won && done) vocal = 0.32 * pulse(end, 0.49, 0.89, 1.35, 1.84);
+  }
   if (casting)
     vocal = max(
       0.61 * pulse(age, 0, 0.12, 0.29, 0.38),
@@ -432,7 +450,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     if (n === 'disco') vocal = pulse(age, 0, 0.073, 0.268, 0.442) + pulse(age, 0.448, 0.51, 0.665, 0.86);
     if (n === 'groove' || n === 'shuffle') vocal = 0.91 * pulse(age, 0, 0.065, 0.17, 0.309);
   }
-  const rhythm = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2, 8.6, 9.44][id] ?? 8;
+  const rhythm = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2, 8.6, 9.44, 6.56][id] ?? 8;
   const nod = snuggle * (won ? sin((end - 1.18) * rhythm) * (micky ? 0.052 : 0.095) : 0.061);
   const angle = kitty
     ? 0.414 + 0.301 * attack + 0.315 * snuggle
@@ -446,7 +464,13 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
   const rise = n === 'upper' || n === 'breaker' ? beat : 0;
   const airborneStrike = n === 'air' || n === 'dive';
   const cast = casting ? pulse(age, 0, 0.58, move.start + 0.06, move.dur) : 0;
-  const front = angle * (1 - 0.458 * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
+  // For the lift, bring Rumi into the foreground and turn his partner's
+  // shoulders toward the camera so even Enzo's ears clear Rumi's face.
+  let inward = 0.458;
+  if (upYouGo) {
+    inward = won ? 0.295 : blend(enzo ? 0.848 : 0.63, inward, ease(2.04, 3.16, end));
+  }
+  const front = angle * (1 - inward * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;
   model.scale.x = d * p.pet.size;
@@ -460,7 +484,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
           : 0;
   // Drive the uppercut from a shoulder turn. A heavy animal leans its weight
   // forward while the dancer, penguin and two-legged Chihuahua bank into it.
-  const drive = [1.02, 1.24, 0.92, 1.1, 0.86, 1.14, 0.8, 1.24, 0.76, 0.97, 1.22][id] ?? 1;
+  const drive = [1.02, 1.24, 0.92, 1.1, 0.86, 1.14, 0.8, 1.24, 0.76, 0.97, 1.22, 1.09][id] ?? 1;
   const twist = rise * drive * (pen || kitty ? -0.29 : 0.137);
   const lob = shot && (pen || enzo || kitty) ? (pen ? -0.28 : 0.19) * beat : 0;
   const tail = shot && id === 3 ? 2 * PI * ease(0, 0.71, u) : 0;
@@ -505,15 +529,25 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
               ? 0.732
               : micky
                 ? 0.728
-                : 0.619;
+                : rumi
+                  ? (won ? 0.404 : 0.54)
+                  : 0.619;
     const arrive = ease(0.12, 1.48, end);
     px = blend(px, -d * (pad + (won ? 0.015 : 0)), arrive) + nod * d * 0.42;
     py = blend(p.y, 0, ease(0, 0.49, end)) + (won ? sin(PI * ease(0.61, 1.54, end)) * 0.42 : 0);
     if (won && em) py += 0.12 * abs(sin(end * 9)) * pulse(end, 1, 1.6, 2.9, 3.44);
+    if (rumi && won) {
+      // Set his feet and fold the two forelegs over the rival as they settle.
+      const cradle = ease(1.73, 3.2, end);
+      px += d * 0.07 * cradle;
+      for (const limb of ['L', 'R']) foldLimb(j, foreleg, limb, 0.3 * cradle);
+    }
   }
   r.x = px;
   r.y = py;
-  r.z = done ? (won ? -0.076 : 0.102) * snuggle : 0;
+  const lead = upYouGo ? 0.18 : -0.076;
+  const trail = upYouGo ? -0.053 : 0.102;
+  r.z = (won ? lead : trail) * snuggle;
   model.position.set(px, py, r.z);
   if (tilt) {
     // The exported origin is between the feet. Translate around the abdomen
@@ -572,6 +606,28 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     roll += 0.046 * sin(t * 5.76) + 0.064 * vocal;
     pitch -= 0.068 * vocal;
   }
+  if (rumi) {
+    // Tip one ear toward the camera. A second, smaller tilt anticipates the throw.
+    const curious = scan + 0.63 * asking + (p.guard ? 0.65 * ease(0, 0.22, p.guardTime) : 0);
+    turn = 0.481 - 0.336 * curious + 0.131 * attack + 0.042 * sin(2.06 * t);
+    roll += 0.36 * curious + 0.064 * sin(t * 15) * asking;
+    pitch -= 0.147 * curious + 0.05 * vocal;
+    if (n === 'tug') {
+      turn += 0.214 * beat;
+      roll -= 0.188 * wind + 0.16 * sin(24 * release) * beat;
+    }
+    if (n === 'dexter') {
+      const pull = pulse(age, 0.085, 0.16, 0.405, 0.629);
+      turn += 0.23 * cos(PI * release / 0.23) * pull;
+      roll -= 0.136 * sin(PI * release / 0.23) * pull;
+    }
+    if (aiming) {
+      // Hold both eye anchors steady through all four pulses.
+      pitch = blend(pitch, -j.nape.rotation.x + 0.047, aiming);
+      turn = blend(turn, 0.794, aiming);
+      roll *= 1 - aiming;
+    }
+  }
   if (hip) turn += 0.12 * sin(2 * PI * r.step) * (action === 'stride');
   if (micky) {
     roll += 0.063;
@@ -600,13 +656,19 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     if (won && id === 2) roll += snuggle * 0.179;
     if (won && id === 3) roll -= snuggle * 0.152;
     if (won && id === 5) pitch += 0.079 * snuggle * sin(14 * end);
+    if (won && rumi) {
+      const nestle = ease(1.58, 2.86, end);
+      pitch += 0.419 * nestle;
+      roll += 0.235 * nestle;
+      turn += 0.224 * nestle;
+    }
   }
   h.rotation.set(pitch, (turn - front) * side * d, roll, 'YXZ');
   r.blink.value = max(
     sleep,
-    pulse((t + id * 0.3) % 3.14, 0, 0.071, 0.115, 0.206),
+    (1 - aiming) * pulse((t + id * 0.3) % 3.14, 0, 0.071, 0.115, 0.206),
     won ? snuggle * 0.69 : 0,
-    0.77 * struck,
+    (1 - aiming) * 0.77 * struck,
     id === 0 ? scan * 0.38 : 0,
   );
   const face = j['head-face'],
@@ -635,6 +697,13 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
         ear.rotation.z =
           s * (0.042 * flick + 0.1 * pleading + 0.116 * vocal + 0.077 * swing) + 0.104 * roll;
       }
+      if (rumi) {
+        // His fluffy folded ears lag behind each bound and toy shake.
+        const flop = jogging ? sin(4 * PI * r.step - 0.81) : 0;
+        const shake = n === 'dexter' || n === 'tug' ? sin(26 * age - 0.82) * beat : 0;
+        ear.rotation.x = 0.279 * flop - 0.138 * shake - 0.064 * asking + 0.089 * attack;
+        ear.rotation.z = 0.194 * shake - 0.24 * roll + s * (0.112 * flop + 0.073 * flick + 0.07 * scan);
+      }
     }
   }
   const glow = casting ? 0.078 * cast : n === 'nova' ? 0.11 * beat : shot ? 0.054 * beat : 0;
@@ -644,6 +713,150 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
     mat.emissiveIntensity = done
       ? 0
       : glow + struck * 0.133 + (p.parry > 0 ? 0.18 : p.purr > 0 ? 0.047 + 0.021 * sin(14 * t) : 0);
+  }
+}
+
+// A saver interlude starts at the actual end of the embrace. Save the two
+// transforms once, including the side each pet ended up on after crossovers.
+// All clip requests use a private copy of the player. Combat remains frozen.
+function actor(rig, player, side) {
+  return {
+    rig, side, size: player.pet.size,
+    start: rig.model.position.clone(),
+    rotation: rig.model.quaternion.clone(),
+    head: rig.j.head.quaternion.clone(),
+    blink: rig.blink.value,
+    p: {
+      ...player, move: null, flip: 0, walk: 0, dash: 0, y: 0, vy: 0,
+      guard: false, duck: false, stun: 0, flash: 0, parry: 0, purr: 0, charge: 0,
+    },
+  };
+}
+
+function dropIn(a, u, height, t, dt) {
+  const { p, rig, side } = a;
+  const land = side < 0 ? 0.53 : 0.625;
+  const fall = sat((u - land + 0.5) / 0.5);
+  const rebound = sat((u - land) / 0.14);
+  // Reach for the floor before contact so the landing sound lands on
+  // the paws. Keep the small rebound in the knees instead of jumping again.
+  const altitude = height * (1 - fall * fall) + 0.115 * sin(PI * rebound);
+  const brace = u > land - 0.086;
+  p.y = brace ? 0 : altitude;
+  p.vy = brace ? 0 : -5.4 * fall;
+  p.duck = brace && rebound < 0.59;
+  pose(rig, p, t, dt, 0, -1, false, 0, 0, false);
+  rig.y = rig.model.position.y = altitude;
+  rig.j.head.rotation.x += 0.21 * (1 - ease(land - 0.08, land, u));
+}
+
+function exitPose(a, kind, u, halfWidth, t, dt) {
+  const { rig, side, p } = a;
+  const wake = ease(0, 0.2, u);
+  const edge = halfWidth + 3.2;
+  const lag = side > 0 ? 0.024 : 0;
+  const time = u - lag;
+  let x = side * 1.08, y = 0, z = 0;
+  let yaw = -0.71 * side, lean = 0, look = -0.29 * side, pitch = 0;
+  let airborne = false, speed = 0, wind = 0;
+  p.walk = 0;
+  p.duck = false;
+  if (kind === 'broom') {
+    const sweep = sat((u - 0.3) / 0.59);
+    const bristles = -2.15 + (edge + 2.15) * sweep ** 1.5;
+    const travel = max(0, bristles + (side < 0 ? 0.67 : 2.31) - x);
+    const push = ease(0, 0.21, travel);
+    x += travel;
+    y = 0.085 * abs(sin(5 * travel)) * push;
+    const peek = pulse(time, 0.15, 0.29, 0.36, 0.48);
+    yaw = blend(yaw, 0.82, ease(0.29, 0.49, time));
+    look = blend(-0.88, 0.54, ease(0.36, 0.49, time));
+    pitch = -0.34 * peek;
+    lean = -push * (0.12 + 0.05 * sin(7 * travel));
+    p.walk = p.dir * push * 3.1;
+  } else if (kind === 'tornado') {
+    // The two pets spiral in opposite halves of the same tilted ellipse.
+    const spin = sat((u - 0.23) / 0.64);
+    const angle = 3.2 * PI * spin ** 1.36;
+    const lift = sat((u - 0.4) / 0.47);
+    wind = ease(0.22, 0.42, u);
+    x *= cos(angle);
+    z = -side * 0.6 * sin(angle);
+    y = 5 * lift ** 1.9 + 0.13 * (1 + side * cos(angle)) * ease(0.4, 0.49, u);
+    yaw = -side * (0.64 * cos(angle) + 0.23 * sin(angle));
+    look = yaw * 0.62;
+    lean = -wind * 0.25 * side * cos(angle);
+    pitch = 0.12 * sin(angle) - 0.15 * lift;
+    airborne = lift > 0;
+    speed = 2.2 * side * sin(2 * angle);
+    p.walk = wind * 2.37;
+  } else if (kind === 'comet') {
+    const chase = sat((u - 0.57) / 0.39);
+    const food = foodPosition(u, halfWidth);
+    const notice = pulse(time, 0.1, 0.22, 0.55, 0.66);
+    // Rock back on the haunches before breaking into a run. Leave room
+    // behind the leading pet for even a retriever's full tail.
+    const crouch = pulse(u, 0.455, 0.57, 0.685, 0.88);
+    x += (edge + 1.2) * chase ** 1.36 - crouch * (side < 0 ? 0.83 : 0.24);
+    const run = ease(0.47, 0.61, u);
+    yaw = blend(clamp((food - x) * 0.44, -0.64, 0.64), 1.21, run);
+    look = blend(clamp((food - x) * 0.83, -1, 1), 1.04, run);
+    pitch = -notice * (0.37 + 0.23 / (1 + abs(food - x)));
+    p.duck = time > 0.498 && u < 0.57;
+    p.walk = p.dir * (chase > 0 ? 2.32 + 2.67 * chase : 0);
+  } else if (kind === 'fan') {
+    const gust = sat((u - 0.41) / 0.53);
+    wind = ease(0.35, 0.49, time);
+    x += (edge + 1.2) * gust ** 1.79;
+    y = ease(0.41, 0.57, u) * (0.53 + 0.17 * sin(28 * u + side)) + 0.54 * gust;
+    yaw = blend(yaw, -0.84, ease(0.15, 0.32, time));
+    look = -0.72 + 0.36 * wind;
+    pitch = -0.35 * pulse(time, 0.12, 0.2, 0.24, 0.34) - 0.14 * wind;
+    lean = -wind * (0.27 + 0.1 * sin(32 * time));
+    airborne = gust > 0;
+    speed = 2.2 * cos(28 * u + side);
+  } else if (kind === 'balloons') {
+    const lift = sat((u - 0.43) / 0.52);
+    const sway = sin(18.4 * lift + side) * ease(0, 0.23, lift);
+    x += 0.136 * sway;
+    y = 5 * lift ** 1.85;
+    lean = 0.09 * sway;
+    pitch = -0.48 * pulse(time, 0.16, 0.3, 0.46, 0.59) + 0.27 * ease(0.5, 0.72, u);
+    airborne = lift > 0;
+    speed = 2.6 * sway;
+  } else if (kind === 'trampoline') {
+    const first = sat((u - 0.41) / 0.24);
+    const launch = sat((u - 0.75) / 0.23);
+    const squash = sin(PI * sat((u - 0.28) / 0.13)) + sin(PI * sat((u - 0.65) / 0.1));
+    y = 0.34 * ease(0.05, 0.28, u) - 0.23 * squash + 1.04 * sin(PI * first) + 6 * launch;
+    airborne = (first > 0 && first < 1) || launch > 0;
+    speed = launch > 0 ? 4.1 : 4.3 * cos(PI * first);
+    p.duck = squash > 0.14;
+    lean = side * (0.11 * sin(PI * first) - 0.22 * launch);
+    pitch = 0.245 * pulse(time, 0.14, 0.26, 0.32, 0.4) - 0.22 * sin(PI * first) - 0.32 * launch;
+  }
+
+  // Ask Blender for the clip, independent of the height of the deck or
+  // the flight path. Then align the root, gaze, and trailing ears in 3D.
+  p.y = airborne ? 1 : 0;
+  p.vy = airborne ? speed : 0;
+  pose(rig, p, t, dt, 0, -1, false, 0, 0, false, u < 0.14);
+  rig.x = a.x = blend(a.start.x, x, wake);
+  rig.y = a.y = a.start.y * (1 - wake) + y;
+  rig.z = a.z = blend(a.start.z, z, wake);
+  rig.model.position.set(a.x, a.y, a.z);
+  rig.model.rotation.set(0, yaw, lean, 'ZXY');
+  rig.model.quaternion.slerp(a.rotation, 1 - wake);
+  const head = rig.j.head;
+  head.rotation.x += pitch;
+  head.rotation.y = (look - yaw) * p.dir;
+  head.quaternion.slerp(a.head, 1 - wake);
+  rig.blink.value = blend(a.blink, rig.blink.value, ease(0.016 + lag, 0.101 + lag, u));
+  if (wind) {
+    for (const name of ['earL', 'earR']) {
+      const ear = rig.j[name];
+      if (ear) ear.rotation.z -= p.dir * wind * (0.31 + 0.13 * sin(119 * u + side));
+    }
   }
 }
 
@@ -657,12 +870,13 @@ export class World {
     });
     this.r.setPixelRatio(min(1.65, devicePixelRatio));
   }
-  async start(match, stage) {
+  async start(match, stage, transition = null) {
     this.clear();
     const scene = (this.scene = new T.Scene()),
       camera = (this.cam = new T.PerspectiveCamera(32, 1, 0.06, 91));
     this.match = match;
     this.t = 0;
+    this.introPush = 0.36;
     this.cx = 0;
     this.cz = cameraDistance(START_GAP, innerWidth / min(innerHeight, innerWidth * 1.13));
     this.jolt = 0;
@@ -680,13 +894,15 @@ export class World {
     this.fx = new Effects(scene);
     this.snacks = new Snacks(scene);
     this.love = new Love(scene);
+    this.props = new ShowProps(scene);
     this.rigs = await Promise.all(match.players.map(loadPet));
     if (match.players[0].id === match.players[1].id) markMirror(this.rigs[1].model, match.players[1].id);
     for (const r of this.rigs) scene.add(r.model);
-    this.render(0, 1.5, -1);
+    this.render(0, transition ? 0 : 1.5, -1, 0, -1, transition);
   }
   nextRound(match) {
     this.match = match;
+    this.introPush = 0.36;
     this.cx = this.jolt = this.headLift = 0;
     this.cz = cameraDistance(START_GAP, this.cam.aspect);
     this.fx.bursts.length = 0;
@@ -704,7 +920,47 @@ export class World {
     if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     if (type === 'parry') this.jolt = 0.027;
   }
-  render(dt, intro, end, answer = 0, rest = -1) {
+  interlude(transition, t, dt) {
+    const { cam, match, rigs } = this;
+    const { kind, u } = transition;
+    const drop = kind === 'drop';
+    if (this.show?.kind !== kind) {
+      // The drop already establishes the opening shot. Avoid a second
+      // camera push when the round announcement replaces it.
+      if (drop) this.introPush = 0;
+      const left = rigs[0].x <= rigs[1].x ? 0 : 1;
+      this.show = {
+        kind, from: cam.position.clone(), cx: this.cx, aim: this.aim ?? 1.1,
+        actors: [
+          actor(rigs[left], match.players[left], -1),
+          actor(rigs[1 - left], match.players[1 - left], 1),
+        ],
+      };
+      this.fx.clear();
+      this.snacks.root.visible = this.love.group.visible = false;
+      this.headLift = this.jolt = 0;
+    }
+    // Frame the stage, not the departing actors. On narrow screens step
+    // back enough to keep the fan and the full width of the broom visible.
+    const { actors, from, aim } = this.show;
+    const half = Math.tan(cam.fov * PI / 360);
+    const open = drop ? 1 : ease(0, 0.21, u);
+    const trampoline = kind === 'trampoline';
+    const depth = drop ? cameraDistance(START_GAP, cam.aspect)
+      : max(trampoline ? 7.6 : 7.35, 3.45 / (half * cam.aspect));
+    const halfWidth = depth * half * cam.aspect;
+    this.cx = blend(from.x, 0, open);
+    this.cz = blend(from.z, depth, open);
+    cam.position.set(this.cx, blend(from.y, drop ? 1.48 : 1.66, open), this.cz);
+    this.aim = drop ? blend(1.38, 1.1, ease(0.36, 0.83, u)) : blend(aim, trampoline ? 1.66 : 1.38, open);
+    cam.lookAt(this.show.cx * (1 - open), this.aim, 0);
+    for (const a of actors) {
+      if (drop) dropIn(a, u, 2.1 + half * depth, t, dt);
+      else exitPose(a, kind, u, halfWidth, t, dt);
+    }
+    this.props.update(transition, actors, halfWidth);
+  }
+  render(dt, intro, end, answer = 0, rest = -1, transition = null) {
     const { cam, scene, match, rigs } = this;
     const width = innerWidth,
       height = min(innerHeight, Math.round(innerWidth * 1.13));
@@ -731,6 +987,17 @@ export class World {
     }
     const done = end >= 0,
       t = (this.t += dt);
+    this.stage.update(t, dt);
+    const blur = this.stageIndex === 5 ? 0.17 : this.stageIndex === 4 ? 0.22 : 0.57;
+    if (transition) {
+      this.interlude(transition, t, dt);
+      scene.updateMatrixWorld();
+      this.lights.update(rigs);
+      this.focus.render(blur + (done ? 0.41 * (1 - ease(0, 0.21, transition.u)) : 0));
+      return;
+    }
+    this.show = null;
+    this.props.update(null);
     const [a, b] = match.players;
     const mid = (a.x + b.x) * 0.5,
       dist = abs(a.x - b.x);
@@ -749,9 +1016,9 @@ export class World {
     cam.position.set(
       this.cx + sin(t * 177) * this.jolt + sin(t * 0.94) * 0.28 * close,
       1.48 + lift * 0.31 + this.jolt * sin(t * 132) + 0.12 * close,
-      this.cz + 0.36 * intro,
+      this.cz + this.introPush * intro,
     );
-    this.stage.update(t, dt);
+    const upYouGo = done && rigs[match.winner].pet.id === 'rumi';
     rigs.forEach((rig, i) => {
       let p = match.players[i];
       const won = match.winner === i;
@@ -765,25 +1032,34 @@ export class World {
         const y = max(0, p.y - 9.8 * (rest - 0.12) ** 2);
         p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won, stun: 0, flash: 0, parry: 0, purr: 0 };
       }
-      pose(rig, p, t, dt, intro, end, won, answer, finishingHa);
+      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, upYouGo);
     });
+    if (upYouGo) {
+      // Up You Go. His front paws clasp before he hoists his playmate,
+      // then both settle in sync with the sleepy part of the nap clip.
+      const liftMate = pulse(end, 1.14, 1.69, 1.76, 2.52);
+      const resting = rigs[1 - match.winner];
+      resting.y += 0.193 * liftMate;
+      resting.model.position.y = resting.y;
+    }
     scene.updateMatrixWorld();
     const aim = 1.1 + lift - 0.16 * close;
     const inset = done ? 0.025 : this.scoreInset;
     const target = frameHeads(cam, rigs, aim, inset);
-    this.cz = cam.position.z - 0.36 * intro;
+    this.cz = cam.position.z - this.introPush * intro;
     this.headLift = max(target - aim, this.headLift * exp(-dt * 8));
-    cam.lookAt(this.cx, aim + this.headLift, 0);
+    this.aim = aim + this.headLift;
+    cam.lookAt(this.cx, this.aim, 0);
     this.lights.update(rigs);
-    this.fx.update(dt, match);
+    this.fx.update(dt, match, rigs);
     this.snacks.update(dt, match);
     if (done) this.love.update(end, rigs[match.winner], rigs[1 - match.winner]);
-    this.focus.render(
-      (this.stageIndex === 5 ? 0.17 : this.stageIndex === 4 ? 0.22 : 0.57) + 0.41 * close,
-    );
+    this.focus.render(blur + 0.41 * close);
   }
   clear() {
     if (!this.scene) return;
+    this.props?.clear();
+    this.show = this.props = null;
     // A partially loaded arena can also be dismissed. Helpers hold scene
     // references even after releasing their WebGL resources.
     for (const key of ['love', 'fx', 'snacks', 'focus', 'lights', 'stage']) {

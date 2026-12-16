@@ -12,7 +12,8 @@ const white = new T.Color('#ffffff'),
   gold = new T.Color('#ffe89e'),
   peach = new T.Color('#ffcab4');
 const lavender = new T.Color('#d5ccff'),
-  aqua = new T.Color('#aeebff');
+  aqua = new T.Color('#aeebff'),
+  mint = new T.Color('#45f7d0');
 const feather = 0,
   gleam = 1,
   halo = 2,
@@ -254,6 +255,26 @@ export class Love {
       sign = b.x >= a.x ? 1 : -1;
 
     if (t < 4.33) {
+      // Up You Go leaves two little paw prints climbing away from the cuddle.
+      // Use the same batches as the other finishers so this costs no extra draws.
+      if (a.pet?.id === 'rumi') {
+        for (let i = 0; i < 2; i++) {
+          const u = (t - 1.11 - i * 0.49) / 1.17;
+          if (u < 0 || u > 1) continue;
+          const d = i ? sign : -sign;
+          const xx = x + d * (0.78 + out(u) * 0.56);
+          const yy = base + 0.61 + 1.25 * u;
+          const size = 0.192 * ease(0, 0.18, u);
+          const alpha = ease(0, 0.14, u) * (1 - ease(0.61, 1, u));
+          hearts.add(0, mint, alpha, xx, yy, z + 0.58, size, -0.18 * d);
+          light.add(halo, aqua, 0.39 * alpha, xx, yy, z + 0.53, size * 2.63);
+          for (let toe = 0; toe < 4; toe++) {
+            const angle = (toe - 1.5) * 0.66 + 0.18 * d;
+            hearts.add(0, peach, alpha, xx + 0.81 * size * sin(angle),
+              yy + 0.86 * size * cos(angle), z + 0.58, size * 0.375, -angle);
+          }
+        }
+      }
       for (let i = 0; i < 49; i++) {
         const [a1, a2, a3, a4, a5] = seeds[i];
         const first = i === 0,

@@ -5,6 +5,7 @@ import { AnimationMixer, LoopOnce, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pets } from '../src/pets.js';
 import { moves } from '../src/moves.js';
+import { arsenal } from '../src/arsenal.js';
 
 // Check the contract used by world.js without requiring a browser or Blender.
 const common = [
@@ -103,6 +104,7 @@ for (const [index, pet] of pets.entries()) {
     const timings = JSON.parse(metadata);
     const end = animationLength(model);
     const required = new Set([...common, pet.kind, ...Object.values(moves[index]).map((m) => m.name)]);
+    required.add(arsenal[index].range.pose);
     if (pet.kind === 'nova') required.add('honk').add('loud');
     for (const name of required) {
       const range = timings[name];
@@ -206,6 +208,20 @@ test('Enzo has a working jaw, two ears and a one-paw High Five', async () => {
     reach.some(({ pawL, pawR }) => Math.abs(pawL.y - pawR.y) > 0.35),
     'High Five should lift one paw away from the other',
   );
+});
+
+test('Rumi opens and closes a standing hug and bounds twice during Dexter Dash', async () => {
+  const { poses } = await loadRig('rumi');
+  const hug = poses('cling', ['pawL', 'pawR', 'toeL', 'toeR']);
+  const open = hug[Math.round((hug.length - 1) * 0.33)];
+  const held = hug[Math.round((hug.length - 1) * 0.6)];
+  assert.ok(Math.min(held.pawL.y, held.pawR.y) - Math.max(held.toeL.y, held.toeR.y) > 0.65);
+  assert.ok(held.pawL.distanceTo(held.pawR) < 0.65 * open.pawL.distanceTo(open.pawR));
+  const dash = poses('dexter', ['pawL', 'pawR']);
+  const raised = dash.map(({ pawL, pawR }) => Math.min(pawL.y, pawR.y) > 0.3);
+  assert.equal(raised.filter((up, i) => up && !raised[i - 1]).length, 2);
+  const [aim] = poses('lasers', ['eyeL', 'eyeR']);
+  assert.ok(aim.eyeL.distanceTo(aim.eyeR) > 0.1, 'Laser Eyes needs separate eye anchors');
 });
 
 test('Kitty Cat stands upright and moves both paws through idle and Cat Dance', async () => {

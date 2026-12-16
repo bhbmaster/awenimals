@@ -243,6 +243,26 @@ const styles = {
       [0.205, 0.695, 8.4, 11, 0.34, 2, 1.45],
     ),
   },
+  rumi: {
+    upper: 'Paw Lift',
+    air: 'Plush Tap',
+    dive: 'Puppy Drop',
+    upperLift: 6.86,
+    upperReach: 1.77,
+    airDrive: 1.93,
+    diveSpeed: 4.2,
+    flip: false,
+    colors: [0x2ff5cb, 0xff394a, 0xffdf88],
+    range: shot(
+      'biscuit',
+      'Biscuit Toss',
+      'Send a biscuit spinning straight across the arena at chest height.',
+      'biscuit',
+      'biscuit',
+      7.85,
+      [0.21, 0.72, 8.4, 12, 0.31, 3.6, 2],
+    ),
+  },
 };
 
 // Give each custom pet an independent shot and a pose every rig already has.

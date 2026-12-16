@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { Match, STEP } from '../src/combat.js';
+import { Match, MAX_GAP, STEP } from '../src/combat.js';
 import { Effects } from '../src/fx.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
@@ -48,7 +48,10 @@ test('all signatures and skills draw finite effects, then release the scene', ()
       }
       assert.ok(visible, name + ' needs a visible move effect');
       effects.clear();
-      assert.ok(scene.children.every((mesh) => !mesh.visible), name);
+      assert.ok(
+        scene.children.every((mesh) => !mesh.visible),
+        name,
+      );
     }
   }
   effects.dispose();
@@ -84,6 +87,61 @@ test('every ranged attack draws its charge and the projectile after the caster r
       assert.ok(p.flip && checkGeometry(scene, 'flip'), p.pet.id);
     }
     fx.clear();
+  }
+  fx.dispose();
+});
+
+function rumiMirror() {
+  const id = pets.findIndex((pet) => pet.id === 'rumi');
+  const match = new Match(id, id, 0, undefined, { cpu: [false, false], food: false });
+  match.players[0].x = -MAX_GAP / 2;
+  match.players[1].x = MAX_GAP / 2;
+  return match;
+}
+
+test('Rumi can tug two teddies in a mirror match and release both between moves', () => {
+  const scene = new Scene();
+  const fx = new Effects(scene);
+  const match = rumiMirror();
+  match.cmd('skill', 0);
+  match.cmd('skill', 1);
+  for (let i = 0; i < 0.2 / STEP; i++) match.step();
+  fx.update(STEP, match);
+  const bear = scene.getObjectByName('Rumi teddy');
+  assert.ok(bear?.visible && checkGeometry(scene, 'tug'));
+  assert.equal(bear.count, 2);
+  assert.ok(bear.instanceMatrix.array.every(Number.isFinite));
+  fx.clear();
+  assert.equal(bear.visible, false);
+  fx.update(STEP, match);
+  assert.equal(bear.count, 2);
+  for (let i = 0; i < 0.5 / STEP; i++) match.step();
+  fx.update(STEP, match);
+  assert.equal(bear.visible, false);
+  fx.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('Rumi’s Laser Eyes reaches the opposite end of the lane from either side', () => {
+  const scene = new Scene();
+  const fx = new Effects(scene);
+  for (const side of [0, 1]) {
+    const match = rumiMirror();
+    const p = match.players[side];
+    match.cmd('special', side, true);
+    for (let i = 0; i < 0.49 / STEP; i++) match.step();
+    fx.update(STEP, match);
+    assert.ok(checkGeometry(scene, 'lasers'));
+    let reach = 0;
+    for (const { visible, geometry } of scene.children) {
+      if (!visible) continue;
+      for (let i = 0; i < geometry.drawRange.count; i++)
+        reach = Math.max(reach, (geometry.attributes.position.getX(i) - p.x) * p.dir);
+    }
+    assert.ok(reach > MAX_GAP - 1);
+    for (let i = 0; i < 1.5 / STEP; i++) match.step();
+    fx.update(STEP, match);
+    assert.equal(checkGeometry(scene, 'lasers'), false);
   }
   fx.dispose();
 });

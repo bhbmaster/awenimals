@@ -1,7 +1,10 @@
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
 import { Inputs, layouts as bindings } from './inputs.js';
-import { Battle, modeNames, tournament } from './modes.js';
+import { Battle, modeNames, screensaver, tournament } from './modes.js';
+import { Motions } from './motions.js';
+import { motionGuide } from './motionGuide.js';
+import { credits } from './credits.js';
 import { setup } from './setup.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
@@ -23,7 +26,12 @@ const bolt = svg('<path fill="currentColor" stroke="none" d="M14 0 2 14h8L7 24 2
 const heart = svg('<path d="M12 21C-10 7 7-2 12 7 17-2 34 7 12 21Z" fill="currentColor"/>');
 const levels = ['Easy', 'Normal', 'Hard'];
 const featured = new URLSearchParams(location.search).get('pet');
-const matchup = featured === 'enzo' ? [9, 8, 5] : featured === 'kitty' ? [10, 9, 5] : [8, 3, 4];
+const featuredBouts = new Map([
+  ['enzo', [9, 8, 5]],
+  ['kitty', [10, 9, 5]],
+  ['rumi', [11, 9, 4]],
+]);
+const matchup = featuredBouts.get(featured) ?? [8, 3, 4];
 let world,
   match,
   battle,
@@ -46,7 +54,13 @@ let opening = 0,
   lastBanner = '';
 const roundBreak = 1.65;
 let between = 0;
-const activeRound = () => ['play', 'intro', 'between'].includes(phase);
+const motions = new Motions();
+const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline'];
+let rotation = null, bout = 0, transition = null, pausedPhase;
+const saver = () => mode === 'saver';
+const activeRound = () =>
+  ['play', 'intro', 'between'].includes(phase) ||
+  (saver() && ['finish', 'exit', 'drop'].includes(phase));
 const audio = new Soundtrack();
 const sound = (id, n = 0, side) => audio.play(id, n, side);
 let mode = 'solo',
@@ -58,7 +72,7 @@ let mode = 'solo',
   exhibition = 0;
 const boss = pets.findIndex((p) => p.id === 'micky');
 const home = stages.findIndex((s) => s.name === 'Spring');
-const watching = () => mode === 'watch';
+const watching = () => mode === 'watch' || saver();
 const tower = () => mode === 'tower';
 const cpu = (i) => devices[i] === 'cpu';
 const tag = (i) => (watching() ? 'CPU ' + (i + 1) : cpu(i) ? 'CPU' : 'P' + (i + 1));
@@ -68,7 +82,7 @@ const controls = new Inputs(press, (label, lost = []) => {
   controller = label;
   if (!assigned)
     devices = [controls.options().find((o) => o.id.startsWith('pad'))?.id ?? 'keyboard', 'cpu'];
-  if (phase === 'settings') panel?.refresh();
+  if (phase === 'settings') panel?.refresh?.();
   hints();
   if (phase === 'moves' || phase === 'help') help(phase === 'moves', guideTab, guideSide);
   if (lost.length && activeRound()) pause();
@@ -117,11 +131,9 @@ function settings(paused = false, returnTo = null) {
 }
 const rows = [
   [0, 1, 2, 4],
-  [3, 8, 9],
+  [3, 8, 9, 11],
   [5, 10, 6, 7],
 ];
-// A twelfth pet fills the middle row. Additional pets get rows of their own.
-if (pets.length > 11) rows[1].push(11);
 for (let i = 12; i < pets.length; i += 4) rows.push(pets.slice(i, i + 4).map((_, j) => i + j));
 const order = rows.flat();
 const side = () => (target ? enemy : player);
@@ -132,8 +144,7 @@ function navigate(direction) {
     const index = order.indexOf(pet) + (direction === 'left' ? -1 : 1);
     return selectPet(order[(index + order.length) % order.length]);
   }
-  // Keep the original horizontal position through the narrower middle row.
-  // This lets a second vertical move, or reversing direction, stay in the same column.
+  // Preserve the column when navigating through a contributor’s partial row.
   const i = rows.findIndex((row) => row.includes(pet));
   const anchor = column ?? (rows[i].indexOf(pet) + 0.5) / rows[i].length;
   const next = rows[(i + (direction === 'up' ? -1 : 1) + rows.length) % rows.length];
@@ -184,7 +195,7 @@ function syncScreen() {
   if (useTouch !== view.touch) {
     useTouch = view.touch;
     hints();
-    panel?.refresh();
+    panel?.refresh?.();
   }
   if (turnPhone === view.rotate) return;
   turnPhone = view.rotate;
@@ -233,7 +244,7 @@ function hints() {
         ['C', 'Controls'],
         ['Enter', 'Fight'],
       ];
-  menu[menu.length - 1][1] = tower() ? 'Climb' : watching() ? 'Watch' : 'Fight';
+  menu[menu.length - 1][1] = tower() ? 'Climb' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
   $('hints').innerHTML = menu
     .filter(([, action]) => !tower() || !['Swap side', 'Arena'].includes(action))
     .map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`)
@@ -269,7 +280,7 @@ function battleHints() {
   });
   if (watching()) {
     $('buttons').innerHTML =
-      `<strong>CPU vs CPU</strong> ${levels[level]} <span><kbd>Esc</kbd> Pause</span>`;
+      `<strong>${saver() ? 'Screensaver · ' + (bout + 1) : 'CPU vs CPU'}</strong> ${levels[level]} <span><kbd>Esc</kbd> Pause</span>`;
     return;
   }
   if (mode === 'local') {
@@ -290,7 +301,6 @@ function battleHints() {
 for (const id of order) {
   const e = document.createElement('button');
   e.className = 'tile';
-  if (rows[1].length === 3 && rows[1].includes(id)) e.classList.add('wide');
   e.title = pets[id].name + ' • ' + pets[id].move;
   e.innerHTML = `<div class="cell"><div style="${photo(id)}"></div><b>${pets[id].name}</b></div><i></i>`;
   e.onclick = () => {
@@ -310,7 +320,7 @@ function paint() {
   $('p1').textContent = cpu(0) ? tag(0) : 'Player 1';
   $('cpu').textContent = final ? 'Final • Micky' : cpu(1) ? tag(1) : 'Player 2';
   $('cpu').disabled = final;
-  $('fight').querySelector('span').textContent = final ? 'Climb tower' : watching() ? 'Watch' : 'Fight';
+  $('fight').querySelector('span').textContent = final ? 'Climb tower' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
   $('prev').hidden = $('next').hidden = $('location').disabled = final;
   $('difficulty').innerHTML = 'CPU <strong>' + levels[level] + '</strong> <span class="carat">▼</span>';
   $('cpu').classList.toggle('on', !!target);
@@ -629,13 +639,14 @@ function controlList(id) {
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 function switchGuide(index) {
-  guideTab = (index + 3) % 3;
   const tabs = document.querySelectorAll('.guide-tabs button');
+  guideTab = (index + tabs.length) % tabs.length;
   tabs.forEach((tab, i) => tab.setAttribute('aria-selected', i === guideTab));
   const text = $('guide-body');
-  text.innerHTML = [moveList, combos, controlList][guideTab](
-    phase === 'moves' ? [player, enemy][guideSide] : side(),
-  );
+  const fighter = phase === 'moves' ? [player, enemy][guideSide] : side();
+  const facing = phase === 'moves' ? match.players[guideSide].dir : guideSide ? -1 : 1;
+  const motionsTab = id => motionGuide(id, layout(), keyCap, bolt, facing);
+  text.innerHTML = [moveList, combos, motionsTab, controlList][guideTab](fighter);
   text.scrollTop = 0;
 }
 function closeGuide() {
@@ -674,7 +685,7 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
     </aside>
     <div class="guide-content">
       <div class="guide-top">
-        <div class="guide-tabs" role="tablist">${['Moves', 'Combos', 'Controls'].map((t) => `<button role="tab" aria-controls="guide-body">${t}</button>`).join('')}</div>
+        <div class="guide-tabs" role="tablist">${['Moves', 'Combos', 'Motions', 'Controls'].map((t) => `<button role="tab" aria-controls="guide-body">${t}</button>`).join('')}</div>
         <button class="close-guide" aria-label="Close">${svg('<path d="m5 5 14 14M5 19 19 5"/>')}</button>
       </div>
       <div id="guide-body" role="tabpanel"></div>
@@ -691,7 +702,23 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
     closeGuide;
   switchGuide(tab);
 }
+function showCredits() {
+  if (phase !== 'select') return;
+  controls.reset();
+  phase = 'credits';
+  panel = credits({
+    overlay: $('overlay'),
+    close() {
+      panel = null;
+      phase = 'select';
+      $('overlay').hidden = true;
+      controls.reset();
+    },
+  });
+}
 function backToMenu() {
+  rotation = transition = null;
+  motions.reset();
   world?.clear();
   if (run) {
     enemy = run.enemy;
@@ -714,6 +741,8 @@ function backToMenu() {
 }
 function pause() {
   if (!activeRound() && phase !== 'moves') return;
+  if (phase !== 'moves') pausedPhase = phase;
+  motions.reset();
   audio.setMode('pause');
   const actions = [
     [disconnected() ? 'Reconnect controller' : 'Resume', resume],
@@ -739,19 +768,19 @@ function pause() {
         $('overlay').querySelector('.choices .active').textContent = audio.musicLabel;
       },
     ],
-    ['Restart battle', start],
+    saver() && !transition ? ['Next matchup', startExit] : ['Restart battle', start],
     run ? ['Leave tournament', askLeave] : ['Roster', backToMenu],
   ];
   dialog('paused', `<small>${stages[stage].name} / ${modeNames[mode]}</small><h2>Paused</h2>`, actions);
 }
 function resume() {
   if (disconnected()) return settings(true);
-  phase = between > 0 ? 'between' : opening > 0 ? 'intro' : 'play';
+  phase = pausedPhase;
   controls.menu = false;
   previous = performance.now();
   battleHints();
   $('overlay').hidden = true;
-  audio.setMode('fight');
+  audio.setMode(phase === 'finish' || phase === 'exit' ? 'win' : 'fight');
 }
 function press(a, i = 0) {
   if (turnPhone) return;
@@ -763,11 +792,12 @@ function press(a, i = 0) {
     }
     return;
   }
-  if (phase === 'settings') return panel.press(a);
+  if (phase === 'settings' || phase === 'credits') return panel.press(a);
   if (phase === 'result') stopAuto();
   if (phase === 'select') {
     if (['left', 'right', 'up', 'down'].includes(a)) return navigate(a);
     if (a === 'settings') return settings();
+    if (a === 'credits') return showCredits();
     if (a === 'target') toggle(1 - target);
     if (a === 'difficulty') return chooseDifficulty();
     if (a === 'stageNext' || a === 'stagePrev') changeStage(a === 'stageNext' ? 1 : -1);
@@ -784,8 +814,17 @@ function press(a, i = 0) {
       if (a === 'help') help(true, 0, cpu(i) ? primary() : i);
       return;
     }
-    if (!cpu(i) && (phase === 'play' || (phase === 'intro' && opening < 0.19)))
-      match.cmd(a === 'flip' ? 'up' : a, i, a === 'flip' || held('modifier', i), held('down', i));
+    if (!cpu(i) && (phase === 'play' || (phase === 'intro' && opening < 0.19))) {
+      const cmd = motions.press(
+        a === 'flip' ? 'up' : a,
+        i,
+        match.players[i].dir,
+        performance.now() / 1000,
+        held('down', i),
+        a === 'flip' || held('modifier', i),
+      );
+      match.cmd(cmd.action, i, cmd.modifier, cmd.down);
+    }
   } else if (phase === 'help' || phase === 'moves') {
     if (['back', 'pause', 'help', 'confirm'].includes(a)) return closeGuide();
     if (a === 'left' || a === 'stagePrev') switchGuide(guideTab - 1);
@@ -902,6 +941,7 @@ function event(type, p, d) {
     audio.setMode('win', p);
     sound('finish');
     $('hud').classList.add('end');
+    if (saver()) $('hud').classList.add('saver');
     flash(p.pet.finisher, 4.25);
   } else if (['swipe', 'jump', 'land', 'block'].includes(type)) sound(type, p.id);
 }
@@ -980,6 +1020,8 @@ function newRound() {
   return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
 }
 function ready() {
+  motions.reset();
+  transition = null;
   between = 0;
   controls.menu = false;
   controls.reset();
@@ -1004,10 +1046,30 @@ function ready() {
   acc = 0;
   elapsed = 0;
   sound('ready');
-  if (turnPhone || disconnected() || document.hidden) pause();
+  if (turnPhone || disconnected() || (document.hidden && !saver())) pause();
   previous = performance.now();
 }
-async function start() {
+// Keep the outgoing arena on screen until its replacement has rendered.
+// The drop and exit phases only advance the visuals, never the match clock.
+function startExit() {
+  if (phase === 'paused') resume();
+  controls.reset();
+  $('hud').className = 'changing';
+  $('round-result').hidden = true;
+  banner('');
+  flash('', 0);
+  between = opening = 0;
+  transition = { kind: exits[bout % exits.length], u: 0 };
+  phase = 'exit';
+  audio.setMode('win');
+  sound(transition.kind);
+}
+function nextPair() {
+  ({ player, enemy, stage } = rotation());
+  bout++;
+  return start(true);
+}
+async function start(drop = false) {
   if (phase === 'loading') return;
   if (disconnected()) {
     if (phase === 'paused') return settings(true);
@@ -1018,7 +1080,8 @@ async function start() {
   exhibition = 0;
   $('overlay').className = 'loading';
   $('overlay').textContent = stages[stage].name;
-  $('overlay').hidden = false;
+  $('overlay').hidden = drop;
+  transition = drop ? { kind: 'drop', u: 0 } : null;
   phase = 'loading';
   controls.menu = false;
   controls.reset();
@@ -1030,7 +1093,7 @@ async function start() {
     battle = new Battle();
     match = newRound();
     $('world').hidden = false;
-    await world.start(match, stage);
+    await world.start(match, stage, transition);
     $('bars').innerHTML = match.players
       .map(
         (p, i) =>
@@ -1039,7 +1102,14 @@ async function start() {
       .join('');
     $('hud').hidden = false;
     $('menu').hidden = $('overlay').hidden = true;
-    ready();
+    if (drop) {
+      phase = 'drop';
+      end = -1;
+      opening = between = 0;
+      previous = performance.now();
+      sound('drop');
+      if (turnPhone) pause();
+    } else ready();
   } catch (err) {
     console.error(err);
     dialog(
@@ -1052,6 +1122,8 @@ async function start() {
 
 function launch() {
   if (disconnected()) return settings();
+  rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
+  bout = 0;
   if (!tower()) return start();
   floor = 0;
   run = { floors: tournament(pets, stages, player), stage, enemy };
@@ -1216,7 +1288,14 @@ function advance(dt) {
     if (before < 1.05 && end >= 1.05) sound(wi === 8 ? 'purr' : 'heart', wi);
     if (before < 2.14 && end >= 2.14) sound('heart', wi);
     if (before < 3.35 && end >= 3.35) sound('snore');
-    if (end >= 5.16) result();
+    if (saver() && end >= 3.8) startExit();
+    else if (end >= 5.16) result();
+  } else if (phase === 'exit' || phase === 'drop') {
+    transition.u = Math.min(1, transition.u + dt / (phase === 'exit' ? 4.4 : 1.45));
+    if (transition.u >= 1) {
+      if (phase === 'exit') return nextPair();
+      ready();
+    }
   } else if (phase === 'result') {
     end += dt;
     if (exhibition > 0) {
@@ -1234,13 +1313,14 @@ function advance(dt) {
     end,
     audio.answerPhase(),
     between > 0 ? roundBreak - between : -1,
+    transition,
   );
 }
 function frame(now) {
   const dt = Math.min(0.065, Math.max(0, (now - previous) * 0.001));
   previous = now;
   controls.poll();
-  if (!turnPhone && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
+  if (!turnPhone && !document.hidden && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
   requestAnimationFrame(frame);
 }
 $('p1').onclick = () => toggle(0);
@@ -1249,6 +1329,7 @@ $('prev').onclick = () => changeStage(-1);
 $('next').onclick = () => changeStage(1);
 $('location').onclick = browseArenas;
 $('help').onclick = () => help();
+$('credits').onclick = showCredits;
 $('fight').onclick = launch;
 $('mode').onclick = () => settings();
 $('difficulty').onclick = chooseDifficulty;
@@ -1324,10 +1405,10 @@ window.addEventListener('resize', syncScreen);
 syncScreen();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {
-  if (activeRound()) pause();
+  if (activeRound() && !saver()) pause();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && activeRound()) pause();
+  if (document.hidden && activeRound() && !saver()) pause();
 });
 hints();
 soundIcon();

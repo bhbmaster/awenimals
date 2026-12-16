@@ -377,18 +377,77 @@ open dist/index.html
 
 **Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
-**GitHub Pages.** The `main` branch holds the source code. The `gh-pages` branch serves the playable website. To release a build, copy the contents of `dist/web/` to the root of `gh-pages`. Keep `.nojekyll`, the `realism/` preview and its comparison gallery in place. Older tabs may still need previously published assets.
+## Publishing to GitHub Pages
+
+**You don’t need to publish after every commit.** [`main`](https://github.com/bhbmaster/awenimals/tree/main) holds the source. The [live game](https://bhbmaster.github.io/awenimals/) changes when we publish a build to [`gh-pages`](https://github.com/bhbmaster/awenimals/tree/gh-pages). Pushing to `main` alone leaves the site unchanged, so you can group several commits into one release.
+
+| Change on `main` | When to publish |
+| --- | --- |
+| README, credits in Markdown, tests | Skip it. Players already have the same game. |
+| Gameplay, menus, lighting, sounds or artwork | Rebuild and publish when you want players to see the change. |
+| Blender scripts or local scenes | [Export the affected fighters](blender/README.md) and commit the updated `models/*.glb` first. Then rebuild and publish. |
+
+### Release the game
+
+Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) bundles the game into `dist/web/index.html` and gives each artwork and compressed model file in `dist/web/assets/` a content hash. The separate `dist/index.html` is for offline play.
+
+```sh
+git switch main
+git pull --ff-only origin main
+npm ci
+npm test
+npm run build
+```
+
+Keep a separate local copy of the publishing branch. If you already have one, skip the clone and substitute its path for `../awenimals-pages` below. If your fork has no `gh-pages` branch yet, follow [the first-time setup](#how-the-branch-is-created) instead.
+
+```sh
+git clone --single-branch --branch gh-pages "$(git remote get-url origin)" ../awenimals-pages
+```
+
+For each release, check that the second folder is clean and on `gh-pages`. Copy the **contents** of the web build into its root. Keep `.nojekyll`, the [realism preview](https://bhbmaster.github.io/awenimals/realism/) and its [comparison gallery](https://bhbmaster.github.io/awenimals/realism/compare/) in place. Older tabs can still request previous assets when someone picks a different fighter, so leave those files in place too.
+
+```sh
+git -C ../awenimals-pages status -sb
+git -C ../awenimals-pages pull --ff-only
+cp -R dist/web/. ../awenimals-pages/
+git -C ../awenimals-pages add index.html assets
+git -C ../awenimals-pages diff --cached --stat
+```
+
+If the diff is empty, you’re done. Otherwise, review the changed files and publish the build.
+
+```sh
+git -C ../awenimals-pages commit -m "Publish Awenimals from $(git rev-parse --short HEAD)"
+git -C ../awenimals-pages push origin gh-pages
+```
+
+GitHub deploys that push automatically. Once the [Pages deployment](https://github.com/bhbmaster/awenimals/actions) finishes, check the [roster](https://bhbmaster.github.io/awenimals/) and [a screensaver match](https://bhbmaster.github.io/awenimals/?m=screensaver).
+
+### How the branch is created
+
+Awenimals already has this set up. Its [first Pages commit](https://github.com/bhbmaster/awenimals/commit/0916729bcc2dd2f424191111907ddfc8eb0a2ba3) started a separate history with `index.html` and `.nojekyll`. The empty `.nojekyll` file tells Pages to serve the built files directly. You only create the branch **once**.
+
+For a new fork without `gh-pages`, build the game first. In the source folder, check that `git remote get-url origin` points to your fork and that `../awenimals-pages` doesn’t exist yet. Then run the following once.
+
+```sh
+mkdir ../awenimals-pages
+git -C ../awenimals-pages init -b gh-pages
+git -C ../awenimals-pages remote add origin "$(git remote get-url origin)"
+cp -R dist/web/. ../awenimals-pages/
+touch ../awenimals-pages/.nojekyll
+git -C ../awenimals-pages add .nojekyll index.html assets
+git -C ../awenimals-pages commit -m "Publish the first Awenimals build"
+git -C ../awenimals-pages push -u origin gh-pages
+```
+
+In the fork’s [GitHub Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), choose **Settings → Pages → Deploy from a branch → gh-pages → / (root)** and save. Future releases reuse that folder and branch.
 
 ## Add a pet
 
 The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas.
 
-To inspect a single fighter in Blender on macOS, run this in a clean checkout. It creates a local editable scene and **replaces the selected GLB**. Omit `-- micky` to regenerate all sixteen fighters.
-
-```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --threads 4 --python blender/fighters.py -- micky
-open blender/micky.blend
-```
+The [Blender guide](blender/README.md) shows how Python builds the fighters, how to generate Micky’s editable scene and how to get a model back into the game.
 
 ## Credits
 

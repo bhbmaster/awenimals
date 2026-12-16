@@ -65,7 +65,7 @@ function bark(fx, p, m) {
 function trail(fx, shot) {
   const { x, y, dir, age, speed, m } = shot;
   const c = m.name === 'tennis' ? lime : m.name === 'chew' ? honey : aqua;
-  const span = min(age, 1.32 / speed);
+  const span = min(age - (shot.returnedAt ?? 0), 1.32 / speed);
   for (const s of [-1, 1]) {
     fx.ribbon((v) => {
       const dt = span * (1 - v), h = (age - dt) * 27;
@@ -199,6 +199,7 @@ export class BarkleighFX {
       f.startY = f.y;
       f.startZ = f.z;
     }
+    f.d = d; // A reflected squirrel keeps running toward its original sender.
     // Release from the animated mouth into the simulation's exact arc.
     const q = smooth(age, 0, 0.087);
     f.x = f.startX + (s.x - f.startX) * q;

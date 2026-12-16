@@ -1,3 +1,6 @@
+// The array index selects a fighter's entry in moves.js. Append new pets
+// to preserve that order. The string id links assets, traits and motion
+// attacks, while kind selects the signature move in combat.js.
 // Built-ins use quadrants of the two roster sheets. New pets can use portrait: 'my-pet.webp'.
 export const pets = [
   {
@@ -5,12 +8,18 @@ export const pets = [
     name: 'Winstony',
     origin: 'Seagull Watch',
     style: 'Observer',
+    // These weights scale CPU decision chances. They do not change the
+    // movement physics applied to a human or CPU fighter.
     tactics: { guard: 1.05, jump: 0.76, retreat: 0.94 },
+    // The guide translates these actions into buttons for each device.
+    // The CPU checks the meter cost before trying the same sequence.
     combo: { name: 'Honk Twice', keys: ['light', 'light', 'tech'], cost: 50 },
     trait: {
       name: 'Observe',
       description: 'A perfect guard fills the whole meter. Answer with Hakai.',
     },
+    // Physics entries are multipliers. Speed is in arena units per second.
+    // Size affects the model and food catches. modelScale adjusts the rig only.
     physics: { jump: 1.04, airControl: 1.06, gravity: 1, weight: 0.96, dash: 1 },
     color: '#cb78ff',
     speed: 3.47,
@@ -199,6 +208,8 @@ export const pets = [
   {
     id: 'enzo',
     portrait: 'enzo.webp',
+    // Blink landmarks on the 627-unit face map used by world.js. The two
+    // (x, y) eye centers share horizontal and vertical radii.
     eyes: [230, 188, 392, 188, 36, 34],
     name: 'Enzo',
     origin: 'Golden Retriever',

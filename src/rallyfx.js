@@ -14,6 +14,8 @@ export function drawRally(fx, p, t) {
   const active = p.rallyTime > 0;
   const charge = active ? 1 : smooth(p.rallyCharge / RALLY_HOLD);
   if (!charge) return;
+  // The match stores seconds remaining. Use elapsed time for the burst
+  // at activation and time remaining for the fade as the bonus expires.
   const age = active ? RALLY_SECONDS - p.rallyTime : 0;
   const flare = active ? 1 - smooth(age / 0.42) : 0;
   const alpha = active ? smooth(p.rallyTime / 0.52) : charge * 0.75;

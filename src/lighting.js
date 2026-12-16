@@ -11,6 +11,7 @@ const palettes = [
   [0xb7cfff, 0xffa1a4, 0xffc071, 0.55, 0.69], // dusk on the bay
   [0xffedd8, 0xffd08d, 0xffbb77, 0.95, 0.38], // Kalahari
   [0xdcf6eb, 0xffebb9, 0xb7e6bc, 0.54, 0.4], // filtered sunlight
+  [0xa9b7ff, 0xff9442, 0xff6e33, 0.37, 0.81], // incandescent lava at dusk
 ];
 
 // Sun, strength, skylight, ground bounce. Values are linear irradiance except
@@ -24,6 +25,7 @@ const environment = [
   [0xffbe88, 3.11, [.92,1.05,1.56], [.54,.35,.43]],
   [0xffdfac, 3.22, [1.07,1.24,1.58], [1.03,.55,.28]],
   [0xffeccb, 2.70, [.96,1.34,1.29], [.47,.53,.31]],
+  [0xffc188, 2.72, [.81,.87,1.39], [.81,.27,.17]],
 ];
 
 // Reuse the floor projection for self-shadowing on Max. Compare each height
@@ -362,7 +364,7 @@ export class Lighting {
       petFill: { value: new THREE.Color(fill) },
       petRim: { value: new THREE.Color(rim) },
       petEdge: { value: new THREE.Color(edge) },
-      petDaylight: { value: stageIndex === 4 || stageIndex >= 6 ? 1 : 0 },
+      petDaylight: { value: stageIndex === 4 || stageIndex === 6 || stageIndex === 7 ? 1 : 0 },
       petSun: { value: new THREE.Color(key).multiplyScalar(intensity) },
       petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };

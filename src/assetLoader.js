@@ -10,6 +10,8 @@ function embedded(text) {
   return bytes;
 }
 
+// The fetch promise resolves when the headers arrive. Keep the timeout
+// active through arrayBuffer() so a stalled body also releases the match loader.
 async function download(url, id) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 35000);
@@ -26,14 +28,22 @@ async function download(url, id) {
 }
 
 function checkGLB(bytes, id) {
+  // GLB starts with the ASCII signature "glTF" followed by the version
+  // and total byte length, each a little-endian 32-bit word. The first
+  // chunk header needs eight more bytes beyond these twelve.
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 20 || header.getUint32(0, true) !== 0x46546c67 ||
       header.getUint32(4, true) !== 2 || header.getUint32(8, true) !== bytes.length) {
     throw new Error(`Invalid or incomplete GLB for ${id}`);
   }
+  // A typed array can be a window into a larger allocation. The loader takes
+  // a whole ArrayBuffer, so copy only when that window excludes other bytes.
   return bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
 }
 
+// Both build targets return the same uncompressed GLB bytes. World.start
+// can share one download between identical opponents, then parse it twice
+// so animating one skeleton leaves the other fighter alone.
 export async function modelData(files, id) {
   const packed = files.models?.[id];
   const url = files.modelURLs?.[id];

@@ -10,7 +10,11 @@ export const motions = [
   { dirs: 'D', button: 'heavy', move: 'upper', label: 'Uppercut' },
 ];
 
+// FDFK ends in DFK. Try the longer command first so the shorter one
+// cannot claim the same press. Sorting a copy keeps the guide in order.
 const priority = [...motions].sort((a, b) => b.dirs.length - a.dirs.length);
+// In seconds, limit the gap between directions, the wait for the attack,
+// and the entire gesture from its first matching direction to the button.
 export const motionWindows = { step: 0.24, attack: 0.18, total: 0.6 };
 const epsilon = 1e-8;
 
@@ -27,6 +31,8 @@ export class Motions {
   press(action, side, facing, time, heldDown = false, modifier = false) {
     const raw = { action, modifier, down: heldDown };
     const history = this.#history[side];
+    // Crossing sides changes the meaning of forward. A command must begin
+    // and finish with the same facing direction.
     const last = history[history.length - 1];
     if (
       last &&
@@ -53,6 +59,7 @@ export class Motions {
     const dirs = sequence.map((edge) => edge.dir).join('');
     for (const move of priority) {
       if (move.button !== action || !dirs.endsWith(move.dirs)) continue;
+      // Ignore earlier movement that was outside the matching suffix.
       if (time - sequence[sequence.length - move.dirs.length].time > motionWindows.total + epsilon) continue;
       if (move.slot) return { action: 'motion:' + move.slot, modifier: false, down: false };
       return { action, modifier: false, down: true, label: move.label };

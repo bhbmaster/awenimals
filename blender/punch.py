@@ -133,6 +133,8 @@ def pose(b, clip, t):
         key(first, root, a.rotation_difference(bend - root))
         key(middle, bend, c.rotation_difference(distal - bend))
         key(end, distal, end_rot)
+        # Rotate the original wrist-to-hand offset to keep the toy grip
+        # attached as the wrist turns. The same rule carries toes with ankles.
         key(tip, distal + end_rot @ (op[tip] - op[end]), end_rot)
 
     def pulse(at, up, down):

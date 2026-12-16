@@ -12,6 +12,7 @@ import { drawRumi } from './rumiToys.js';
 import { drawLasers } from './rumiFX.js';
 import { drawSuper } from './superfx.js';
 import { drawRally } from './rallyfx.js';
+import { drawClash, drawFetch, drawReturn } from './clash-fx.js';
 
 const { sin, cos, PI, abs, min, max } = Math;
 const TAU = 2 * PI,
@@ -254,7 +255,7 @@ export class Effects {
     const hit = type === 'hit';
     const life = hit
       ? detail.power >= 12 ? 0.32 : 0.22
-      : { block: 0.2, parry: 0.34, jump: 0.24, land: 0.23, dash: 0.21, pop: 0.14, evade: 0.23, heal: 0.36 }[type];
+      : { clash: detail?.duration ?? 0.48, fetch: 0.39, block: 0.2, parry: 0.34, jump: 0.24, land: 0.23, dash: 0.21, pop: 0.14, evade: 0.23, heal: 0.36 }[type];
     if (!life) return;
     if (this.bursts.length >= 32) this.bursts.shift();
     const d = hit ? -(detail.dir ?? detail.by.dir) : type === 'dash' ? Math.sign(p.vx) : p.dir;
@@ -264,7 +265,9 @@ export class Effects {
     if (hit && ['stun', 'tilt', 'glare'].includes(detail.name))
       this.bursts.push({ type: 'dazed', p, c, life: p.stun, t: 0 });
   }
-  burst(b) {
+  burst(b, rigs) {
+    if (b.type === 'clash') return drawClash(this, b, rigs);
+    if (b.type === 'fetch') return drawFetch(this, b);
     const { p, type, d, c, detail } = b;
     const t = b.t / b.life, u = out(t), a = (1 - t) ** 1.35;
     let { x, y } = b;
@@ -650,9 +653,9 @@ export class Effects {
     const z = 0.18;
     const c = low ? AQUA : chorus ? [GOLD, '#ffaa98', '#ffbbe8', '#c5caff', AQUA][m.n % 5] : GOLD;
     this.ribbon((v) => {
-      const time = max(0, age - (1 - v) * 0.075);
+      const time = max(shot.returnedAt ?? 0, age - (1 - v) * 0.075);
       const h = low ? 0.42 + 0.31 * abs(sin(time * 14)) : y + 0.021 * sin(8 * v - age * 21);
-      return [x - d * (age - time) * 6.55, h, z];
+      return [x - d * (age - time) * (shot.speed ?? 6.55), h, z];
     }, 0.035, c, 0.69, false, 10);
     this.disc(x, y, z, r * 1.38, c, 0.54);
     this.disc(x, y, z, r, c, 0.34, false);
@@ -969,18 +972,19 @@ export class Effects {
       this.fighter(p, b, match.time, rigs?.[0]);
       this.fighter(b, p, match.time, rigs?.[1]);
       for (const s of match.shots) {
+        if (s.returnedAt != null) drawReturn(this, s);
         if (isToy(s.m.name)) continue;
         const art = artByName.get(s.m.name);
         if (art) drawArtShot(this, s, art);
         else if (s.m.name === 'gravel' || s.m.name === 'melon' || s.m.name === 'fruit') this.wild.draw(this, s);
-        else if (s.m.name === arsenal[s.p.id].range.name) drawShot(this, s);
+        else if (s.m.name === arsenal[(s.sender ?? s.p).id].range.name) drawShot(this, s);
         else this.bubble(s);
       }
       for (let i = this.bursts.length - 1; i >= 0; i--) {
         const event = this.bursts[i];
         if (event.t >= event.life) this.bursts.splice(i, 1);
         else {
-          this.burst(event);
+          this.burst(event, rigs);
           event.t += dt;
         }
       }

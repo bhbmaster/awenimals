@@ -5,6 +5,9 @@ import * as T from 'three';
 const kindOf = (o) => o.material.name;
 const jointOf = (o) => o.parent.name;
 const vec = () => new T.Vector3();
+// The pigment and coat tables use the numeric roster position in pets.js.
+// Keep them in the same order when adding or moving a fighter.
+
 // The portrait projection belongs only on the front of the skull. Use a coat
 // pigment behind the ears so a spinning fighter never displays a second face.
 const backPigment = [
@@ -89,6 +92,9 @@ function contacts(meshes) {
     c = vec(),
     matrix = new T.Matrix4(),
     nmat = new T.Matrix3();
+  // A cell is as wide as the shadow reach. Anything close enough to matter
+  // lies in this cell or one of its 26 neighbors. Each map entry points to
+  // the newest vertex in a chain, with next[] linking the rest of that cell.
   const grid = new Map();
   const steps = [];
   for (let x = -1; x <= 1; x++)
@@ -104,6 +110,9 @@ function contacts(meshes) {
     for (const o of list) {
       const g = o.geometry,
         { position, normal } = g.attributes;
+      // Move all parts into their shared joint’s coordinates before comparing
+      // positions. The inverse transpose keeps normals perpendicular to the
+      // surface even if one of the parts has been stretched along an axis.
       matrix.multiplyMatrices(base, o.matrixWorld);
       nmat.getNormalMatrix(matrix);
       for (let i = 0; i < position.count; i++) {
@@ -127,6 +136,8 @@ function contacts(meshes) {
         a.fromArray(pos, A * 3);
         b.fromArray(pos, B * 3);
         c.fromArray(pos, C * 3);
+        // The cross product gives twice the triangle area. Each corner gets
+        // one third of that area, which accounts for the divisor of six.
         const s = b.sub(a).cross(c.sub(a)).length() / 6;
         area[A] += s;
         area[B] += s;
@@ -240,6 +251,8 @@ function hairSkin(o) {
   const joints = [],
     weights = [];
   const sums = new Float32Array(o.skeleton.bones.length);
+  // At most three corners × four bones can contribute. Record their indices
+  // so each root needs to clear only the sums it actually used.
   const touched = new Uint16Array(12);
   const best = new Uint16Array(4);
   const strongest = new Float32Array(4);
@@ -417,10 +430,16 @@ function guardHairs(o, id, rand, mobile) {
     const cheek = pet ? smooth(Math.abs(a.x), 0.04, 0.23) : 1;
     let coverage = 1 + ruff * 2.53 * cheek + (tail ? 0.48 : 0);
     if (golden) coverage *= fringe ? 0.48 : head ? 0.64 : 0.91;
+    // Randomized rounding preserves density on tiny triangles. An expected
+    // count of 0.2 produces one root about a fifth of the time. Always rounding
+    // down would leave every such triangle bare.
     const count = Math.floor(point.crossVectors(b, c).length() * 0.5 * density * coverage + rand());
     for (let j = 0; j < count; j++) {
       let u = rand(),
         v = rand();
+      // Fold the square of random samples into a triangle without clustering
+      // roots near a corner. The same weights (w, u, v) place the root and
+      // interpolate its pigment, bone weights and expression offsets.
       if (u + v > 1) {
         u = 1 - u;
         v = 1 - v;
@@ -554,6 +573,8 @@ function guardHairs(o, id, rand, mobile) {
       tint.multiplyScalar(feline ? 0.5 + 0.5 * variation : variation);
       root.addScaledVector(nw, feline ? -0.05 * l : short ? -0.0006 : -0.0014);
       const triangles = phase < 9 ? base : phase < 16 ? middle : extra;
+      // Since 9 and 20 are coprime, each phase occurs once per cycle.
+      // Low draws 9 of the 20 locks, Medium draws 16 and Max draws all 20.
       phase = (phase + 9) % 20;
       const k = p.length / 3;
       if (fringe || tuft) {
@@ -626,6 +647,8 @@ function guardHairs(o, id, rand, mobile) {
   }
   if (!p.length) return;
   const geo = new T.BufferGeometry();
+  // A curved lock takes more triangles than a straight hair. Record counts
+  // in indices so a quality change always ends at a complete lock.
   geo.setIndex(base.concat(middle, extra));
   geo.userData.coatCounts = {
     low: base.length,
@@ -706,6 +729,8 @@ const coatMap = `
   diffuseColor.rgb *= clamp(.94 + 3.16 * grain + tickingWeight*ticking, .39, 1.44);
 `;
 
+// fwidth estimates how far the texture coordinates change across one pixel.
+// A large value means several curls may compete for that pixel and shimmer.
 // Low-frequency bunches and winding ridges fill the gaps between actual locks.
 // Fade fine ridges at distance, especially where the fur is foreshortened.
 const ringlets = `
@@ -875,6 +900,9 @@ function style(mat, kind, id) {
     (chin ? chinShade : '') +
     (neck ? 'outgoingLight*=1.-.31*ruff;' : '') +
     '\n}\n';
+  // Three.js can share a compiled shader across many materials. Include
+  // each choice that changes the GLSL text in the key. Values passed as
+  // uniforms, such as coat scale, can vary without another compilation.
   mat.customProgramCacheKey = () =>
     'pet-surface-2-' +
     kind +
@@ -966,6 +994,9 @@ export function setCoatQuality(root, quality) {
 }
 
 export function dress(model, id) {
+  // Each fighter has a private sequence of random numbers. Reloading the
+  // same model at the same density reproduces its groom without advancing
+  // any random choices in combat.
   let seed = 108233 + id;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const mobile = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
@@ -993,6 +1024,9 @@ export function dress(model, id) {
     meshes.push(o);
     materials.add(o.material);
   });
+  // Order matters. Contact shading modifies the original vertex colors and
+  // shadeNeck installs the live head position. Build the hairs last so they
+  // inherit both, and keep generated meshes out of the source traversal.
   contacts(meshes);
   shadeNeck(meshes, model);
   for (const mat of materials) style(mat, mat.name, id);

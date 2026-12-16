@@ -38,8 +38,8 @@ test('Tournament visits six distinct stages, ending with Micky at Spring for eve
     assert.ok(run.slice(0, -1).every((f) => f.enemy !== player));
   }
 });
-test('all eight arenas and every new fighter can appear across six-floor tournaments', () => {
-  assert.ok(stages.length >= 8);
+test('all arenas and every new fighter can appear across six-floor tournaments', () => {
+  assert.ok(stages.length >= 9);
   assert.deepEqual(pets.slice(12, 16).map((p) => p.id), ['barkleigh', 'badger', 'harambe', 'punch']);
   const visited = new Set();
   const rivals = new Set();
@@ -67,6 +67,15 @@ test('Match presets reserve distinct pads, permit shared keys, and support watch
     assert.equal(modeFor(['cpu', p[0]]), 'solo');
     assert.deepEqual(presets('tower', ['cpu', 'cpu'], devices), [pads[0] ?? 'keyboard', 'cpu']);
   }
+});
+
+test('Training gives the available controls to P1 and reserves P2 for the dummy', () => {
+  const options = ['keyboard', 'pad1', 'pad2', 'cpu'].map((id) => ({ id }));
+  assert.equal(modeNames.training, 'Training');
+  assert.deepEqual(presets('training', ['pad2', 'pad1'], options), ['pad2', 'cpu']);
+  assert.deepEqual(presets('training', ['cpu', 'keyboard'], options), ['keyboard', 'cpu']);
+  assert.deepEqual(presets('training', ['cpu', 'cpu'], options), ['pad1', 'cpu']);
+  assert.deepEqual(presets('training', ['cpu', 'cpu'], []), ['keyboard', 'cpu']);
 });
 
 test('Screensaver selects two CPUs without changing the ordinary CPU vs CPU preset', () => {

@@ -163,16 +163,42 @@ test('Micky voices five separate beats and releases the beam on the last Ha', ()
     return Math.sqrt(energy / (end - start));
   };
   const release = beam.stats[0];
-  for (const t of [0.13, 0.46, 0.85, 1.16, release + 0.07]) {
+  for (const t of [0.13, 0.5, 0.94, 1.28, release + 0.07]) {
     assert.ok(rms(t - 0.03, t + 0.03) > 0.1, 'missing syllable at ' + t);
   }
-  const firstHa = rms(0.83, 1);
-  assert.ok(rms(1.13, 1.34) > rms(0.45, 0.66), 'lean into the second meow');
+  const firstHa = rms(0.91, 1.1);
+  assert.ok(rms(1.22, 1.4) > rms(0.46, 0.73), 'lean into the second meow');
   assert.ok(rms(release + 0.04, release + 0.6) > 1.4 * firstHa, 'accent the last Ha');
   assert.ok(rms(release + 0.5, release + 0.66) > 0.12, 'sustain the vowel through the beam');
-  for (const gap of [0.39, 0.73, 1.06, release - 0.07]) {
+  for (const gap of [0.414, 0.841, 1.176, release - 0.052]) {
     assert.ok(rms(gap - 0.012, gap + 0.012) < 0.03, 'overlapping syllables at ' + gap);
   }
+});
+
+test('Micky sings five rising notes and slides down on the final Ha', () => {
+  const samples = Buffer.from(voices.beam, 'base64');
+  // Find the repeating period in 40 ms of each vowel, searching 260–750 Hz.
+  function pitchAt(t) {
+    const start = Math.round((t - 0.02) * 24000);
+    let bestError = Infinity;
+    let period = 0;
+    for (let lag = 32; lag <= 92; lag++) {
+      let error = 0;
+      for (let i = start; i < start + 960; i++)
+        error += (samples.readInt16LE(2 * i) - samples.readInt16LE(2 * (i + lag))) ** 2;
+      if (error < bestError) {
+        bestError = error;
+        period = lag;
+      }
+    }
+    return 24000 / period;
+  }
+  const release = beam.stats[0];
+  const notes = [0.175, 0.585, 1.03, 1.312, release + 0.062].map(pitchAt);
+  for (let i = 1; i < notes.length; i++)
+    assert.ok(notes[i] > notes[i - 1] * 1.08, 'missing pitch step in ' + notes);
+  assert.ok(notes[4] > 570 && notes[4] < 660);
+  assert.ok(pitchAt(release + 0.61) < notes[4] * 0.65, 'slide down from the peak');
 });
 
 test('between rounds the beam only rings out if the winner released it', () => {

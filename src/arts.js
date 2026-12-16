@@ -3,12 +3,17 @@
 import { pets } from './pets.js';
 
 // Stats match combat.js: startup, recovery end, reach, power, stun, push, lift.
+// Startup and recovery end count seconds from the start of the move.
+// Power applies per hit. A negative push pulls the opponent closer.
+// The clip selects a pose and fx selects the visual effect for that move.
 function strike(label, clip, fx, cost, stats, options = {}) {
   return { label, clip, fx, cost, stats, ...options };
 }
 function shot(label, clip, fx, cost, stats, pattern, speed, options = {}) {
   return strike(label, clip, fx, cost, stats, { shot: true, pattern, speed, ...options });
 }
+// The gap is the time in seconds between hits. Saving the strongest push
+// for the final hit can keep the rival within reach throughout a chain.
 const chain = (hits, gap, endPush, endLift) => ({ hits, gap, endPush, endLift });
 const styles = {
   // Barks and honks can travel at different heights. Watch the windup.
@@ -173,6 +178,8 @@ const styles = {
     BDFO: shot('Orange Orbit', 'fruit', 'wave', 75, [.204,.985,8.31,8,.253,.42,1.14], 'wave', 7.85, chain(3,.207,5.35,4.64)),
   },
 };
+// combat.js looks up attacks by name. Prefix the shared input slot with
+// the pet ID so each fighter keeps a distinct entry for that command.
 export const arts = pets.map(({ id, color }) => {
   // A new community rig might have no species-specific clips yet.
   const entries = Object.entries(styles[id] ?? styles.bender);

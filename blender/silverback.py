@@ -278,5 +278,7 @@ def pose(b, clip, t):
         palm = euler(angle, twist, tilt)
         key(wrist, end, palm)
         key(paw, end + palm @ (op[paw] - op[wrist]), palm)
+        # Apply the finger bend in the hand's own axes, then turn the whole
+        # hand. The fingers open toward the chest even as the wrist twists.
         key(fingers, end + palm @ (op[fingers] - op[wrist]), palm @ euler(-1.347 * spread))
     return keys

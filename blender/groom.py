@@ -80,6 +80,8 @@ def groom(body, portrait):
         tri = vectors(mesh.loop_triangles, "vertices", 3, np.int32)
         v = vectors(mesh.vertices, "co")
         points = v[tri]
+        # The cross product gives twice the triangle area. Sampling by area
+        # keeps small, tightly packed faces from growing a denser coat.
         weights = np.linalg.norm(
             np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1
         )
@@ -99,6 +101,8 @@ def groom(body, portrait):
         count = 14300 if face else 47000 if body.emmy else 112000 if body.bird else 87500
         picked = rng.choice(len(tri), count, p=weights / weights.sum())
         corners = tri[picked]
+        # Three fractions summing to one pick a point inside a triangle.
+        # Reuse them for its normal and color or UV to match the skin below.
         ratios = rng.dirichlet([1, 1, 1], size=count).astype("f")
 
         def sample(values):

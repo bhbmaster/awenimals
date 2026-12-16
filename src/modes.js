@@ -5,6 +5,7 @@ export const modeNames = {
   watch: 'CPU vs CPU',
   tower: 'Tournament',
   saver: 'Screensaver',
+  training: 'Training',
 };
 export const kinds = Object.keys(modeNames);
 export const modeFor = ([a, b]) =>
@@ -34,6 +35,8 @@ export function presets(kind, devices, options) {
   const pads = options.map((o) => o.id).filter((id) => id.startsWith('pad'));
   const available = (id) => id === 'keyboard' || pads.includes(id);
   const left = devices.find(available) ?? pads[0] ?? 'keyboard';
+  // A training dummy has no physical controls. Reserve the CPU seat here
+  // and let the training rules decide how that fighter behaves.
   if (kind !== 'local') return [left, 'cpu'];
   if (pads.length >= 2) return pads.slice(0, 2);
   const otherDevice = left === 'keyboard' ? (pads[0] ?? 'keyboard') : 'keyboard';

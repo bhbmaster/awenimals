@@ -64,6 +64,8 @@ export function drawFlip(fx, p) {
   if (!u || u >= 1) return;
   const { x, y, dir, flip } = p;
   const colors = arsenal[p.id].colors;
+  // Shift and scale a half cosine to go from 0 to 1 with flat ends.
+  // The arc accelerates into the flip and slows again before landing.
   const phase = TAU * (0.5 - 0.5 * cos(PI * u));
   const a = sin(PI * u);
   for (let i = 0; i < 3; i++) {
@@ -127,7 +129,10 @@ export function impactShot(fx, x, y, d, u, a, colors) {
 // scallop, and a shot stays attached to its trail if its owner turns around.
 function trail(fx, shot, colors, span) {
   const { dir: d, age, x, speed } = shot;
-  const length = min(age, span / speed);
+  // Stop the trail at the launch or the latest change of direction.
+  // Reconstructing positions from elapsed time gives the same curve at
+  // 30 and 60 frames per second without saving a list of old positions.
+  const length = min(age - (shot.returnedAt ?? 0), span / speed);
   if (!length) return;
   const path = (v, side) => {
     const dt = (1 - v) * length;
@@ -202,7 +207,7 @@ export function drawShot(fx, shot) {
     case 'comet':
       for (let i = -1; i <= 1; i++) {
         const offset = 0.11 * i;
-        const l = min(1.04 - 0.34 * i * i, age * shot.speed);
+        const l = min(1.04 - 0.34 * i * i, (age - (shot.returnedAt ?? 0)) * shot.speed);
         fx.ink.tri(
           [x - d * l, y + offset + 0.08 * sin(phase * 3 + i), z],
           [x, y + offset + 0.14, z],

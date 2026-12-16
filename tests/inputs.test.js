@@ -41,6 +41,27 @@ function rig(t) {
   return { controls, events, labels, key, pads, connect };
 }
 
+test('practice shortcuts leave roster random and shared-keyboard attacks intact', (t) => {
+  const { controls, events, key, connect } = rig(t);
+  controls.training = true;
+  key('keydown', 'KeyR');
+  controls.menu = false;
+  key('keydown', 'KeyT');
+  key('keyup', 'KeyT');
+  key('keydown', 'KeyR');
+  key('keyup', 'KeyR');
+  const pad = connect();
+  for (const button of [10, 11]) {
+    pad.buttons[button].pressed = true;
+    controls.poll();
+  }
+  controls.training = false;
+  controls.assign('keyboard', 'keyboard');
+  key('keydown', 'KeyT');
+  key('keydown', 'KeyR');
+  assert.deepEqual(events, ['random', 'demo', 'reset', 'demo', 'reset', 'special', 'skill']);
+});
+
 test('keyboard emits once per action, cancels native clicks and preserves browser shortcuts', (t) => {
   const { controls, events, key } = rig(t);
   assert.equal(key('keydown', 'Enter'), true);

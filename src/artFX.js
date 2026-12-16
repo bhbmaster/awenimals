@@ -214,7 +214,7 @@ export function drawArtShot(fx, shot, art) {
   const [, accent, light] = arsenal[p.id].colors;
   const big = art.cost >= 50;
   const r = big ? 0.29 : 0.22;
-  const duration = min(age, (big ? 1.87 : 1.16) / speed);
+  const duration = min(age - (shot.returnedAt ?? 0), (big ? 1.87 : 1.16) / speed);
   const path = (u, side) => {
     const delay = (1 - u) * duration;
     const h = 23 * (age - delay);

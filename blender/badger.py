@@ -121,6 +121,8 @@ def pose(b, clip, t):
     tilt = euler(pitch, yaw, roll)
     hips = euler(-0.04 * air, -yaw * 0.56, -0.36 * roll)
     key("pelvis", rest["pelvis"] + rear, hips)
+    # Blend the middle of the back between hips and shoulders. lerp moves
+    # it along a line while slerp turns it along a rotation arc.
     key("lumbar", rest["lumbar"] + rear.lerp(fore, 0.48), hips.slerp(tilt, 0.47))
     key("rib", rest["rib"] + fore, tilt)
 

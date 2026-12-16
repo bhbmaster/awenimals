@@ -915,7 +915,9 @@
   padding-inline: max(3vw, env(safe-area-inset-left)) max(3vw, env(safe-area-inset-right));
 }
 #overlay.arenas .panel {
-  width: min(100%, 190dvh, 1440px);
+  /* Three rows of full 16:9 previews need a height-based width limit.
+     Leave room for each label and the close button above the grid. */
+  width: min(100%, 106dvh, 1280px);
   padding: min(2vw, 2.7dvh);
   max-height: 94dvh;
 }
@@ -927,7 +929,7 @@
   font-size: clamp(22px, 5.8dvh, 56px);
 }
 .arenas .choices {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: min(1vw, 1.6dvh);
   margin-top: min(1.8dvh, 16px);
 }
@@ -952,24 +954,19 @@
   display: none;
 }
 @media (orientation: portrait) {
-  #overlay.arenas .panel {
-    max-width: 58dvh;
-  }
-  .arenas .choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .arenas .choices button {
-    font-size: clamp(12px, min(3.7vw, 2dvh), 22px);
+    font-size: clamp(12px, min(3.3vw, 2.5dvh), 22px);
   }
 }
-@media (orientation: landscape) and (max-height: 320px) {
+@media (orientation: landscape) and (max-height: 540px) {
   #overlay.arenas .panel {
+    width: min(100%, 100dvh);
     padding-block: 1dvh;
   }
   .arenas .choices button {
     padding-bottom: 0.2em;
     gap: 0.18em;
-    font-size: clamp(10px, 5dvh, 12px);
+    font-size: clamp(10px, 3.6dvh, 16px);
   }
 }
 

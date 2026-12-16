@@ -15,6 +15,7 @@ function dropX(players, edge, random) {
   const right = Math.max(players[0].x, players[1].x);
   const gap = right - left;
   if (gap > 2) {
+    // Reserve at least 0.8 arena units on either side of the drop zone.
     const spread = Math.min(2.7, gap - 1.6);
     return (left + right) / 2 + (random() - 0.5) * spread;
   }
@@ -72,6 +73,8 @@ export function updateFood(match, dt, edge) {
   const food = match.food;
   food.age += dt;
   food.life = lifetime - food.age;
+  // Compute the fall from elapsed seconds. Squaring age gives constant
+  // acceleration from rest, then the lower bound holds the snack in place.
   food.y = Math.max(landing, 3.1 - 4.8 * food.age ** 2);
   if (food.life <= 0) match.food = null;
   else {
@@ -83,6 +86,8 @@ export function updateFood(match, dt, edge) {
       const height = p.pet.size * (p.duck ? 0.82 : 1.45);
       const dy = food.y - p.y;
       if (!canEat(p, food) || Math.abs(dx) > 0.52 || dy < -0.1 || dy > height) continue;
+      // Rank overlapping catches by distance to each fighter's center.
+      // Squared distances preserve the ordering and avoid a square root.
       const distance = dx * dx + (dy - height / 2) ** 2;
       const tied = Math.abs(distance - best) < 1e-8;
       if (tied ? random() < 0.5 : distance < best) {
@@ -92,5 +97,6 @@ export function updateFood(match, dt, edge) {
     }
     if (eater) collect(match, eater);
   }
+  // Start the next delay when this snack disappears, whether eaten or expired.
   if (!match.food) match.foodAt = match.time + 7 + 5 * random();
 }

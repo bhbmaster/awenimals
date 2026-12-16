@@ -225,7 +225,7 @@ export class WildShots {
     item.visible = true;
     item.position.set(x, y - (melon ? 0.056 : 0), 0.34);
     item.rotation.set(0.19, 0.17, -d * age * (melon ? speed / 0.36 : 9), 'ZXY');
-    const span = min(age, 1.22 / speed);
+    const span = min(age - (s.returnedAt ?? 0), 1.22 / speed);
     for (const side of [-1, 1]) {
       fx.ribbon((q) => {
         const dt = span * (1 - q);

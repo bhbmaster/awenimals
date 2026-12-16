@@ -1,5 +1,7 @@
 // Match owns hit detection, health and input. These hooks run on the same
 // simulation clock, with temporary effects stored on the individual fighter.
+// In a mirror match both fighters share a pet profile. Each fighter (p)
+// needs a separate timer so one player's trait cannot reset the other's.
 function activate(p, seconds, label = p.pet.trait?.name) {
   p.traitTime = seconds;
   p.traitLabel = label ?? '';
@@ -17,6 +19,8 @@ function observe(event, p) {
 }
 
 function tripleHop(event, p, rival, { name, air }) {
+  // airHop tracks the available jump. usedTripleHop prevents a second
+  // refund before landing, even if another airborne jab connects.
   if (event === 'land') {
     p.usedTripleHop = false;
     clear(p);
@@ -108,6 +112,7 @@ function bestFriend(event, p, rival, { name, dt }) {
   // Move only during the stun. Leaving velocity untouched prevents a slide
   // after the effect ends, even when Enzo walks away or changes direction.
   const gap = p.x - rival.x;
+  // Limit each step to the remaining distance before the stopping point.
   const step = Math.min(6.5 * dt, Math.max(0, Math.abs(gap) - 1.15));
   rival.x += Math.sign(gap) * step;
 }
@@ -181,6 +186,8 @@ const abilities = new Map([
 ]);
 
 export function trait(event, p, rival, detail = {}) {
+  // Expire the effect before its handler runs. The small tolerance removes
+  // floating-point leftovers when a duration ends exactly on a tick.
   if (event === 'tick' && p.traitTime > 0) {
     p.traitTime -= detail.dt;
     if (p.traitTime <= 1e-8) clear(p);

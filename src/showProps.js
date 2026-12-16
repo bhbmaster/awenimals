@@ -20,6 +20,8 @@ function release(group) {
     if (!material || resources.has(material)) return;
     resources.add(material);
     Object.values(material).forEach(texture);
+    // Custom shaders can hold textures in uniforms. Disposing the material
+    // alone leaves those texture allocations alive across screensaver matches.
     if (material.uniforms)
       for (const uniform of Object.values(material.uniforms)) texture(uniform.value);
   }
@@ -39,6 +41,9 @@ export class ShowProps {
     this.kind = null;
   }
 
+  // Build once when the exit starts. On later frames, pass the same prop
+  // the fraction of the exit already played, from 0 to 1. Changing the exit
+  // duration in the game loop then retimes the prop and both pets together.
   update(transition, actors, halfWidth) {
     const kind = transition?.kind;
     const create = factories.get(kind);

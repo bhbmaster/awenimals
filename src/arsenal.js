@@ -2,6 +2,9 @@ import { pets } from './pets.js';
 
 // Keep the shared combo actions (upper, air, dive) independent of their display names.
 // Shots borrow an existing pose and use the same seven timing and impact stats as moves.js.
+// Speed is horizontal travel in arena units per second. combat.js uses
+// the pattern to calculate height over time. The optional high or low
+// flag controls which defenses work against the shot.
 function shot(name, label, hint, pose, pattern, speed, stats, height) {
   return {
     name,
@@ -368,6 +371,8 @@ export const arsenal = pets.map(({ id }) =>
       },
 );
 
+// A beam checks reach from the fighter on each pulse. A shot instead
+// travels independently once launched, even if the fighter takes a hit.
 export const beam = {
   name: 'beam',
   label: 'Meowhamehamea',

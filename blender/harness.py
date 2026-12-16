@@ -23,6 +23,8 @@ def harness(body):
         # Interpolate the same four-bone influences used by the underlying skin.
         hit, normal, tri, _ = tree.ray_cast(local(start), local(ray))
         corners = triangles[tri]
+        # Map the hit to the three unit axes. The resulting x, y and z are
+        # the shares of each corner's bone weights to give this strap vertex.
         coords = barycentric_transform(hit, *(points[i] for i in corners), *basis)
         weights = {}
         for index, amount in zip(corners, coords):

@@ -1,13 +1,16 @@
+import { kinds } from './modes.js';
+
 const slug = (text) => (text ?? '').trim().toLowerCase().replace(/[\s_]+/g, '-');
-const modes = ['solo', 'local', 'watch', 'tower'];
+// Share links and the setup menu use the same modes. Only Screensaver has
+// a shorter name inside the game, so translate it at the URL boundary.
+const modes = new Map(kinds.map((id) => [id === 'saver' ? 'screensaver' : id, id]));
 const difficulties = ['easy', 'normal', 'hard'];
 
 // Parse the share link without launching or modifying a saved matchup.
 // A missing selection stays undefined on the roster, including featured links.
 export function launchOptions(search, pets, stages, random = Math.random) {
   const query = new URLSearchParams(search);
-  const requested = slug(query.get('m'));
-  const mode = requested === 'screensaver' ? 'saver' : modes.find((m) => m === requested);
+  const mode = modes.get(slug(query.get('m')));
   const difficulty = difficulties.indexOf(slug(query.get('level')));
   const level = difficulty < 0 ? undefined : difficulty;
 
@@ -23,6 +26,8 @@ export function launchOptions(search, pets, stages, random = Math.random) {
   let player = fighter(query.get('p1')) ?? fighter(query.get('pet'));
   let enemy = fighter(query.get('p2'));
   const arena = slug(query.get('arena'));
+  // Stage links count from 1, while the renderer and the preview files
+  // count from 0. For example, Volcano is arena 9 and uses stage8.webp.
   const index = stages.findIndex((s, i) => arena === String(i + 1) || arena === slug(s.name));
   let stage = index < 0 ? undefined : index;
 

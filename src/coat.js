@@ -15,6 +15,10 @@ const comb = /* glsl */ `
   #endif
 `;
 
+// The fragment shader projects the interpolated comb direction onto the
+// skin. The highlight peaks when a strand runs across the halfway vector
+// between the viewer and the light. Two small shifts separate the glints
+// from the broader, coat-colored reflection.
 const fibers = /* glsl */ `
   {
     vec3 fiberColor = sqrt(max(diffuseColor.rgb, vec3(0.)));
@@ -54,6 +58,9 @@ export function addCoat(shader, material) {
   const scale = mapped?.value ?? material.userData.coatScale ?? 1;
   shader.uniforms.petSleekness = { value: Math.min(1, Math.max(0, (scale - .77) / .69)) };
   shader.uniforms.petSweep = { value: material.userData.uprightCoat ? .09 : .88 };
+  // Lighting installs COAT_FINISH after the surface shader has supplied
+  // its texture data. The matching varying declarations let the GPU blend
+  // each triangle’s three comb directions across the pixels it covers.
   const varying = 'varying vec3 vCoatFlow;\n';
   shader.vertexShader = varying + 'uniform float petSweep;\n' + shader.vertexShader.replace('#include <skinnormal_vertex>', comb);
   shader.fragmentShader = varying + 'uniform float petSleekness;\n' +

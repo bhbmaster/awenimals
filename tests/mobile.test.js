@@ -60,6 +60,9 @@ test('pinch and Safari gestures are blocked only during touch gameplay', () => {
   assert.equal(fire('touchstart'), false);
   assert.equal(fire('touchmove'), false);
   assert.equal(fire('touchstart', { count: 2, target: pause }), false);
+  const demo = { closest: selector => selector === '#training button' };
+  assert.equal(fire('touchstart', { count: 2, target: demo }), false);
+  assert.equal(fire('touchmove', { count: 2, target: demo }), true);
   assert.equal(fire('pointerdown', { count: 2 }), false);
   assert.equal(fire('click'), false);
   assert.equal(fire('wheel'), false);

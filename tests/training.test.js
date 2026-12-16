@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ROUND_SECONDS, STEP } from '../src/combat.js';
+import { pets } from '../src/pets.js';
+import { TrainingMatch } from '../src/training.js';
+
+const id = (name) => pets.findIndex((p) => p.id === name);
+function advance(game, seconds) {
+  for (let n = 0; n < Math.round(seconds / STEP); n++) game.step();
+}
+
+test('practice ignores the second controller, timers, food, knockouts and meter costs', () => {
+  const events = [];
+  const game = new TrainingMatch(id('micky'), id('bender'), 2, (type) => events.push(type));
+  const [p, b] = game.players;
+  game.cmd('special', 1);
+  game.step({}, STEP, { axis: 1, down: true, guard: true });
+  advance(game, ROUND_SECONDS + 1);
+  assert.equal(game.remaining, Infinity);
+  assert.equal(game.food, null);
+  assert.deepEqual(events, []);
+  assert.equal(b.x, 0.65);
+  assert.equal(p.hp, p.maxHp);
+  b.hp = 1;
+  p.comboTime = 0.5;
+  p.combo = 1;
+  game.cmd('special');
+  advance(game, 0.4);
+  assert.ok(events.includes('hit'));
+  assert.equal(p.meter, 100);
+  assert.equal(game.winner, null);
+  assert.ok(!events.includes('finish'));
+  assert.equal(b.hp, b.maxHp);
+  advance(game, 2);
+  assert.equal(b.hp, b.maxHp);
+});
+
+test('reset cancels a demo, clears queued moves and shots and restores control', () => {
+  const game = new TrainingMatch(id('barkleigh'), id('emmy'), 1);
+  game.demo();
+  advance(game, 0.6);
+  assert.ok(game.playing && game.progress > 0);
+  game.reset();
+  assert.equal(game.playing, false);
+  game.cmd('special');
+  advance(game, 0.25);
+  assert.equal(game.shots.length, 1);
+  game.cmd('up');
+  game.reset();
+  assert.equal(game.shots.length, 0);
+  assert.equal(game.players[0].queue.length, 0);
+  assert.equal(game.progress, 0);
+  assert.deepEqual(game.recent, []);
+  assert.deepEqual(game.players.map((p) => p.x), [-0.65, 0.65]);
+  assert.equal(game.lesson.name, 'Squirrel Alert');
+});
+
+test('the practice coach follows contacts, rejects whiffs and waits for the final hit', () => {
+  const game = new TrainingMatch(id('winstony'), id('kabosu'), 0);
+  game.players[0].x = -3;
+  game.cmd('light');
+  advance(game, 0.5);
+  assert.deepEqual(game.recent, ['light']);
+  assert.equal(game.progress, 0);
+  game.reset();
+  game.cmd('light');
+  game.cmd('light');
+  game.cmd('skill', 0, true);
+  assert.equal(game.progress, 0);
+  const steps = [];
+  for (let tick = 0; tick < 2 / STEP; tick++) {
+    game.step();
+    if (game.best > steps.length) steps.push(game.progress);
+  }
+  assert.deepEqual(steps, [1, 2, 2, 3]);
+  assert.equal(game.success, true);
+  assert.deepEqual(game.recent, game.lesson.keys);
+  game.cmd('heavy');
+  game.step();
+  assert.equal(game.progress, 0);
+});
+
+test('a late follow-up and a low variation cannot complete the listed route', () => {
+  const game = new TrainingMatch(id('micky'), id('enzo'), 0);
+  game.cmd('light');
+  game.cmd('light');
+  advance(game, 0.55);
+  assert.equal(game.progress, 2);
+  game.cmd('skill', 0, false, true);
+  game.step();
+  assert.equal(game.progress, 0);
+  assert.equal(game.recent.at(-1), 'lowSkill');
+  game.reset();
+  game.cmd('light');
+  game.cmd('light');
+  advance(game, 1);
+  assert.equal(game.progress, 2);
+  game.cmd('skill');
+  advance(game, 0.22);
+  assert.equal(game.progress, 0);
+});
+
+test('every demo connects as a single combo against every rival and returns to practice', () => {
+  for (const [i, pet] of pets.entries()) {
+    for (const [j, rival] of pets.entries()) {
+      const label = pet.name + ' vs ' + rival.name;
+      const hits = [];
+      const game = new TrainingMatch(i, j, 1, (type, p, data) => {
+        if (type === 'hit') hits.push(data.name);
+      });
+      game.demo();
+      const steps = [];
+      let complete = false;
+      for (let tick = 0; tick < 8 / STEP && game.playing; tick++) {
+        game.cmd('heavy');
+        game.step({ guard: true, axis: -1 }, STEP, { guard: true });
+        if (game.progress > steps.length) steps.push(game.recent.at(-1));
+        if (game.success) {
+          complete = true;
+          assert.equal(game.best, hits.length, label);
+        }
+      }
+      assert.ok(complete, label);
+      assert.deepEqual(steps, pet.combo.keys, label);
+      assert.equal(game.playing, false, label);
+      assert.equal(game.progress, 0, label);
+      assert.equal(game.players[1].hp, game.players[1].maxHp, label);
+    }
+  }
+});
+
+test('input history remembers a motion as entered even across a side switch', () => {
+  const game = new TrainingMatch(id('micky'), id('emmy'), 0);
+  const [p] = game.players;
+  p.dir = -1;
+  game.cmd('motion:DFK');
+  game.step();
+  assert.equal(p.dir, 1);
+  assert.deepEqual(game.recent, ['motion:DFK:left']);
+});
+
+test('all lessons also accept manual inputs at normal speed, including neutral jumps', () => {
+  for (const [i, pet] of pets.entries()) {
+    const game = new TrainingMatch(i, i, 0);
+    let next = 0;
+    for (let tick = 0; tick < 3 / STEP && !game.success; tick++) {
+      if (next === game.progress) {
+        const key = pet.combo.keys[next++];
+        if (key === 'tech') game.cmd('skill', 0, true);
+        else if (key === 'ultimate') game.cmd('special', 0, true);
+        else game.cmd(key);
+      }
+      game.step();
+    }
+    assert.ok(game.success, pet.name);
+    assert.deepEqual(game.recent, pet.combo.keys.slice(-6));
+  }
+});

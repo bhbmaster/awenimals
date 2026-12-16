@@ -53,6 +53,8 @@ function orangutan() {
   patch(arms, 0, -0.304, 0.014, 0.059, 0.069, 0.061, face);
   patch(arms, -0.037, -0.292, 0.044, 0.032, 0.043, 0.029, face);
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: 0x160600 });
+  // Bake the colored patches that move together into one mesh. Keep the
+  // arms separate so each can swing while both share the same geometry.
   const plush = new T.Mesh(mergeGeometries(body), mat);
   plush.name = 'Punch orangutan';
   const arm = new T.Mesh(mergeGeometries(arms), mat);
@@ -72,9 +74,13 @@ export function attachPunchPlush(rig) {
   let cuddle = 0;
   return (p, t, end, won, clip, dt = 1 / 60) => {
     const hold = hugs.has(clip) || end >= 0;
+    // The remaining gap shrinks exponentially. Two half steps close the same
+    // amount as one full step when the target stays put.
     cuddle += ((hold ? 1 : 0) - cuddle) * (1 - exp(-22 * dt));
     j.pawL.updateWorldMatrix(true, false);
     j.pawR.updateWorldMatrix(true, false);
+    // The paw positions are in world space. Bring both into the toy’s parent
+    // space before blending so the fighter’s scale and turn apply only once.
     inverse.copy(model.matrixWorld).invert();
     left.setFromMatrixPosition(j.pawL.matrixWorld).applyMatrix4(inverse);
     right.setFromMatrixPosition(j.pawR.matrixWorld).applyMatrix4(inverse);

@@ -29,6 +29,8 @@ export function saveGraphics(preset) {
 // Cap the backing buffer on 4K / high-DPI displays. UI and hit testing
 // always stay at CSS resolution, independent of the 3D buffer.
 export function resolution(preset, w, h, dpr) {
+  // Scaling both axes by r costs w × h × r² pixels. Solving for r gives
+  // the square root below. One scale for both axes preserves the aspect ratio.
   const ratio = Math.min(dpr || 1, preset.ratio, Math.sqrt(preset.pixels / (w * h)));
   return { width: Math.max(1, Math.floor(w * ratio)), height: Math.max(1, Math.floor(h * ratio)) };
 }

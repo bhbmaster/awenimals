@@ -155,6 +155,8 @@ def limb(b, front, sign, label):
     mid = b.bone(("elbow" if front else "shin") + label, e)
     end = b.bone(("paw" if front else "toe") + label, p)
     flex = b.bone(("wrist" if front else "hock") + label, h)
+    # actions.py uses the joint spacing here to solve each stride. Keeping
+    # the wrist or hock separate lets the paw roll over its toes at lift-off.
     b.chains.append((front, sign, arm, mid, end))
     b.ankles[end] = flex
     upper = 1.57 if front else 1.948

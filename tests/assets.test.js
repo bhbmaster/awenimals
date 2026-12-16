@@ -52,12 +52,12 @@ function dimensions(file) {
   }
 }
 
-test('each arena has a widescreen selection image and the four panorama files are intact', () => {
+test('each arena has a widescreen selection image and the panorama files are intact', () => {
   for (const [index, stage] of stages.entries()) {
     const [width, height] = dimensions(`stage${index}.webp`);
     assert.ok(Math.abs(width / height - 16 / 9) < 0.01, `${stage.name} preview should fit the arena picker`);
   }
-  for (const file of ['spring.webp', 'treasure.webp', 'desert.webp', 'zoo.webp']) {
+  for (const file of ['spring.webp', 'treasure.webp', 'desert.webp', 'zoo.webp', 'volcano.webp']) {
     const [width, height] = dimensions(file);
     assert.ok(width > height && height > 0, file);
   }

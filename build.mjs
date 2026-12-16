@@ -11,7 +11,10 @@ const program = await build({
   target: 'es2021',
   legalComments: 'none',
 });
-const css = ['game', 'hud', 'panels', 'modes', 'credits'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
+// The page has a single style sheet, including when opened directly from
+// disk. Later rules specialize the base HUD for overlays and practice.
+const css = ['game', 'hud', 'panels', 'modes', 'credits', 'training']
+  .map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
 const template = read('src/index.html', 'utf8');
 const fontNames = {
   anton: 'Title',

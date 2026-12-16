@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basics, modeGuide, secondWind } from '../src/help.js';
 import { MAX_HP, ROUND_SECONDS } from '../src/combat.js';
+import { CLASH_WINDOW } from '../src/clashes.js';
 import { HEAL, POWER_SECONDS } from '../src/food.js';
 import { layouts } from '../src/inputs.js';
 import { kinds, modeNames } from '../src/modes.js';
@@ -33,6 +34,36 @@ test('round rules, snacks and Second Wind reflect the game settings', () => {
   assert.match(secondWind(layouts.Xbox), /LB.*LT/);
 });
 
+test('Training replaces round rules with the selected combo, practice controls and progress', () => {
+  for (const [i, pet] of pets.entries()) {
+    const html = basics(i, layouts.touch, 'training');
+    assert.ok(html.includes(pet.combo.name), pet.name);
+    assert.match(html, /P2 dummy.*meter stays full/s);
+    assert.match(html, /Demo.*half speed.*Stop.*Landed.*Inputs.*Reset/s);
+    assert.doesNotMatch(html, /undefined|First to two|Golden fish|Second Wind|<kbd>[TR]<\/kbd>/);
+  }
+  for (const [layout, demo, reset] of [
+    [layouts.keyboard, 'T', 'R'], [layouts.Xbox, 'LS', 'RS'], [layouts.PlayStation, 'L3', 'R3'],
+  ]) {
+    const html = basics(0, layout, 'training');
+    assert.ok(html.includes(`<kbd>${demo}</kbd>`));
+    assert.ok(html.includes(`<kbd>${reset}</kbd>`));
+  }
+});
+
+test('Play Fetch uses the guard button and beam clashes identify compatible attacks', () => {
+  for (const keys of Object.values(layouts)) {
+    const html = basics(0, keys);
+    assert.ok(html.includes(`Tap <kbd>${keys[3]}</kbd> just before a projectile`));
+    assert.ok(html.includes(CLASH_WINDOW + 's'));
+    assert.match(html, /Play Fetch.*second parry absorbs.*Beam clashes.*Echo Honk.*Hakai.*Honk \(hold\)/s);
+  }
+  const guide = id => basics(pets.findIndex(p => p.id === id), layouts.keyboard);
+  assert.match(guide('micky'), /Beam clashes.*Lionheart.*High Note.*Meowhamehamea/s);
+  assert.match(guide('rumi'), /Beam clashes.*Laser Eyes/s);
+  assert.match(guide('emmy'), /Emmy has no clash moves/);
+});
+
 test('Modes marks only the active mode and explains the exits and rematch', () => {
   for (const mode of kinds) {
     const html = modeGuide(mode);
@@ -43,5 +74,7 @@ test('Modes marks only the active mode and explains the exits and rematch', () =
     for (const exit of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'])
       assert.ok(html.includes(exit));
     assert.match(html, /Rematch and Retry floor skip/);
+    assert.match(html, /Training.*dummy.*Demo/s);
+    assert.match(html, /Arenas &amp; weather.*Sakura Steps.*Volcano.*Weather.*never affect/s);
   }
 });

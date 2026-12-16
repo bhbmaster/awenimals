@@ -208,6 +208,8 @@ class Skeleton:
         self.emmy = k == 1
         self.hip = k == 6
         self.dog = k in (3, 9, 11, 12)
+        # Lay out joint positions and overlapping muscle volumes first.
+        # The same bone names link those volumes to the rig and skin weights.
         self.body()
         self.rig()
         self.surface()
@@ -485,6 +487,8 @@ class Skeleton:
             xyz = np.indices(b - a, dtype=np.float32).transpose(1, 2, 3, 0)
             points = lo + step * (xyz + a)
             points[..., 1] = np.maximum(points[..., 1], -0.14)
+            # In the muscle's own axes, dividing by its radii turns the
+            # ellipsoid into a unit sphere. Negative values lie inside it.
             dist = (np.linalg.norm((points - f) @ R / scale, axis=3) - 1.0) * np.min(scale)
             old = field[section]
             blur = min(0.087, np.min(scale) * 0.63)
@@ -509,6 +513,8 @@ class Skeleton:
             ends = starts + e[axis]
             V = field[tuple(starts.T)]
             W = field[tuple(ends.T)]
+            # Opposite signs mark an edge that crosses the skin. Interpolate
+            # the crossing and share it among the four cells around that edge.
             pos = starts + (V / (V - W))[:, None] * e[axis]
             ring = np.stack((starts, starts - e[a], starts - e[a] - e[b], starts - e[b]), axis=1)
             ring[V >= 0] = ring[V >= 0, ::-1, :]
@@ -564,6 +570,8 @@ class Skeleton:
                 values = weights[:, col]
                 adjacent = np.bincount(src, weights=values[dst], minlength=len(points))
                 values[:] = 0.32 * values + 0.68 * (adjacent / np.maximum(1, degree))
+        # Dropping weaker links removes some weight. Rescale the strongest
+        # four to sum to one before assigning them to Blender vertex groups.
         picks = np.argsort(-weights, axis=1)[:, :4]
         vals = np.take_along_axis(weights, picks, axis=1)
         vals /= np.sum(vals, axis=1, keepdims=True)

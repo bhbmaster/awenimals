@@ -254,6 +254,7 @@ export class Soundtrack {
     this.voices = voices;
     this.buffers = new Map();
     this.musicPanners = new Map();
+    this.nextGust = 0;
     this.mode = 'select';
     this.arenaSong = 0;
     this.choice = 'auto';
@@ -392,6 +393,7 @@ export class Soundtrack {
     this.muted = !!on;
     if (this.muted) {
       this.cancelTransition();
+      this._quietWeather();
       this._hush();
       this._clearCalls();
       this._stopLasers();
@@ -412,6 +414,8 @@ export class Soundtrack {
   }
 
   startBattle(stage) {
+    this._quietWeather();
+    this.thundering = this.erupting = false;
     this.arenaSong = stage % songs.length;
     this.fightTick = 0;
     this.decider = false;
@@ -441,6 +445,7 @@ export class Soundtrack {
   // Time can run out during the charge, even between two rounds of the
   // same battle. Only let the winner's released beam or badger hook ring out.
   finishRound(winner) {
+    this._quietWeather();
     this._hush();
     const keep = winner && winner.side === this.chantOwner &&
       (this.chantName === 'badger-chant' ||
@@ -556,7 +561,9 @@ export class Soundtrack {
 
   // Keep the beat position, but don't poll a frozen clock or a hidden tab.
   _syncTicker() {
-    if (!this.schedule || globalThis.document?.hidden || this.ctx.state !== 'running') {
+    const inactive = globalThis.document?.hidden || this.ctx.state !== 'running';
+    if (inactive) this._quietWeather();
+    if (!this.schedule || inactive) {
       clearInterval(this.timer);
       this.timer = null;
     } else if (this.timer == null) {
@@ -672,6 +679,61 @@ export class Soundtrack {
         if (!sources.size && this.transition?.bus === bus) this.transition = null;
       };
     });
+  }
+
+  _quietWeather() {
+    if (this.air) this.air.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+    this.air = null;
+    this.nextGust = 0;
+  }
+
+  // The world supplies a continuous envelope (0–1) each frame. Trigger only
+  // its rising edge, even when a tab resumes halfway through a long flash.
+  // The delayed thunder envelope already accounts for the distance to the bolt.
+  weather(state) {
+    if (!state) return;
+    const thunder = state.thunder > 0 && !this.thundering;
+    const eruption = state.eruption > 0 && !this.erupting;
+    this.thundering = state.thunder > 0;
+    this.erupting = state.eruption > 0;
+    if (
+      this.mode !== 'fight' || this.muted || this.ctx?.state !== 'running' ||
+      this.gesture || globalThis.document?.hidden
+    ) return;
+
+    const wind = Math.max(state.wind ?? 0, state.tornado ?? 0);
+    const gust = wind > 0.36 && this.ctx.currentTime >= this.nextGust;
+    if (!gust && !thunder && !eruption) return;
+    if (!this.air) {
+      this.air = this.ctx.createGain();
+      this.air.connect(this.master);
+    }
+    // Reuse the noise sample used by percussion. Nothing loops indefinitely,
+    // and pausing fades the whole weather mix without touching the music.
+    const at = this.ctx.currentTime + 0.003;
+    const level = at < this.chantEnd ? 0.35 : 1;
+    const n = (delay, pitch, duration, gain, attack, pan = 0) =>
+      this._note(this.air, at + delay, 'noise', pitch, duration, level * gain, attack, pan);
+    if (gust) {
+      const funnel = state.tornado > 0.25;
+      const gain = 0.043 + wind * 0.054;
+      n(0, [185, funnel ? 925 : 565, 310, 142], 2.2, gain, 0.55, -0.38);
+      n(0.34, [460, 1310, 247], 1.87, gain * 0.48, 0.58, 0.44);
+      this.nextGust = at + (funnel ? 1.51 : 2.45);
+    }
+    if (thunder) {
+      n(0, [1530, 213, 93], 0.37, 0.109, 0.012, -0.28);
+      n(0.046, [295, 132, 74], 1.56, 0.234, 0.081);
+      n(0.26, [152, 235, 77], 1.64, 0.152, 0.18, 0.34);
+    }
+    if (eruption) {
+      // eruptionAt takes 0.85 s to crest. Build the rumble first and
+      // put the two crackles on either side of the brightest lava.
+      n(0, [70, 267, 139, 60], 2.42, 0.225, 0.68);
+      n(0.31, [430, 1220, 160], 1.32, 0.096, 0.48);
+      n(0.81, [3970, 825], 0.096, 0.087, 0.004, -0.21);
+      n(1.04, [2650, 531], 0.126, 0.069, 0.007, 0.29);
+    }
   }
 
   _beat(tick, t, s) {
@@ -970,6 +1032,31 @@ export class Soundtrack {
         n(0, 'sine', [1521, 1455], 0.189, 0.06);
         n(0.006, 'bass', [110, 60], 0.167, 0.2);
         break;
+      case 'fetch': {
+        // A rubbery catch on the guard side, then the defender's own
+        // instrument answers across the stereo field in the return direction.
+        const dir = move?.dir < 0 ? -1 : 1;
+        const [wave, note] = instruments[pet] ?? ['keys', 57];
+        const f = hz(note + 12);
+        n(0, 'mallet', [541, 158, 212], 0.145, 0.17, 0.005, -0.4 * dir);
+        n(0, 'noise', [3520, 772], 0.106, 0.128, 0.006, -0.4 * dir);
+        n(0.025, 'sine', [277, 1069, 861], 0.153, 0.093, 0.047);
+        n(0.066, wave, [f, f * 1.5, f * 2], 0.21, 0.087, 0.032, 0.46 * dir);
+        break;
+      }
+      case 'clash': {
+        // Both pitches meet at the end of the freeze (one quarter of
+        // the effect). The bass lands as the two fighters recoil.
+        const duration = move?.duration ?? 0.48;
+        const recoil = duration * 0.25;
+        n(0, 'noise', [6500, 1910], 0.109, 0.168);
+        n(0, 'pulse', [248, 698], recoil, 0.11, recoil * 0.68, -0.46);
+        n(0, 'neon', [1396, 698], recoil, 0.099, recoil * 0.68, 0.46);
+        n(recoil, 'bass', [171, 65, 38], duration * 0.69, 0.29);
+        n(recoil, 'noise', [2530, 417], duration * 0.53, 0.178, 0.017);
+        n(duration * 0.52, 'glass', [1046, 1396], duration * 0.44, 0.057);
+        break;
+      }
       case 'quiet':
         this._voice(t, 'honk', 1.12, 0.32, 0.245);
         n(0, 'noise', [610, 1810, 790], 0.176, 0.042, 0.043);

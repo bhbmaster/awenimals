@@ -173,6 +173,30 @@ export const songs = [
       '1:69:2 4:72 6:74:3 10:78 13:74:1 14:69:1',
     ),
   },
+  {
+    name: 'Cinder Rush',
+    bpm: 148,
+    swing: 0.02,
+    wave: 'reed',
+    chords: ['Em', 'C', 'Am', 'B7', 'Em', 'G', 'C', 'B7'],
+    kick: [0, 3, 7, 10, 14],
+    snare: [4, 12],
+    toms: [6, 11, 13, 15],
+    bass: '0.0..7.80.0..78.',
+    // Read 3:76:3 as "start E5 on step 3, hold for three sixteenths".
+    // The first three bars climb a fifth and an octave. The reply in
+    // bar four comes back down, leaving the last beat to the toms.
+    hook: phrase(
+      '0:64:1 2:71:1 3:76:3 6:79:3 10:78 13:76:3',
+      '0:60:1 2:67:1 3:72:3 6:76:3 10:74 13:72:3',
+      '0:69:1 2:76:1 3:81:3 6:84:3 10:83 13:81:3',
+      '0:81:3 3:78:2 6:75:2 8:71:4',
+      '0:64:1 2:71:1 3:76:3 6:79:3 10:83 13:79:3',
+      '0:67:1 2:74:1 3:79:3 6:83:3 10:81 13:79:3',
+      '0:84:3 3:83:1 4:79 6:76:3 10:79 13:76:3',
+      '0:78:3 3:75:2 6:71:2 8:66:4 14:71:1 15:75:1',
+    ),
+  },
 ];
 
 // Bass register and upward chord intervals. Add ninths to the slower pads.

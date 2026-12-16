@@ -45,6 +45,8 @@ function ray(fx, from, tx, ty, side, t, a, beat, color) {
     z + (0.77 - z) * u + 0.11 * sin(PI * u),
   ];
   const angle = Math.atan2(ty + spread - y, dx);
+  // A quarter turn maps (cos, sin) to (−sin, cos). Offset each row along
+  // this perpendicular so the ray keeps its width when Rumi aims uphill.
   const nx = -sin(angle), ny = cos(angle);
   const scale = 0.76 + 0.22 * beat + 0.19 * unit(length / 4);
   let previous;

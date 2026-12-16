@@ -6,12 +6,18 @@ import { arts } from './arts.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
 import { canEat, canBeg, updateFood } from './food.js';
+import { resolveClash } from './clashes.js';
 export const MAX_HP = 225;
 export const ROUND_SECONDS = 135;
 export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
 export const STEP = 1 / 120;
+// Perfect guards share a window for strikes and shots. A successful return
+// uses the defender's power and adds this bonus before damage rounding.
+export const PARRY_WINDOW = 0.142;
+export const FETCH_SPEED = 1.15;
+export const FETCH_DAMAGE = 2;
 const LAUNCH_HITS = 7;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const defaultRandom = Math.random;
@@ -97,6 +103,9 @@ export function shotHeight(s, age = s.age) {
 }
 export const moveData = attacks;
 export const moveCost = (name) => props[name]?.cost ?? 0;
+// Training shows the full hit count. Actual contact can be lower if the
+// opponent moves out of reach or interrupts the attack.
+export const moveHits = (name) => props[name]?.hits ?? 1;
 const launches = (name) => (props[name]?.endLift ?? attacks[name][6]) >= 5.85;
 // Estimate where the first hit will reach, including a dash or a wind-up
 // that steps back. The CPU sees the current position, never future inputs.
@@ -325,7 +334,9 @@ export class Match {
       p.vx = p.dir * (name === 'heavy' ? 2.25 : name === 'air' ? arsenal[p.id].airDrive ?? 1.64 : 1.64);
     this.emit(specials.has(name) ? 'special' : 'swipe', p, name);
   }
-  hit(p, b, m) {
+  // A true result consumes this hit or projectile. False leaves it in play,
+  // including a shot which just changed direction on a perfect guard.
+  hit(p, b, m, shot) {
     const name = m.name,
       [, , range, pow, stun, push, lift] = attacks[name];
     const spec = props[name];
@@ -360,7 +371,7 @@ export class Match {
       return true;
     }
     if (b.guard) {
-      const just = b.guardTime < 0.142 && b.guardCD <= 0;
+      const just = b.guardTime < PARRY_WINDOW && b.guardCD <= 0;
       b.guardCD = 0.48;
       b.vx = loaf(b) ? 0 : facing * (just ? 0.16 : 1.55);
       if (just) {
@@ -376,6 +387,18 @@ export class Match {
       if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - 2);
       this.freeze = just ? 0.072 : 0.037;
       trait(just ? 'parry' : 'guard', b, p);
+      if (just && shot && !shot.sender) {
+        // Play Fetch. Keep the original toy and flight arc while changing
+        // ownership and giving the return fresh range. A second parry absorbs it.
+        shot.sender = p;
+        shot.p = b;
+        shot.returnedAt = shot.age;
+        shot.speed *= FETCH_SPEED;
+        shot.dir = m.dir = -shot.dir;
+        m.source = null; // A reflected hit cannot confirm the original caster’s combo.
+        this.emit('fetch', b, { name, x: shot.x, y: shot.y, dir: shot.dir, by: p });
+        return false;
+      }
       this.emit(just ? 'parry' : 'block', b);
       return true;
     }
@@ -395,7 +418,7 @@ export class Match {
     const damage = Math.max(
       2,
       Math.round(
-        (pow + (m.boost ? 4 : 0)) *
+        (pow + (m.boost ? 4 : 0) + (shot?.sender ? FETCH_DAMAGE : 0)) *
           p.pet.power * Math.max(p.powerBoost, p.rallyTime > 0 ? RALLY_POWER : 1) *
           Math.pow(0.91, Math.min(p.combo - 1, 6)) *
           (armor ? (defense.fortify ? 0.5 : 0.8) : 1),
@@ -828,6 +851,8 @@ export class Match {
     // on the last possible frame.
     this.prepare(p, b, first, dt);
     this.prepare(b, p, second, dt);
+    // A clash cancels both casts before either can claim the first hit.
+    resolveClash(this, dt, attacks);
     // The attacking side checks reach before its rival moves. When both
     // can connect, resolve the earlier one first and break ties fairly.
     const t1 = attackTime(p.move, dt);
@@ -849,19 +874,21 @@ export class Match {
       p.x = clamp(p.x - adjust * share, -EDGE, EDGE);
       b.x = clamp(b.x + adjust * (1 - share), -EDGE, EDGE);
     }
+    // Resolve shots once, after both fighters have moved. A return uses
+    // its own range budget while the animation keeps its full flight age.
     this.shots = this.shots.filter((s) => {
       s.x += s.dir * (s.speed ?? 6.55) * dt;
       s.age += dt;
       const other = s.p === p ? b : p;
       if (s.originY !== undefined || s.m.name === 'bubble') s.y = shotHeight(s);
       return (
-        s.age < (props[s.m.name]?.pattern ? attacks[s.m.name][2] / s.speed : 1.17) &&
+        s.age - (s.returnedAt ?? 0) < (props[s.m.name]?.pattern ? attacks[s.m.name][2] / s.speed : 1.17) &&
         Math.abs(s.x) < EDGE + 0.6 &&
         !(
           !s.m.slipped &&
           Math.abs(s.x - other.x) < 0.55 &&
           Math.abs(s.y - other.y - 1) < 0.81 &&
-          this.hit(s.p, other, s.m)
+          this.hit(s.p, other, s.m, s)
         )
       );
     });

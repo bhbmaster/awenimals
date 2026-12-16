@@ -18,13 +18,17 @@ export function preventPlayZoom(doc = document) {
   const pause = doc.getElementById('pause');
   const playing = () =>
     doc.documentElement.classList.contains('touch') && !hud.hidden && !hud.inert && overlay.hidden;
+  // Capture sees both fingers even when they land on different controls.
+  // A passive listener would tell the browser it can ignore preventDefault().
   const options = { capture: true, passive: false };
   const stopZoom = (event) => {
     if (event.cancelable && playing()) event.preventDefault();
   };
   const pinch = (event) => {
-    // Pause uses a native click, including when another finger is still down.
-    if (event.type === 'touchstart' && pause.contains(event.target)) return;
+    // Keep native clicks on pause and practice controls while the other
+    // thumb is on the stick. A subsequent pinch is still blocked on move.
+    if (event.type === 'touchstart' &&
+        (pause.contains(event.target) || event.target?.closest?.('#training button'))) return;
     if (event.touches.length > 1) stopZoom(event);
   };
   doc.addEventListener('touchstart', pinch, options);
@@ -56,6 +60,9 @@ export function viewport(win = window) {
   return { width: Math.max(1, width), height: Math.max(1, height) };
 }
 
+// One rotation can fire several signals. Share a single layout read on the
+// next frame, then check twice after the last signal. The caller remeasures
+// the viewport each time, so a delayed check cannot restore an old size.
 export function watchViewport(sync, win = window) {
   let scheduled, early, late;
   const changed = () => {
@@ -80,6 +87,8 @@ export function watchViewport(sync, win = window) {
 // For rotation lock the browser still evaluates media queries and viewport
 // units in portrait. Rotate those axes too, but keep container units local.
 export function sidewaysCSS(css) {
+  // For example, landscape width / height ≥ 3 / 2 becomes portrait
+  // width / height ≤ 2 / 3. Taking the reciprocal reverses the inequality.
   const inset = { left: 'top', top: 'right', right: 'bottom', bottom: 'left' };
   return css
     .replace(/@media[^{]+/g, (media) => media

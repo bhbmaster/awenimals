@@ -14,6 +14,8 @@ import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
 import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } from './mobile.js';
 import { Match, STEP } from './combat.js';
+import { TrainingMatch } from './training.js';
+import { trainingUI } from './training-ui.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
@@ -36,6 +38,9 @@ const featuredBouts = new Map([
   ['punch', [15, 14, 7]],
 ]);
 const matchup = featuredBouts.get(featured) ?? [8, 3, 4];
+// Mode describes the rules for a session. Phase describes the current
+// screen. A paused training session, for example, keeps its dummy and
+// input history even though the menu has taken over the controls.
 let world,
   match,
   battle,
@@ -78,8 +83,12 @@ const boss = pets.findIndex((p) => p.id === 'micky');
 const home = stages.findIndex((s) => s.name === 'Spring');
 const watching = () => mode === 'watch' || saver();
 const tower = () => mode === 'tower';
+const training = () => mode === 'training';
 const cpu = (i) => devices[i] === 'cpu';
-const tag = (i) => (watching() ? 'CPU ' + (i + 1) : cpu(i) ? 'CPU' : 'P' + (i + 1));
+const tag = (i) => {
+  if (training() && i === 1) return 'Dummy';
+  return watching() ? 'CPU ' + (i + 1) : cpu(i) ? 'CPU' : 'P' + (i + 1);
+};
 const primary = () => (cpu(0) && !cpu(1) ? 1 : 0);
 const held = (key, i = primary()) => controls.held(key, i);
 const controls = new Inputs(press, (label, lost = []) => {
@@ -270,7 +279,7 @@ function hints() {
         ['C', 'Moves'],
         ['Enter', 'Fight'],
       ];
-  menu[menu.length - 1][1] = tower() ? 'Climb' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
+  menu[menu.length - 1][1] = training() ? 'Train' : tower() ? 'Climb' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
   $('hints').innerHTML = menu
     .filter(([, action]) => !tower() || !['Swap side', 'Arena'].includes(action))
     .map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`)
@@ -342,11 +351,11 @@ function paint() {
   $('mode').innerHTML =
     `<span>Mode</span> <strong>${modeNames[mode]}</strong><span class="carat">▼</span>`;
   $('mode').setAttribute('aria-label', 'Match setup, ' + modeNames[mode]);
-  $('difficulty').hidden = mode === 'local';
+  $('difficulty').hidden = mode === 'local' || training();
   $('p1').textContent = cpu(0) ? tag(0) : 'Player 1';
   $('cpu').textContent = final ? 'Final • Micky' : cpu(1) ? tag(1) : 'Player 2';
   $('cpu').disabled = final;
-  $('fight').querySelector('span').textContent = final ? 'Climb tower' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
+  $('fight').querySelector('span').textContent = training() ? 'Train' : final ? 'Climb tower' : saver() ? 'Start' : watching() ? 'Watch' : 'Fight';
   $('prev').hidden = $('next').hidden = $('location').disabled = final;
   $('difficulty').innerHTML = 'CPU <strong>' + levels[level] + '</strong> <span class="carat">▼</span>';
   $('cpu').classList.toggle('on', !!target);
@@ -466,7 +475,7 @@ function browseArenas() {
   });
 }
 function chooseDifficulty() {
-  if (mode === 'local') return settings();
+  if (mode === 'local' || training()) return settings();
   dialog(
     'difficulty',
     '<h2>CPU difficulty</h2><p>Higher levels guard more often and link longer combos.</p>',
@@ -653,7 +662,7 @@ function controlList(id) {
     ['Enhanced skill', 4, 7],
     ['Ultimate', 4, 8],
     [pets[id].id === 'micky' ? beam.label : 'Ultimate (alt)', 4, 10],
-    ['Second Wind', 3, 4],
+    [training() ? null : 'Second Wind', 3, 4],
   ].filter(([label]) => label);
   const row = ([label, ...keys]) => {
     const cell = (codes) => {
@@ -665,11 +674,13 @@ function controlList(id) {
   return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
     ${rows.map(row).join('')}
     </tbody></table>
-    <div class="guide-tip"><b>Second Wind</b> ${secondWind(layout())}</div>
+    <div class="guide-tip">${training()
+      ? '<b>Demo / Reset</b> T / R on keyboard, left / right stick clicks on a controller, or tap the practice buttons.'
+      : '<b>Second Wind</b> ' + secondWind(layout())}</div>
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 const guidePages = [
-  ['Basics', (id) => basics(id, layout())],
+  ['Basics', (id) => training() ? basics(player, layout(0), mode) : basics(id, layout(), mode)],
   ['Modes', () => modeGuide(mode)],
   ['Controls', controlList],
   ['Moves', moveList],
@@ -760,6 +771,8 @@ function showCredits() {
   });
 }
 function backToMenu() {
+  controls.training = false;
+  practiceUI.hide();
   rotation = transition = null;
   motions.reset();
   world?.rest();
@@ -857,7 +870,8 @@ function pauseMenu() {
       },
     ],
     ['Graphics  ' + graphics.name, showGraphics],
-    saver() && !transition ? ['Next matchup', startExit] : ['Restart battle', start],
+    saver() && !transition ? ['Next matchup', startExit] :
+      training() ? ['Reset training', () => { resume(); practice('reset'); }] : ['Restart battle', start],
     run ? ['Leave tournament', askLeave] : ['Roster', backToMenu],
   ];
   dialog('paused', `<small>${stages[stage].name} / ${modeNames[mode]}</small><h2>Paused</h2>`, actions);
@@ -870,6 +884,21 @@ function resume() {
   battleHints();
   $('overlay').hidden = true;
   audio.setMode(phase === 'finish' || phase === 'exit' ? 'win' : 'fight');
+}
+// Demos use the same match as live practice. Clear any queued command,
+// held input or voice from the previous attempt before moving the pets.
+const practiceUI = trainingUI($('hud'), practice);
+function practice(action) {
+  if (!training() || phase !== 'play' || turnPhone) return;
+  audio.unlock();
+  audio.cancelChant(0);
+  flash('', 0);
+  controls.reset();
+  motions.reset();
+  if (action === 'demo' && !match.playing) match.demo();
+  else match.reset();
+  world.nextRound(match);
+  hud();
 }
 function press(a, i = 0) {
   if (turnPhone) return;
@@ -901,11 +930,13 @@ function press(a, i = 0) {
     if (a === 'pause') return chooseDifficulty();
     if (a === 'confirm') launch();
   } else if (activeRound()) {
+    if (training() && (a === 'demo' || a === 'reset')) return practice(a);
     if (a === 'pause' || a === 'help') {
       pause();
       if (a === 'help') help(true, helpTab, cpu(i) ? primary() : i);
       return;
     }
+    if (training() && match.playing) return;
     if (!cpu(i) && (phase === 'play' || (phase === 'intro' && opening < 0.19))) {
       const cmd = motions.press(
         a === 'flip' ? 'up' : a,
@@ -923,7 +954,9 @@ function press(a, i = 0) {
     if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
     if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
   } else if (phase === 'arenas') {
-    const cols = board.width <= board.height ? 2 : 4;
+    // Match the active grid, including a phone turned sideways by CSS.
+    const grid = $('overlay').querySelector('.choices');
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
     if (a === 'confirm') return choosing[cursor][1]();
     if (['pause', 'back', 'help'].includes(a)) return closeArenas();
     const step = { up: -cols, down: cols, left: -1, right: 1, stageNext: 1, stagePrev: -1 }[a];
@@ -957,7 +990,10 @@ function flash(label, time = 0.65) {
 }
 function event(type, p, d) {
   world.event(type, p, d);
-  if (type === 'rally') {
+  if (type === 'clash' || type === 'fetch') {
+    sound(type, p.id, p.side, d);
+    flash(type === 'clash' ? 'Beam clash!' : 'Play Fetch!', 0.78);
+  } else if (type === 'rally') {
     sound('rally', p.id);
     flash(`${tag(p.side)}  Second Wind  +${d} HP`, 1);
   } else if (type === 'interrupt') {
@@ -1053,7 +1089,8 @@ function banner(msg) {
 function hud() {
   const seat = hintSeat();
   if (held('modifier', seat) !== enhanced || groundedLow(seat) !== crouching) battleHints();
-  const seconds = String(Math.ceil(match.remaining)).padStart(2, '0');
+  if (training()) practiceUI.update(match, layout(0), controls);
+  const seconds = training() ? '∞' : String(Math.ceil(match.remaining)).padStart(2, '0');
   if ($('clock').textContent !== seconds) $('clock').textContent = seconds;
   match.players.forEach((p, i) => {
     const bar = $('bars').children[i];
@@ -1121,6 +1158,7 @@ function markWins() {
   }
 }
 function newRound() {
+  if (training()) return new TrainingMatch(player, enemy, level, event);
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
   return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
 }
@@ -1135,26 +1173,28 @@ function ready() {
   controls.menu = false;
   controls.reset();
   $('round-result').hidden = true;
-  $('hud').className = '';
+  $('hud').className = training() ? 'training' : '';
+  controls.training = training();
+  if (!training()) practiceUI.hide();
   $('buttons').classList.toggle('local', mode === 'local');
   const prefix = !run
     ? ''
     : floor === run.floors.length - 1
       ? 'Final · '
       : 'Floor ' + (floor + 1) + ' · ';
-  $('round').textContent = prefix + 'Round ' + battle.round;
+  $('round').textContent = training() ? 'Training' : prefix + 'Round ' + battle.round;
   audio.decider = battle.round === 3;
   markWins();
   battleHints();
   hud();
   flash('', 0);
-  banner(battle.round === 3 ? 'Final round' : 'Round ' + battle.round);
-  phase = 'intro';
-  opening = 1.38;
+  banner(training() ? '' : battle.round === 3 ? 'Final round' : 'Round ' + battle.round);
+  phase = training() ? 'play' : 'intro';
+  opening = training() ? 0 : 1.38;
   end = -1;
   acc = 0;
   elapsed = 0;
-  sound('ready');
+  if (!training()) sound('ready');
   pauseIfUnavailable();
   previous = performance.now();
 }
@@ -1404,12 +1444,20 @@ function advance(dt) {
   } else if (phase === 'play') {
     elapsed += dt;
     if (elapsed > 0.42) banner('');
+    // Rendering can slow down or run at 120 Hz. Accumulate real seconds
+    // here so physics and combo windows still advance by fixed-size ticks.
     acc += dt;
     const now = performance.now();
     while (acc >= STEP && phase === 'play') {
       // Sample both seats at the same tick boundary during slow frames.
       const tick = now - (acc - STEP) * 1000;
+      const demo = training() && match.playing;
       match.step(controls.state(0, tick), STEP, controls.state(1, tick));
+      if (demo && !match.playing) {
+        controls.reset();
+        motions.reset();
+        world.nextRound(match);
+      }
       acc -= STEP;
     }
     hud();
@@ -1457,6 +1505,7 @@ function advance(dt) {
     between > 0 ? roundBreak - between : -1,
     transition,
   );
+  audio.weather(world.weather?.state);
 }
 function frame(now) {
   const dt = Math.min(0.25, Math.max(0, (now - previous) * 0.001));

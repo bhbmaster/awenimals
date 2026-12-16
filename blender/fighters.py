@@ -15,6 +15,8 @@ from conformation import PROFILES
 from actions import animate, studio
 from groom import groom
 
+# A fighter's index k selects its head here, body profile in conformation.py
+# and animation list in actions.py. Keep the three tables in roster order.
 names = [
     "winstony",
     "emmy",
@@ -56,6 +58,7 @@ def mix(a, b, f):
 
 
 def bp(a):
+    # Rotate our Y-up, Z-forward points into Blender's Z-up, −Y-forward space.
     return (a[0], -a[2], a[1])
 
 
@@ -69,6 +72,8 @@ def joint(name, origin, parent=None):
 
 
 def add(o, verts, faces, clrs, mat="fur"):
+    # Store vertices relative to their pivot so an ear can turn at its base.
+    # Several pieces can share a mesh, so offset each new set of face indices.
     V, F, C = geo.setdefault((o, mat), ([], [], []))
     n = len(V)
     V.extend([bp(v(p) - orig[o]) for p in verts])
@@ -372,6 +377,8 @@ def build(k):
     head = joint("head", (0, Y - 0.17, Z), chest)
 
     def mapface(o, p):
+        # Undo the scale used to build the skull. A vertex above the head
+        # center samples a smaller row number because portrait rows run down.
         u = p.x / unit + cx
         v2 = cy - (p.y - Y) / unit
         if rumi and o == head and p.z < Z:
@@ -726,6 +733,8 @@ def build(k):
         cavity = mask * exp(-((x / (mouthWidth * 0.8)) ** 2) - (h / 15) ** 2)
         item.co.z -= depth * swing
         item.co.y += depth * (0.31 * swing + 0.21 * cavity)
+    # The nape carries the entire head. The game can blend JawOpen on top
+    # of any neck pose, for example to time a meow to the sound.
     body.attach(head, "nape")
     head.rotation_euler = (-pi / 2, 0, 0)
     animate(body)
@@ -734,6 +743,7 @@ def build(k):
         filepath=str(base / "models" / (names[k] + ".glb")),
         export_format="GLB",
         export_yup=True,
+        # Custom properties become glTF extras, including Rig's clip timings.
         export_extras=True,
         export_animations=True,
         export_animation_mode="ACTIVE_ACTIONS",

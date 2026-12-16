@@ -30,6 +30,9 @@ function sphere(fx, x, y, r, a, abyss, z) {
 function gather(fx, x, y, z, r, d, age, q, abyss) {
   const a = unit(q * 7);
   const band = abyss ? violet : sky;
+  // Offset consecutive shards by the fractional part of the golden ratio
+  // to stagger their arrivals. Sine fades each shard at both ends so it
+  // can wrap back to the outside without a visible jump.
   for (let i = 0; i < 14; i++) {
     const v = (i * 0.618 + q * (abyss ? 1 : 1.76)) % 1;
     const h = 2.4 * i + v * 1.13;
@@ -76,6 +79,9 @@ function column(fx, x, y, dx, dy, t, a, beat) {
         cy = y + u * dy;
       const radius = w * (0.65 + 0.68 * u + 0.092 * sin(21 * u - 39 * t) + 0.053 * cos(49 * u - 58 * t));
       const at = (f) => [cx, cy + side * f * radius, depth(u)];
+      // Each pair of slices makes four strips, two triangles per strip.
+      // Only the outer strip uses additive blending and fades to zero at its
+      // far edge, leaving the interior visible even against a bright sky.
       const ring = [at(0), at(0.68), at(1.03), at(1.29), at(2.9)];
       if (last) {
         for (let j = 0; j < 4; j++) {
@@ -137,6 +143,8 @@ function meow(fx, p, x, y, dx, dy, close) {
     fx.arc(x, y, 0.18, 0.39 * halo, halo, halo, 0, tau, 0.035, honey, q, d * 0.39);
     if (t < -0.05) return;
   }
+  // Start extending 50 ms before contact so the beam reaches its target
+  // at t = 0. Combat owns the hits. This cue only changes what we draw.
   const a = unit((t + 0.05) / 0.05) * unit((dur - age) / 0.28);
   const reach = out((t + 0.05) / 0.05);
   const wave = max(0, t);

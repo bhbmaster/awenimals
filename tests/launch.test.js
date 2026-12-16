@@ -36,8 +36,20 @@ test('the documented screensaver link pins both fighters, arena and CPU level', 
   });
 });
 
+test('Training links can pin a practice partner and Volcano by name or number', () => {
+  for (const arena of ['volcano', '9']) {
+    assert.deepEqual(read('?m=Training&p1=micky&p2=enzo&arena=' + arena), {
+      ...empty, mode: 'training', player: id('micky'), enemy: id('enzo'), stage: 8,
+    });
+  }
+  assert.deepEqual(read('?arena=Volcano'), { ...empty, stage: 8 });
+  const training = read('?m=training', () => 0);
+  assert.equal(training.mode, 'training');
+  assert.notEqual(training.player, training.enemy);
+});
+
 test('direct play honors explicit mirrors in every mode and accepts all arena numbers', () => {
-  for (const mode of ['solo', 'local', 'watch', 'tower', 'screensaver']) {
+  for (const mode of ['solo', 'local', 'watch', 'tower', 'screensaver', 'training']) {
     for (const [stage, arena] of stages.entries()) {
       const link = '?m=' + mode + '&pet=kitty&p2=Kitty-Cat&level=normal&arena=';
       const expected = {

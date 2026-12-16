@@ -6,6 +6,7 @@ import { spring } from './spring.js';
 import { treasure } from './treasure.js';
 import { desert } from './desert.js';
 import { zoo } from './zoo.js';
+import { volcano } from './volcano.js';
 
 export const stages = [
   { name: 'Neon Heights', subtitle: 'After hours on the skyline', color: '#49dcff' },
@@ -16,6 +17,7 @@ export const stages = [
   { name: 'Treasure Island', subtitle: 'San Francisco Bay', color: '#ffa382' },
   { name: 'Desert', subtitle: 'Kalahari dunes', color: '#ffbf57' },
   { name: 'Zoo', subtitle: 'Gorilla habitat', color: '#96ed93' },
+  { name: 'Volcano', subtitle: 'Puʻu ʻŌʻō at dusk', color: '#ff8548' },
 ];
 
 const PI = Math.PI,
@@ -1590,7 +1592,7 @@ export function makeArena(index) {
   const group = new THREE.Group();
   group.name = stages[index].name;
   const s = studio(group, 1337 + index);
-  const [color, fog] = [neon, shrine, home, cove, spring, treasure, desert, zoo][index](s);
+  const [color, fog] = [neon, shrine, home, cove, spring, treasure, desert, zoo, volcano][index](s);
   const update = s.finish();
   if (fog)
     group.traverse((o) => {

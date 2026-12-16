@@ -4,7 +4,11 @@
 
 **[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Start Screensaver](https://bhbmaster.github.io/awenimals/?m=screensaver) · [Share a matchup](#share-a-matchup) · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Animal credits](#animal-credits) · [Game credits](#credits)
 
-Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until they fall asleep.
+Sixteen pets, nine arenas and one rule for the winner. Cuddle your rival until they fall asleep.
+
+[![Winstony’s Hakai meets Rumi’s Laser Eyes on Volcano](preview/clash.jpg)](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano)
+
+**Try a beam clash.** [Open Winstony vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano). On a shared keyboard, press **Left Shift+T** and **Right Shift+L** together when the round begins. The two specials meet in the middle. For hands-free play, [watch the CPUs fight on Volcano](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=winstony&p2=rumi&arena=volcano).
 
 ## Updated animal models and lighting
 
@@ -36,7 +40,11 @@ The coat shader uses [directional strand highlights](https://shaderwrangler.com/
 
 ## Your first match
 
-Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through the eight arenas.
+Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through the nine arenas.
+
+Want to practice first? [Train with Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) and select **Demo** to watch **Bonk & Purr** at half speed. Try **J → J → I → L** yourself, pressing each button as the previous hit lands. The panel shows held buttons in real time, keeps up to six recent actions and marks each step you land. Aim for **Complete · 4/4**. **Reset** puts both pets back within reach.
+
+![Micky demonstrates the second step of Bonk & Purr in Training](preview/training.jpg)
 
 Pick [Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh) and try **Squirrel Alert**. Start close with a full meter. Press **K**, then **I** as the heavy strike lands. The two barks draw your rival closer. Press **L** on the second bark for **Squirrel Toss**. Facing Barkleigh instead? Double jump or guard to get past all four squirrels in **Squirrel Stampede**.
 
@@ -58,9 +66,9 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo)
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash.
 
-**Win two rounds to take the battle.** Every mode starts each round with **225 HP**, a full move meter and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+**Win two rounds to take the battle.** Outside Training, each round starts with **225 HP**, a full move meter and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
 
-The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. All five modes use this format.
+The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
@@ -75,6 +83,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | Mode | How to play |
 | --- | --- |
 | **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **Next rival** changes your opponent and advances to the next arena. |
+| **Training** | Practice against a stationary partner with unlimited meter, no clock and no food drops. Health recovers between attempts. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
@@ -103,6 +112,7 @@ https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=
 | [`?m=screensaver`](https://bhbmaster.github.io/awenimals/?m=screensaver) | Two different random pets in a random arena. New matchups follow automatically. |
 | [`?m=screensaver&p1=barkleigh&exit=squirrel`](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&exit=squirrel) | Barkleigh faces a random rival. The first battle ends with a squirrel chase. |
 | [`?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy`](https://bhbmaster.github.io/awenimals/?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy) | Play Barkleigh against the CPU’s Rumi at Spring. |
+| [`?m=training&p1=micky`](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) | Practice as Micky. Set `p2` to choose your training partner. |
 | [`?m=local&p1=micky&p2=winstony&arena=6`](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=winstony&arena=6) | Play Micky vs Winstony at Treasure Island on a [shared keyboard](#share-a-keyboard). |
 | [`?m=watch&p1=emmy&p2=kitty&level=normal`](https://bhbmaster.github.io/awenimals/?m=watch&p1=emmy&p2=kitty&level=normal) | Watch a standard CPU battle between Emmy and Kitty Cat in a random arena. |
 | [`?m=tower&p1=enzo&level=hard`](https://bhbmaster.github.io/awenimals/?m=tower&p1=enzo&level=hard) | Open Enzo’s tournament ladder. The tower chooses his opponents and arenas. |
@@ -112,7 +122,7 @@ https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=
 Use lowercase values. With a mode (`m`), the game goes straight into play or opens the tournament ladder. Turn a phone sideways to start. If your browser blocks audio, click or tap once to enable sound. Leave out `m` to stay on the roster.
 
 - **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
-- **Arena** (`arena`) accepts a name or number in order from 1 to 8. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert` or `zoo`. Omit it for a random arena in a direct match.
+- **Arena** (`arena`) accepts a name or number in order from 1 to 9. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert`, `zoo` or `volcano`. Omit it for a random arena in a direct match.
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
@@ -137,7 +147,13 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 
 Pair your controller, focus the browser tab and press and release a button to connect. A button held while connecting won’t start a match.
 
-Tap the arena picture or name to see all eight full previews. Pick a picture to play there, or use **Q** and **E** on fighter select to cycle through the arenas. Tournament chooses its own arenas.
+Tap the arena picture or name to see all nine previews. Pick a picture to play there, or use **Q** and **E** to cycle through the arenas. Tournament chooses its own arenas.
+
+### Weather and arena effects
+
+Watch the reeds bend in the wind at [Saratoga Springs](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&arena=spring) as rain clouds change the light. Look for lightning and a passing funnel cloud. To skip lightning and thunder, turn on **Reduce Motion** on your device.
+
+Try a heavy landing on the basalt at [Volcano](https://bhbmaster.github.io/awenimals/?m=solo&p1=harambe&arena=volcano) to kick up embers above the lava. Pets leave paw prints in the Desert and scatter petals at Sakura Steps. Weather and scenery have no effect on movement or damage.
 
 ### Graphics
 
@@ -183,9 +199,13 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 | Enhance an attack | Hold Shift | Hold LT | Hold L2 |
 | Enhanced range | Shift+O | LT + RT | L2 + R2 |
 | Second Wind | Shift+Space | LT + LB | L2 + L1 |
+| Training · start or stop demo | T | Press LS | L3 |
+| Training · reset | R | Press RS | R3 |
 | Pause or resume | Escape | Menu | Options |
 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
+- **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra base damage. A second perfect guard catches it. Hold **Guard** to block the rest of a volley.
+- **Beam clash.** Compatible beams and sound waves cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil and spend their meter without taking damage. Check **Help → Basics** for compatible moves. Try [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
 - **Open Help.** Choose **Help** on fighter select or the pause menu, or press **H**. **Basics** covers health, defense, meter, food drops and Second Wind. **Modes** explains match rules and transitions. Use left and right to change tabs, up and down to scroll and **Esc** to return.
@@ -276,6 +296,7 @@ Press **N** during a round to change the track. On a controller or touch screen,
 | Treasure Island | Bay Lights | 126 | Wide synth chords and a long rising hook |
 | Desert | Dune Runner | 150 | A driving pulse wave over a descending bass line |
 | Zoo | Canopy Hop | 132 | A swinging call and response on a marimba-like synth |
+| Volcano | Cinder Rush | 148 | A climbing synth riff over syncopated bass and rolling toms |
 
 The score runs continuously between rounds. A deciding third round brings in extra percussion and an octave harmony. The browser synthesizes the tracks locally from [the original score](src/score.js), so the offline game includes everything.
 
@@ -383,6 +404,16 @@ open dist/index.html
 
 **Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
+### Follow a tennis ball through the code
+
+Enzo’s **Fetch Ball** is a small example of how the game fits together. Look for `Fetch Ball` in [arsenal.js](src/arsenal.js) to see its speed and bounce pattern. Then follow these steps.
+
+1. [inputs.js](src/inputs.js) maps a key, gamepad trigger or touch to `range`. [combat.js](src/combat.js) launches the ball when the attack reaches its release time. Each simulation tick moves it by speed × direction × elapsed seconds.
+2. A perfect guard swaps the owner and direction. The ball keeps its age so it stays on the same bounce. `returnedAt` gives it a fresh travel distance and tells [arcfx.js](src/arcfx.js) where to start drawing the new trail.
+3. [game.js](src/game.js) passes the `fetch` event to the display and sound systems. [clash-fx.js](src/clash-fx.js) draws the paw stamp. The simulation works with the screen off, which is how [the test](tests/fetch.test.js) tries every pet from both sides.
+
+Run `node --test tests/fetch.test.js` from the project folder to see those checks.
+
 ### Test the fighter balance
 
 Run the [simulator](tools/balance.mjs) from the repository root with Node.js. It plays individual rounds with food and Second Wind enabled. It uses the same combat rules as the browser.
@@ -481,7 +512,7 @@ In the fork’s [GitHub Pages settings](https://docs.github.com/en/pages/getting
 
 ## Add a pet
 
-The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas.
+The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas. If you’re using a coding agent, start with [AGENTS.md](AGENTS.md).
 
 The [Blender guide](blender/README.md) shows how Python builds the fighters, how to generate Micky’s editable scene and how to get a model back into the game.
 

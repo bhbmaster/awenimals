@@ -1,10 +1,12 @@
-import { MAX_HP, ROUND_SECONDS } from './combat.js';
+import { FETCH_DAMAGE, FETCH_SPEED, MAX_HP, PARRY_WINDOW, ROUND_SECONDS } from './combat.js';
 import { RALLY_HEAL, RALLY_HOLD, RALLY_POWER, RALLY_SECONDS } from './comeback.js';
 import { HEAL, POWER, POWER_SECONDS } from './food.js';
 import { kinds, modeNames } from './modes.js';
 import { modeIcon } from './setup.js';
 import { layouts } from './inputs.js';
-import { arsenal } from './arsenal.js';
+import { trainingShortcuts } from './training-ui.js';
+import { arsenal, beam } from './arsenal.js';
+import { CLASH_MOVES, CLASH_WINDOW } from './clashes.js';
 import { moves } from './moves.js';
 import { pets } from './pets.js';
 
@@ -26,8 +28,38 @@ export function secondWind(keys) {
   return `At ${Math.floor(MAX_HP / 4)} HP or less and at least ${Math.ceil(MAX_HP / 4)} HP behind, hold ${input} on the ground for ${RALLY_HOLD}s. Heal ${RALLY_HEAL} HP and deal +${boost(RALLY_POWER)}% damage for ${RALLY_SECONDS}s. Once per round. Only the stronger boost applies.`;
 }
 
-export function basics(id, keys) {
+function clashTip(id) {
+  const pet = pets[id];
+  const attacks = [
+    ...Object.values(moves[id]),
+    pet.id === 'winstony' ? { name: 'loud', label: 'Honk (hold)' } : { name: pet.kind, label: pet.move },
+  ];
+  if (pet.id === 'micky') attacks.push(beam);
+  const labels = attacks.filter(m => CLASH_MOVES.has(m.name)).map(m => m.label);
+  return labels.length
+    ? `<b>${pet.name}</b> · ${labels.join(' · ')}`
+    : `${pet.name} has no clash moves. Try Micky’s ${beam.label} against Rumi’s Laser Eyes.`;
+}
+
+function trainingGuide(id, keys) {
+  const [demo, reset] = trainingShortcuts(keys);
+  const button = (label, shortcut) => keys === layouts.touch
+    ? `<b>${label}</b>` : `<b>${label}</b> <kbd>${shortcut}</kbd>`;
+  const combo = pets[id].combo?.name ?? 'your combo';
+  return `<section><strong>Training</strong>
+      <p>Practice as ${pets[id].name} against a P2 dummy. Your meter stays full. There’s no clock, no knockout and no food.</p></section>
+    <section><strong>Try ${combo}</strong>
+      <p>Choose ${button('Demo', demo)} to watch at half speed. Let it finish or choose <b>Stop</b> to start your turn.</p>
+      <p>Follow the highlighted steps. <b>Landed</b> tracks your progress. <b>Held</b> shows the buttons down now and <b>Inputs</b> shows up to six recent actions. Use ${button('Reset', reset)} to bring both pets back together.</p></section>`;
+}
+
+export function basics(id, keys, mode) {
   const [, , down, guard, enhance, light, heavy, , special, , range] = keys;
+  const attacks = `<section><strong>Up close &amp; at range</strong>
+      <p>Tap <kbd>${light}</kbd> three times. Uppercut with <kbd>${down}</kbd> + <kbd>${heavy}</kbd>. Step back and fire <b>${arsenal[id].range.label}</b> with <kbd>${range}</kbd> for ${arsenal[id].range.cost} meter.</p></section>
+    <section><strong>Spend your meter</strong>
+      <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p></section>`;
+  if (mode === 'training') return `<div class="rulebook">${trainingGuide(id, keys)}${attacks}</div>`;
   return `<div class="rulebook">
     <div class="score-example" aria-label="Round start">
       <div><strong>${MAX_HP} HP</strong><small>Health</small><i class="example-hp"></i></div>
@@ -36,12 +68,14 @@ export function basics(id, keys) {
     </div>
     <section><strong>First to two <i class="win-marks" aria-hidden="true"></i></strong>
       <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds for ${pets[id].name}’s cuddle finisher.</p></section>
-    <section><strong>Up close &amp; at range</strong>
-      <p>Tap <kbd>${light}</kbd> three times. Uppercut with <kbd>${down}</kbd> + <kbd>${heavy}</kbd>. Step back and fire <b>${arsenal[id].range.label}</b> with <kbd>${range}</kbd> for ${arsenal[id].range.cost} meter.</p></section>
-    <section><strong>Spend your meter</strong>
-      <p>Each segment holds 25. Land free attacks or block to refill faster. At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p></section>
+    ${attacks}
     <section><strong>Defense</strong>
       <p>Hold <kbd>${guard}</kbd> to block. Guard just before impact to parry. Duck under high strikes, time a duck to evade a mid, or jump over a sweep.</p></section>
+    <section><strong>Play Fetch</strong>
+      <p>Tap <kbd>${guard}</kbd> just before a projectile hits. Guard in the last ${Math.round(PARRY_WINDOW * 1000)} ms to return it ${boost(FETCH_SPEED)}% faster with +${FETCH_DAMAGE} base damage. A second parry absorbs it.</p></section>
+    <section><strong>Beam clashes</strong>
+      <p>Time your beam or sound wave to fire within ${CLASH_WINDOW}s of your rival’s. When they meet head-on at the same height, both pets recoil. Both spend meter and neither takes damage.</p>
+      <p>${clashTip(id)}</p></section>
     <section><strong>Food drops</strong>
       <p>Grab a snack on the ground or in the air. Drops stop in overtime.</p>
       <div class="snack-key">
@@ -54,6 +88,7 @@ export function basics(id, keys) {
 
 const modeTips = {
   solo: 'Take on the CPU at Easy, Normal or Hard. Next rival keeps your pet and changes the opponent and arena.',
+  training: 'Practice against a dummy with unlimited meter. Watch your pet’s combo at half speed with Demo, then try it yourself.',
   local: 'Play a friend on one screen. Share a keyboard, pair two controllers or use one of each.',
   watch: 'Watch two CPUs fight. The next match starts after five seconds. Move over the result buttons or press an arrow to stop the countdown.',
   tower: 'Climb six floors to face Micky at Spring. Lose a battle and you can retry that floor without losing progress.',
@@ -66,6 +101,9 @@ export function modeGuide(current) {
     ${kinds.map(mode => `<section class="mode-rule">
       ${modeIcon(mode)}<div><strong>${modeNames[mode]}</strong>${mode === current ? '<small>Selected</small>' : ''}
         <p>${modeTips[mode]}</p></div></section>`).join('')}
+    <section><strong>Arenas &amp; weather</strong>
+      <p>Land a heavy hit to scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. At Spring in Saratoga Springs, gusts bend the reeds as rain, lightning and a distant tornado roll in.</p>
+      <p>Weather, eruptions and scenery never affect the fight. Turn on Reduce Motion on your device to skip lightning and thunder.</p></section>
     <section><strong>Transitions</strong>
       <p>Next rival and tournament advances pick a random exit. Screensaver cycles through all seven in order. Watch for the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
       <p>The clock waits for both pets to land. Rematch and Retry floor skip the transition.</p></section>

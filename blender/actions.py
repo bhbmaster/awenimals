@@ -25,6 +25,8 @@ def solve(shoulder, goal, pole, upper, lower):
     diff = goal - shoulder
     dist = max(0.003, min(upper + lower - 0.0001, diff.length))
     axis = diff.normalized()
+    # The law of cosines gives the elbow's distance along the reach axis.
+    # Project the pole off that axis to choose which way the elbow bends.
     prop = (upper**2 - lower**2 + dist**2) / (2 * dist)
     bend = (pole - axis * axis.dot(pole)).normalized()
     elbow = shoulder + axis * prop + bend * sqrt(max(0, upper**2 - prop**2))
@@ -60,6 +62,8 @@ def footfall(t, sign, front, cat_walk, stance):
 
 
 def sample(body, clip, t):
+    # t runs from 0 to 1. src/world.js maps the first active attack frame
+    # to 0.4, so fast and slow attacks can share the same contact pose.
     k = body.k
     if k in SPECIES:
         return species(k).pose(body, clip, t)
@@ -725,6 +729,7 @@ def sample(body, clip, t):
     out = {}
 
     def setbone(name, point, q=None):
+        # Blender stores the pose as a change from each bone's rest position.
         out[name] = (point - op[name], q or Quaternion())
 
     def onrib(point):
@@ -1057,6 +1062,9 @@ def animate(body):
         )
         if body.k in SPECIES and clip in traits[body.k]:
             frames = 48 if clip == "drum" else 28
+        # rigPlayer in src/world.js samples this single action at
+        # (start + phase * frames) / 24 seconds. Key both endpoints so
+        # phase 1 still belongs to this clip when the next pose differs.
         timeline[clip] = [at, frames]
         scene.timeline_markers.new(clip, frame=at)
         for j in range(frames + 1):

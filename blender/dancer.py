@@ -98,6 +98,8 @@ def pose(b, clip, t):
         length = 0.126 if len(contacts) > 1 else 0.26
         return ramp(at - length, at, t) * (1 - ramp(at, at + length * 1.3, t))
 
+    # Give each paw every other beat. Their difference changes sign with
+    # the leading paw, so the torso rocks in time with the dance.
     beats = [sum(pulse(at) for at in contacts[i::2]) for i in range(2)]
     touch = max(beats)
     alternate = beats[0] - beats[1]

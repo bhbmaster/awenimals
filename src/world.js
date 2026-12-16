@@ -5,6 +5,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeArena, stages } from './arenas.js';
 import { dress, setCoatQuality } from './surfaces.js';
 import { Lighting } from './lighting.js';
+import { Weather } from './weather.js';
+import { Scenery } from './scenery.js';
 import { Focus } from './focus.js';
 import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
@@ -294,7 +296,7 @@ function somersault(r, p, dt, travel, kitty) {
   return tuck;
 }
 
-const finalHa = (release) => pulse(release, -0.035, 0.055, 0.54, 0.72);
+const finalHa = (release) => pulse(release, -0.038, 0.055, 0.49, 0.76);
 
 // World units per Blender stride and shoulder-to-shoulder spacing for the
 // nap. Keep these keyed by species so new community pets inherit safe defaults.
@@ -505,10 +507,10 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   }
   if (casting)
     vocal = max(
-      0.61 * pulse(age, 0, 0.12, 0.29, 0.38),
-      0.88 * pulse(age, 0.4, 0.47, 0.6, 0.7),
-      pulse(age, 0.76, 0.84, 0.94, 1.03),
-      0.88 * pulse(age, 1.09, 1.16, 1.31, 1.41),
+      0.61 * pulse(age, 0, 0.1, 0.32, 0.407),
+      0.88 * pulse(age, 0.422, 0.5, 0.7, 0.83),
+      pulse(age, 0.852, 0.92, 1.08, 1.166),
+      0.88 * pulse(age, 1.186, 1.26, 1.37, 1.436),
       finalHa(release),
     );
   if (n === 'nova')
@@ -1029,6 +1031,8 @@ export class World {
     this.quality = quality;
     for (const r of this.rigs ?? []) setCoatQuality(r.model, quality.id);
     this.lights?.setQuality(quality.id);
+    this.weather?.setQuality(quality.id);
+    this.scenery?.setQuality(quality.id);
     this.focus?.setQuality(quality.id);
     this.w = 0;
   }
@@ -1061,6 +1065,8 @@ export class World {
     scene.fog = this.stage.fog;
     this.stageIndex = stage;
     this.lights = new Lighting(scene, camera, stage, this.r, this.quality.id);
+    this.weather = new Weather(this.stage.group, stage, this.lights, this.quality.id);
+    this.scenery = new Scenery(this.stage.group, stage, this.quality.id);
     this.focus = new Focus(this.r, scene, camera, this.quality.id);
     this.fx = new Effects(scene);
     this.snacks = new Snacks(scene);
@@ -1084,6 +1090,7 @@ export class World {
     this.cx = this.jolt = this.headLift = 0;
     this.cz = cameraDistance(START_GAP, this.cam.aspect);
     this.fx.bursts.length = 0;
+    this.scenery.clear();
     this.snacks.burst = null;
     this.rigs.forEach((rig, i) => {
       rig.rot = match.players[i].dir;
@@ -1095,8 +1102,11 @@ export class World {
   event(type, p, detail) {
     this.fx.onEvent(type, p, detail);
     this.snacks.onEvent(type, p, detail);
+    this.scenery.onEvent(type, p, detail);
     if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     if (type === 'parry') this.jolt = 0.027;
+    if (type === 'fetch') this.jolt = 0.038;
+    if (type === 'clash') this.jolt = 0.076;
   }
   interlude(transition, t, dt) {
     const { cam, match, rigs } = this;
@@ -1169,8 +1179,12 @@ export class World {
     const done = end >= 0,
       t = (this.t += dt);
     this.stage.update(t, dt);
+    // Scenery reacts to hits and footsteps. Weather runs on the arena's
+    // continuous clock, so resetting a combo never restarts a thunderstorm.
+    this.weather.update(t);
+    this.scenery.update(dt, match);
     // The photographed arenas already have atmospheric depth.
-    const blur = [0.22, 0.17, 0.2, 0.2][this.stageIndex - 4] ?? 0.57;
+    const blur = [0.22, 0.17, 0.2, 0.2, 0.2][this.stageIndex - 4] ?? 0.57;
     if (transition) {
       this.interlude(transition, t, dt);
       scene.updateMatrixWorld();
@@ -1185,7 +1199,10 @@ export class World {
       dist = abs(a.x - b.x);
     const close = done ? ease(0.14, 1.68, end) : 0;
     const air = max(a.y, b.y) * (1 - close);
-    const cz = cameraDistance(dist, cam.aspect, air);
+    // Leave a strip below the paws for the lesson. On phones the controls
+    // wrap into more rows, so the tutor needs more of the frame.
+    const practiceDistance = match.lesson ? (height < 500 ? 8.4 : 6.8) : 0;
+    const cz = max(practiceDistance, cameraDistance(dist, cam.aspect, air));
     this.cx = blend(this.cx, mid * (1 - close), 1 - exp(-dt * 7));
     this.cz = blend(
       this.cz,
@@ -1225,7 +1242,7 @@ export class World {
       resting.model.position.y = resting.y;
     }
     scene.updateMatrixWorld();
-    const aim = 1.1 + lift - 0.16 * close;
+    const aim = (match.lesson && height < 500 ? 0.86 : 1.1) + lift - 0.16 * close;
     const inset = done ? 0.025 : this.scoreInset;
     const target = frameHeads(cam, rigs, aim, inset);
     this.cz = cam.position.z - this.introPush * intro;
@@ -1244,7 +1261,7 @@ export class World {
     this.show = this.props = null;
     // A partially loaded arena can also be dismissed. Helpers hold scene
     // references even after releasing their WebGL resources.
-    for (const key of ['love', 'fx', 'snacks', 'focus', 'lights', 'stage']) {
+    for (const key of ['love', 'fx', 'snacks', 'focus', 'weather', 'scenery', 'lights', 'stage']) {
       this[key]?.dispose();
       this[key] = null;
     }

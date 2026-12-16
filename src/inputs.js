@@ -1,3 +1,5 @@
+// All devices feed the same action names into game.js. A press fires once,
+// while state() lets the fight sample held controls on every simulation tick.
 // Keyboard codes below follow this action order. The HUD groups left and right.
 const actions = [
   'left', 'right', 'up', 'down', 'guard', 'modifier', 'light', 'heavy', 'skill', 'special', 'range',
@@ -11,6 +13,7 @@ const normal = {
   ...letters(...arrows),
   ShiftRight: 'modifier',
 };
+// Sharing one keyboard gives each seat its own attack keys and Shift key.
 const split = [
   letters(...wasd, 'Space', 'ShiftLeft', 'F', 'G', 'R', 'T', 'Y'),
   letters(...arrows, 'Enter', 'ShiftRight', 'J', 'K', 'I', 'L', 'O'),
@@ -65,6 +68,8 @@ const matchPad = {
   6: 'modifier',
   7: 'range',
 };
+// Stick clicks leave both thumbs on their normal controls during practice.
+const trainingPad = { ...matchPad, 10: 'demo', 11: 'reset' };
 
 function controllerName(id) {
   if (/x[ -]?box|xinput|045e/i.test(id)) return 'Xbox';
@@ -108,6 +113,7 @@ const heldInputs = ['left', 'right', 'down', 'guard', 'modifier', 'rally'];
 const released = new Set();
 
 export class Inputs {
+  training = false;
   #menu = true;
   #focused = true;
   #keys = new Map();
@@ -145,6 +151,7 @@ export class Inputs {
       event.preventDefault();
       this.#update(event.timeStamp);
     });
+    // A key released in another tab may never send keyup to this window.
     window.addEventListener('blur', () => {
       this.#focused = false;
       this.reset();
@@ -212,6 +219,8 @@ export class Inputs {
 
   #key(code) {
     if (this.menu) return [0, menuKeys[code]];
+    if (this.training && (code === 'KeyT' || code === 'KeyR'))
+      return [0, code === 'KeyT' ? 'demo' : 'reset'];
     if (code === 'KeyN') return [0, 'music'];
     const side = this.#assignment?.indexOf('keyboard') ?? 0;
     if (code === 'Escape' || code === 'KeyC' || code === 'KeyH')
@@ -247,6 +256,8 @@ export class Inputs {
   attachTouch(root) {
     const buttons = [...root.querySelectorAll('[data-action]')];
     const directions = new Set(buttons.filter((b) => ['left', 'down', 'right'].includes(b.dataset.action)));
+    // Each finger owns its own pointer. Two fingers can share a button,
+    // so its highlight stays on until the last one leaves.
     const hold = (touch, button, timeMs) => {
       const old = touch.button;
       if (old === button) return;
@@ -313,6 +324,8 @@ export class Inputs {
   }
 
   #update(timeMs) {
+    // Rebuild the union of all held controls on each side. Releasing the
+    // D-pad while the stick still points left must keep the fighter moving.
     const previous = this.#actions;
     const active = [new Set(), new Set()];
     for (const [side, action] of this.#keys.values()) active[side].add(action);
@@ -324,7 +337,7 @@ export class Inputs {
       }
       const side = this.menu ? 0 : (this.#assignment?.indexOf(id) ?? (id === this.#source(0) ? 0 : -1));
       if (side < 0) continue;
-      const layout = this.menu ? menuPad : matchPad;
+      const layout = this.menu ? menuPad : this.training ? trainingPad : matchPad;
       // One poll can contain a diagonal and its finishing attack. Publish the
       // direction edges first, even when the face button has a lower index.
       if (!this.menu) {
@@ -370,6 +383,8 @@ export class Inputs {
   }
 
   poll() {
+    // Browsers expose a snapshot on each poll. Matching by slot and device
+    // ID lets a replacement pad start fresh even if it reuses a slot.
     const next = new Map();
     for (const pad of connectedPads()) {
       if (!pad || pad.connected === false || !Number.isInteger(pad.index) || pad.index < 0 || pad.index > 3)

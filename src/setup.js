@@ -1,12 +1,12 @@
-import { MAX_HP } from './combat.js';
+import { MAX_HP, ROUND_SECONDS } from './combat.js';
 import { kinds, modeNames, modeFor, presets } from './modes.js';
 
 const descriptions = {
-  solo: `Win two rounds against the CPU. Each round starts at ${MAX_HP} HP.`,
+  solo: `Win two rounds against the CPU. Each round starts with ${MAX_HP} HP and ${ROUND_SECONDS} seconds.`,
   local: 'First to two wins. Share a keyboard, pair two controllers or mix both.',
   watch: 'Watch two CPUs battle. Pick a rematch or let the next fight start.',
   tower: 'Win two rounds per floor. Face Micky at Spring on the sixth floor.',
-  saver: 'Pick the first two pets and arena. Short rounds start with 225 HP and 135 seconds.',
+  saver: 'Pick the first two pets and arena. The CPUs keep playing until you stop.',
 };
 const icons = {
   solo: 'M4 22v-3a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v3 M12 2a4 4 0 1 1 0 8 4 4 0 1 1 0-8',

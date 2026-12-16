@@ -4,7 +4,7 @@ import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
 import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
-import { Battle, modeNames, screensaver, tournament } from './modes.js';
+import { Battle, exitSequence, modeNames, screensaver, tournament } from './modes.js';
 import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
 import { credits } from './credits.js';
@@ -12,7 +12,7 @@ import { setup } from './setup.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
 import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } from './mobile.js';
-import { Match, STEP } from './combat.js';
+import { Match, MAX_HP, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
@@ -64,14 +64,12 @@ let opening = 0,
 const roundBreak = 1.65;
 let between = 0;
 const motions = new Motions();
-const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
-const firstExit = Math.max(0, exits.indexOf(query.get('exit')?.toLowerCase()));
 let pendingLaunch = !!preset.mode;
-let rotation = null, bout = 0, transition = null, pausedPhase;
+let rotation = null, bout = 0, nextExit, transition = null, pausedPhase;
 const saver = () => mode === 'saver';
 const activeRound = () =>
-  ['play', 'intro', 'between'].includes(phase) ||
-  (saver() && ['finish', 'exit', 'drop'].includes(phase));
+  ['play', 'intro', 'between', 'exit', 'drop'].includes(phase) ||
+  (saver() && phase === 'finish');
 const audio = new Soundtrack();
 const sound = (id, n = 0, side, move) => audio.play(id, n, side, move);
 let mode = 'solo',
@@ -671,7 +669,7 @@ function controlList(id) {
   return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
     ${rows.map(row).join('')}
     </tbody></table>
-    <div class="guide-tip"><b>Second Wind</b> At 75 HP or less and at least 75 HP behind, hold Guard + Enhance for 0.25s. Regain 18 HP and deal 15% more damage for 4s. Once per round. Only the stronger bonus applies with a golden fish.</div>
+    <div class="guide-tip"><b>Second Wind</b> At ${Math.floor(MAX_HP / 4)} HP or less and at least ${Math.ceil(MAX_HP / 4)} HP behind, hold Guard + Enhance for 0.25s. Regain 18 HP and deal 15% more damage for 4s. Once per round. Only the stronger bonus applies with a golden fish.</div>
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 function switchGuide(index) {
@@ -1111,7 +1109,11 @@ function markWins() {
 }
 function newRound() {
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
-  return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)], saver: saver() });
+  return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
+}
+// A controller can disconnect or the tab can lose visibility while the next pair loads.
+function pauseIfUnavailable() {
+  if (disconnected() || (!watching() && (turnPhone || document.hidden))) pause();
 }
 function ready() {
   motions.reset();
@@ -1140,27 +1142,35 @@ function ready() {
   acc = 0;
   elapsed = 0;
   sound('ready');
-  if ((turnPhone && !watching()) || disconnected() || (document.hidden && !watching())) pause();
+  pauseIfUnavailable();
   previous = performance.now();
 }
 // Keep the outgoing arena on screen until its replacement has rendered.
 // The drop and exit phases only advance the visuals, never the match clock.
 function startExit() {
-  if (phase === 'paused') resume();
+  exhibition = 0;
+  controls.menu = false;
   controls.reset();
+  motions.reset();
+  $('overlay').hidden = true;
   $('hud').className = 'changing';
   $('round-result').hidden = true;
   banner('');
   flash('', 0);
   between = opening = 0;
-  transition = { kind: exits[(firstExit + bout) % exits.length], u: 0 };
+  transition = { kind: nextExit(), u: 0 };
   phase = 'exit';
+  previous = performance.now();
   audio.setMode('win');
   sound(transition.kind === 'squirrel' ? 'chase' : transition.kind);
+  pauseIfUnavailable();
 }
-function nextPair() {
-  ({ player, enemy, stage } = rotation());
-  bout++;
+function finishExit() {
+  // Other modes have already selected the next opponent and arena.
+  if (saver()) {
+    ({ player, enemy, stage } = rotation());
+    bout++;
+  }
   return start(true);
 }
 async function start(drop = false) {
@@ -1207,7 +1217,7 @@ async function start(drop = false) {
       opening = between = 0;
       previous = performance.now();
       sound('drop');
-      if (turnPhone && !watching()) pause();
+      pauseIfUnavailable();
     } else ready();
   } catch (err) {
     console.error(err);
@@ -1239,6 +1249,7 @@ function launchLink() {
 }
 function launch() {
   if (disconnected()) return settings();
+  nextExit = exitSequence(mode, query.get('exit'));
   rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
   bout = 0;
   if (!tower()) return start();
@@ -1246,7 +1257,7 @@ function launch() {
   run = { floors: tournament(pets, stages, player), stage, enemy };
   showTower();
 }
-function showTower() {
+function showTower(advancing = false) {
   const current = run.floors[floor];
   enemy = current.enemy;
   stage = current.stage;
@@ -1268,7 +1279,7 @@ function showTower() {
     <h2>${final ? 'Final fight' : 'Floor ' + (floor + 1) + ' of ' + run.floors.length}</h2>
     <div class="ladder-list">${list}</div>`,
     [
-      ['Fight ' + pets[enemy].name, start],
+      ['Fight ' + pets[enemy].name, advancing ? startExit : start],
       ['Leave tournament', askLeave],
     ],
   );
@@ -1283,7 +1294,7 @@ function nextArena() {
     player = available[Math.floor(Math.random() * available.length)];
   }
   stage = (stage + 1) % stages.length;
-  start();
+  startExit();
 }
 function stopAuto() {
   if (!exhibition) return;
@@ -1326,7 +1337,7 @@ function result() {
           'Next floor',
           () => {
             floor++;
-            showTower();
+            showTower(true);
           },
         ],
         ['Leave tournament', askLeave],
@@ -1346,7 +1357,7 @@ function result() {
       ['Rematch', start],
       ['Change fighters', backToMenu],
       [
-        mode === 'local' ? 'Next arena' : 'New rival',
+        mode === 'local' ? 'Next arena' : 'Next rival',
         mode === 'local'
           ? () => {
               stage = (stage + 1) % stages.length;
@@ -1411,7 +1422,7 @@ function advance(dt) {
   } else if (phase === 'exit' || phase === 'drop') {
     transition.u = Math.min(1, transition.u + dt / (phase === 'exit' ? 4.4 : 1.45));
     if (transition.u >= 1) {
-      if (phase === 'exit') return nextPair();
+      if (phase === 'exit') return finishExit();
       ready();
     }
   } else if (phase === 'result') {

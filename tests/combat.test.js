@@ -342,12 +342,12 @@ test('a double-tap dashes and both fighters stay inside the arena', () => {
   assert.ok(b.x - a.x > 7.7 && b.x - a.x <= MAX_GAP + 1e-6);
 });
 
-test('each round starts at 300 HP and 180 seconds with the usual 100 meter', () => {
+test('each round starts at 225 HP and 135 seconds with the usual 100 meter', () => {
   for (const [i] of pets.entries()) {
     const match = new Match(i, i, 1);
-    assert.equal(match.remaining, 180);
+    assert.equal(match.remaining, 135);
     for (const p of match.players) {
-      assert.equal(p.hp, 300);
+      assert.equal(p.hp, 225);
       assert.equal(p.maxHp, p.hp);
       assert.equal(p.meter, 100);
     }

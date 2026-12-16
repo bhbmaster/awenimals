@@ -30,20 +30,21 @@ test('only the trailing side can trigger Second Wind, even in a shared mirror ma
     const { match, tick, events } = round();
     const low = match.players[side];
     const leader = match.players[1 - side];
-    low.hp = 76;
+    // A quarter of 225 HP is 56.25, so 56 HP and a 57 HP gap qualify.
+    low.hp = 57;
     leader.hp = MAX_HP;
     tick(windup, hold, hold);
-    low.hp = 75;
-    leader.hp = 149;
+    low.hp = 56;
+    leader.hp = 112;
     tick(windup, hold, hold);
     leader.hp++;
     tick(windup - 1, hold, hold);
     assert.equal(events('rally').length, 0);
     tick(1, hold, hold);
     assert.deepEqual(events('rally'), [{ type: 'rally', side, amount: 18 }]);
-    assert.equal(low.hp, 93);
+    assert.equal(low.hp, 74);
     assert.equal(low.rallyTime, 4);
-    assert.equal(leader.hp, 150);
+    assert.equal(leader.hp, 113);
     assert.equal(leader.rallyTime, 0);
     assert.equal(leader.rallyUsed, false);
   }

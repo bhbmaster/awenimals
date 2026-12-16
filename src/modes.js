@@ -40,6 +40,25 @@ export function presets(kind, devices, options) {
   return [left, otherDevice];
 }
 
+const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
+
+// Screensaver links promise an ordered loop. Other modes draw without
+// replacement so even a full tower climb gets a different exit on every floor.
+export function exitSequence(mode, first, random = Math.random) {
+  if (mode === 'saver') {
+    let index = Math.max(0, exits.indexOf(first?.toLowerCase()));
+    return () => exits[index++ % exits.length];
+  }
+  let remaining = [], previous;
+  return () => {
+    if (!remaining.length) remaining = exits.slice();
+    const choices = remaining.filter((kind) => kind !== previous);
+    previous = choices[Math.floor(random() * choices.length)];
+    remaining.splice(remaining.indexOf(previous), 1);
+    return previous;
+  };
+}
+
 // The chosen opening fight counts towards both rotations. Draw without
 // replacement, keeping the last bout off screen when a new cycle starts.
 export function screensaver(pets, stages, player, enemy, stage, random = Math.random) {

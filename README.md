@@ -58,13 +58,13 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo)
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash.
 
-**Win two rounds to take the battle.** A standard round starts with **300 HP**, a full move meter and **180 seconds**. Screensaver cuts health and the clock by 25% to **225 HP** and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+**Win two rounds to take the battle.** Every mode starts each round with **225 HP**, a full move meter and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
 
 The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. All five modes use this format.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
-**Second Wind.** In a standard round, wait until you have **75 HP or less** and trail by **at least 75 HP**. Plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
+**Second Wind.** Wait until you have **56 HP or less** and trail by **at least 57 HP**. Plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
 
 ![Second Wind surrounds Micky with a golden aura](preview/second-wind.jpg)
 
@@ -74,11 +74,13 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 | Mode | How to play |
 | --- | --- |
-| **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **New rival** changes your opponent and advances to the next arena. |
+| **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **Next rival** changes your opponent and advances to the next arena. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 | **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the cuddle, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
+
+**Changing opponents.** Choose **Next rival** in single player, confirm the next floor’s fight in Tournament or advance to the next CPU matchup. The pets leave in a random animation and the next fighters drop in. You’ll see all seven exits before one repeats if you keep playing. **Rematch** and **Retry floor** go straight to round one.
 
 **Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Look for a squirrel leading both pets on a chase. Other exits feature a flying drumstick, a broom, a giant fan, a tornado, balloons or a trampoline. Choose **Esc → Roster** to stop.
 

@@ -2,7 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pets } from '../src/pets.js';
 import { stages } from '../src/arenas.js';
-import { Battle, tournament, presets, modeFor, modeNames, screensaver } from '../src/modes.js';
+import { Battle, exitSequence, tournament, presets, modeFor, modeNames, screensaver } from '../src/modes.js';
+
+const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
+
+test('new rivals and tower advances get varied exits without repeats across a shuffle boundary', () => {
+  for (const mode of ['solo', 'tower', 'watch']) {
+    for (const roll of [0, 0.43, 0.999]) {
+      const next = exitSequence(mode, 'fan', () => roll);
+      const first = exits.map(() => next());
+      const second = exits.map(() => next());
+      assert.equal(first[0], exits[Math.floor(roll * exits.length)]);
+      assert.deepEqual(new Set(first), new Set(exits));
+      assert.deepEqual(new Set(second), new Set(exits));
+      assert.notEqual(first.at(-1), second[0]);
+    }
+  }
+});
+
+test('Screensaver still honors the first exit link and loops in order', () => {
+  const next = exitSequence('saver', 'SQUIRREL');
+  assert.equal(next(), 'squirrel');
+  assert.deepEqual(exits.map(() => next()), exits);
+  assert.equal(exitSequence('saver', 'unknown')(), 'broom');
+});
 
 test('Tournament visits six distinct stages, ending with Micky at Spring for every selection', () => {
   for (const player of pets.keys()) {

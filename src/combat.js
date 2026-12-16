@@ -6,8 +6,8 @@ import { arts } from './arts.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
 import { canEat, canBeg, updateFood } from './food.js';
-export const MAX_HP = 300;
-export const ROUND_SECONDS = 180;
+export const MAX_HP = 225;
+export const ROUND_SECONDS = 135;
 export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
@@ -134,7 +134,7 @@ function attackTime(m, dt) {
   if (m.age + dt < due || m.age + dt >= due + (spec?.active ?? 0.112)) return Infinity;
   return spec?.shot ? 0 : Math.max(0, due - m.age);
 }
-function player(id, side, maxHp) {
+function player(id, side) {
   return {
     id,
     pet: pets[id],
@@ -151,8 +151,8 @@ function player(id, side, maxHp) {
     vy: 0,
     vx: 0,
     walk: 0,
-    hp: maxHp,
-    maxHp,
+    hp: MAX_HP,
+    maxHp: MAX_HP,
     meter: 100,
     powerBoost: 1,
     powerTime: 0,
@@ -195,9 +195,7 @@ function player(id, side, maxHp) {
 }
 export class Match {
   constructor(p1, p2, level, emit = () => {}, options = {}) {
-    const scale = options.saver ? 0.75 : 1;
-    const hp = Math.round(MAX_HP * scale);
-    this.players = [player(p1, 0, hp), player(p2, 1, hp)];
+    this.players = [player(p1, 0), player(p2, 1)];
     const cpu = options.cpu ?? [false, true];
     this.cpuSides = [!!cpu[0], !!cpu[1]];
     this.random = options.random ?? defaultRandom;
@@ -206,7 +204,7 @@ export class Match {
     this.level = level;
     this.emit = emit;
     this.time = 0;
-    this.deadline = ROUND_SECONDS * scale;
+    this.deadline = ROUND_SECONDS;
     this.remaining = this.deadline;
     this.winner = null;
     this.freeze = 0;

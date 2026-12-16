@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFileSync as read, writeFileSync as save, mkdirSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { pets } from './src/pets.js';
@@ -11,7 +12,7 @@ const program = await build({
   legalComments: 'none',
 });
 const css = ['game', 'hud', 'panels', 'modes', 'credits'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
-let html = read('src/index.html', 'utf8');
+const template = read('src/index.html', 'utf8');
 const fontNames = {
   anton: 'Title',
   'ibm-plex-mono': 'Mono',
@@ -32,14 +33,12 @@ const fonts = readdirSync('fonts')
     );
   })
   .join('');
-const images = Object.fromEntries(
-  readdirSync('art')
-    .filter((f) => f.endsWith('.webp'))
-    .map((f) => [f, 'data:image/webp;base64,' + read('art/' + f).toString('base64')]),
-);
-const models = Object.fromEntries(
-  pets.map(({ id }) => [id, gzipSync(read('models/' + id + '.glb'), { level: 9 }).toString('base64')]),
-);
+const art = readdirSync('art')
+  .filter((f) => f.endsWith('.webp'))
+  .sort()
+  .map((f) => [f, read('art/' + f)]);
+const rigs = pets.map(({ id }) => [id, gzipSync(read('models/' + id + '.glb'), { level: 9 })]);
+const logo = read('brand/awenimals.webp');
 // Short mono WAVs can start on the first gesture. Store the raw 16-bit
 // samples so playback needs no network request or asynchronous codec.
 const voices = Object.fromEntries(
@@ -69,20 +68,45 @@ const licenses = [
   'LICENSE',
   'audio/LICENSE.txt',
   'THREE-LICENSE.txt',
+  'FFLATE-LICENSE.txt',
   ...readdirSync('fonts')
     .filter((f) => f.endsWith('.txt'))
     .map((f) => 'fonts/' + f),
 ]
   .map((f) => read(f, 'utf8'))
   .join('\n');
-const preload = 'window.files=' + JSON.stringify({ images, models, voices }) + ';';
-const js = preload + '\n' + program.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-html = html
+const layout = template
   .replace('__ICON__', () => 'data:image/svg+xml;base64,' + read('brand/kitten.svg').toString('base64'))
-  .replace('__LOGO__', () => 'data:image/webp;base64,' + read('brand/awenimals.webp').toString('base64'))
-  .replace('/*STYLES*/', () => fonts + css)
-  .replace('/*GAME*/', () => js)
+  .replace('/*FONTS*/', () => fonts)
+  .replace('/*STYLES*/', () => css)
   .replace('<!--LICENSES-->', () => '<script type="text/plain" id="licenses">' + licenses + '</script>');
-mkdirSync('dist', { recursive: true });
-save('dist/index.html', html);
-console.log('Built offline game in dist/index.html (' + (html.length / 1048576).toFixed(1) + ' MB)');
+
+function page(path, logoURL, files) {
+  const preload = 'window.files=' + JSON.stringify({ ...files, voices }) + ';\n';
+  const script = (preload + program.outputFiles[0].text).replace(/<\/script/gi, '<\\/script');
+  const html = layout.replace('__LOGO__', () => logoURL).replace('/*GAME*/', () => script);
+  save(path, html);
+  console.log('Built ' + path + ' (' + (Buffer.byteLength(html) / 1048576).toFixed(1) + ' MB)');
+}
+
+// Keep the standalone copy fully playable from a file URL.
+mkdirSync('dist/web/assets', { recursive: true });
+const inlineImage = (bytes) => 'data:image/webp;base64,' + bytes.toString('base64');
+page('dist/index.html', inlineImage(logo), {
+  images: Object.fromEntries(art.map(([name, bytes]) => [name, inlineImage(bytes)])),
+  models: Object.fromEntries(rigs.map(([id, bytes]) => [id, bytes.toString('base64')])),
+});
+
+// Relative paths work both under a Pages project prefix and on a custom domain.
+// Hash the actual payload so an updated model never reuses a stale cached URL.
+function asset(name, bytes) {
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  const filename = name.replace(/\.(webp|bin)$/, '.' + hash + '.$1');
+  save('dist/web/assets/' + filename, bytes);
+  return 'assets/' + encodeURIComponent(filename);
+}
+
+page('dist/web/index.html', asset('awenimals.webp', logo), {
+  images: Object.fromEntries(art.map(([name, bytes]) => [name, asset(name, bytes)])),
+  modelURLs: Object.fromEntries(rigs.map(([id, bytes]) => [id, asset(id + '.bin', bytes)])),
+});

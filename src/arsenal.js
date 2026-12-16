@@ -348,7 +348,7 @@ const styles = {
 
 // Give each custom pet an independent shot and a pose every rig already has.
 export const arsenal = pets.map(({ id }) =>
-  Object.hasOwn(styles, id)
+  Object.prototype.hasOwnProperty.call(styles, id)
     ? styles[id]
     : {
         upper: 'Uppercut',

@@ -2,7 +2,7 @@
 // attack actions, independent of which keyboard or pad is bound to the seat.
 const buttons = { J: 'light', K: 'heavy', I: 'skill', L: 'special', O: 'range' };
 function motion(slot) {
-  return { slot, dirs: slot.slice(0, -1), button: buttons[slot.at(-1)] };
+  return { slot, dirs: slot.slice(0, -1), button: buttons[slot[slot.length - 1]] };
 }
 export const motions = [
   ...['DFJ', 'DFK', 'DBJ', 'DBK', 'BFI', 'FDFK', 'BDFL', 'BDFO'].map(motion),
@@ -27,7 +27,7 @@ export class Motions {
   press(action, side, facing, time, heldDown = false, modifier = false) {
     const raw = { action, modifier, down: heldDown };
     const history = this.#history[side];
-    const last = history.at(-1);
+    const last = history[history.length - 1];
     if (
       last &&
       (last.facing !== facing || time < last.time || time - last.time > motionWindows.step + epsilon)
@@ -53,7 +53,7 @@ export class Motions {
     const dirs = sequence.map((edge) => edge.dir).join('');
     for (const move of priority) {
       if (move.button !== action || !dirs.endsWith(move.dirs)) continue;
-      if (time - sequence.at(-move.dirs.length).time > motionWindows.total + epsilon) continue;
+      if (time - sequence[sequence.length - move.dirs.length].time > motionWindows.total + epsilon) continue;
       if (move.slot) return { action: 'motion:' + move.slot, modifier: false, down: false };
       return { action, modifier: false, down: true, label: move.label };
     }

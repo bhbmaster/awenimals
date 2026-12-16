@@ -121,6 +121,30 @@
   font: normal min(8vw, 10vh)/1 Title;
   text-transform: uppercase;
 }
+#overlay.loading [role=status] {
+  text-align: center;
+}
+#overlay.loading span {
+  display: block;
+  padding: 1.2em 0 0.75em;
+  color: var(--paper);
+  font: 600 clamp(12px, 2.2vh, 20px)/1 Mono, monospace;
+  letter-spacing: 0.08em;
+}
+#overlay.loading [role=status]::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(to right, var(--line) 30%, var(--gold) 30% 70%, var(--line) 70%) 0 / 240% 100%;
+  animation: loading 1.15s ease-in-out alternate infinite;
+}
+@keyframes loading {
+  to { background-position: 100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #overlay.loading [role=status]::after { animation: none; }
+}
 #overlay.result {
   background: transparent;
   align-items: end;
@@ -815,4 +839,39 @@
     gap: 0.18em;
     font-size: clamp(10px, 5dvh, 12px);
   }
+}
+
+#overlay.graphics .setup-title {
+  padding: 0;
+  border: 0;
+}
+.graphics .setup-title button {
+  font: 1.8em/1 Body, sans-serif;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--paper);
+  background: var(--metal);
+}
+#overlay.graphics .choices button {
+  min-height: 48px;
+}
+.graphics .choices button span {
+  font: 600 0.74em/1.1 Body, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  margin-left: auto;
+  max-width: 54%;
+}
+.graphics .choices button::after {
+  display: none;
+}
+.graphics .choices button[aria-pressed=true]::before {
+  content: '✓';
+  font-size: 0.88em;
+}
+@media (max-height: 350px) {
+  #overlay.paused .panel, #overlay.graphics .panel { padding: 0.56em 0.9em; max-height: 96vh; }
+  #overlay.paused .choices, #overlay.graphics .choices { margin-top: 0.5em; }
+  #overlay.paused .choices button { min-height: 36px; }
+  #overlay.paused .panel small { margin-bottom: 0.15em; }
 }

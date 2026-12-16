@@ -896,7 +896,7 @@ export function dress(model, id) {
     earCopies = new Map();
   model.updateMatrixWorld(true);
   model.traverse((o) => {
-    if (!o.isMesh || !Object.hasOwn(finish, kindOf(o)) || !o.geometry.index) return;
+    if (!o.isMesh || !Object.prototype.hasOwnProperty.call(finish, kindOf(o)) || !o.geometry.index) return;
     const attrs = o.geometry.attributes;
     if (!attrs.normal || !attrs.position) return;
     // Isolate the ears from the eye/neck shader. Only the paler ones can

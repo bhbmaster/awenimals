@@ -81,9 +81,7 @@ function samplePlayer(pack = voices) {
   return { s, starts };
 }
 
-test('autoplay resumes on the first click, touch or key with no backlog of hits', async (t) => {
-  const win = new EventTarget();
-  const globals = { AudioContext: class {}, window: win };
+function installGlobals(t, globals) {
   for (const [name, value] of Object.entries(globals)) {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -92,6 +90,11 @@ test('autoplay resumes on the first click, touch or key with no backlog of hits'
       else delete globalThis[name];
     });
   }
+}
+
+test('autoplay resumes on the first click, touch or key with no backlog of hits', async (t) => {
+  const win = new EventTarget();
+  installGlobals(t, { AudioContext: class {}, window: win });
   for (const type of ['click', 'pointerdown', 'touchend', 'keydown']) {
     const { s, starts } = samplePlayer();
     let attempts = 0,
@@ -114,6 +117,127 @@ test('autoplay resumes on the first click, touch or key with no backlog of hits'
     s.play('select', 0);
     assert.equal(starts.length, 1);
   }
+});
+
+test('a hidden tab stops polling and a touch can resume an already unlocked interrupted context', async (t) => {
+  const win = new EventTarget();
+  const doc = new EventTarget();
+  const timers = new Set();
+  class Context extends EventTarget {
+    state = 'running';
+    currentTime = 0;
+    createGain = samplePlayer().s.ctx.createGain;
+    async resume() {
+      this.state = 'running';
+      this.dispatchEvent(new Event('statechange'));
+    }
+  }
+  installGlobals(t, {
+    AudioContext: Context,
+    window: win,
+    document: doc,
+    setInterval(fn) {
+      timers.add(fn);
+      return fn;
+    },
+    clearInterval(fn) {
+      timers.delete(fn);
+    },
+  });
+  const s = new Soundtrack({});
+  s._createGraph = (c) => {
+    s.master = c.createGain();
+  };
+  s._note = () => {};
+  s.startBattle(1);
+  s.unlock();
+  assert.equal(timers.size, 1);
+  const tick = s.fightTick;
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(timers.size, 0);
+  s.ctx.currentTime += 120;
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(timers.size, 1);
+  assert.ok(s.fightTick > tick && s.fightTick <= tick + 2);
+  s.ctx.state = 'interrupted';
+  s.ctx.dispatchEvent(new Event('statechange'));
+  assert.equal(timers.size, 0);
+  s.setMode('pause');
+  win.dispatchEvent(new Event('touchend'));
+  s.setMode('fight');
+  await Promise.resolve();
+  assert.equal(s.ctx.state, 'running');
+  assert.equal(s.gesture, null);
+  assert.equal(timers.size, 1);
+  s.setMuted(true);
+  assert.equal(timers.size, 0);
+});
+
+test('unsupported custom waves use triangles and music reuses panners on the same bus', (t) => {
+  let pans = 0;
+  const param = { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
+  const node = () => ({
+    connect: (to) => to,
+    gain: param,
+    pan: {},
+    frequency: {},
+    start() {},
+    stop() {},
+  });
+  class Context {
+    state = 'running';
+    createDynamicsCompressor = () => ({
+      ...node(),
+      threshold: {},
+      knee: {},
+      ratio: {},
+      attack: {},
+      release: {},
+    });
+    createGain = node;
+    createBuffer = () => ({ getChannelData: () => new Float32Array(16) });
+    createPeriodicWave() {
+      throw new Error('unsupported');
+    }
+    createOscillator = node;
+    createStereoPanner() {
+      pans++;
+      return node();
+    }
+  }
+  installGlobals(t, { AudioContext: Context });
+  const s = new Soundtrack({});
+  s._score = () => {};
+  s.unlock();
+  s.music = node();
+  const play = (bus, pan) => s._note(bus, 0, 'keys', 440, 0.2, 0.07, 0.01, pan);
+  assert.equal(play(s.music, 0.25).type, 'triangle');
+  play(s.music, 0.25);
+  assert.equal(pans, 1);
+  play(s.music, -0.25);
+  play(s.master, 0.25);
+  assert.equal(pans, 3);
+});
+
+test('a failed audio graph leaves the round playable and does not allocate a context on every tap', (t) => {
+  let attempts = 0;
+  class Context {
+    createDynamicsCompressor() {
+      attempts++;
+      throw new Error('unsupported');
+    }
+  }
+  installGlobals(t, { AudioContext: Context });
+  const s = new Soundtrack({});
+  s.unlock();
+  s.startBattle(0);
+  s.play('ready');
+  s.unlock();
+  s.setMode('pause');
+  assert.equal(s.ctx, null);
+  assert.equal(attempts, 1);
 });
 
 test('Barkleigh answers with her own double bark and times her two yaps to their hits', () => {

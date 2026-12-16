@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { preventPlayZoom, screenMode } from '../src/mobile.js';
+import { preventPlayZoom, screenMode, sidewaysCSS, viewport, watchViewport } from '../src/mobile.js';
 
 test('phones keep touch controls when rotated or paired with a mouse', () => {
   const screen = { width: 390, height: 844 };
@@ -88,4 +88,41 @@ test('rapid taps prevent zoom on the touch pad without swallowing pointer releas
   assert.equal(fire('dblclick'), false);
   overlay.hidden = false;
   assert.equal(tap(800), false);
+});
+
+test('CSS size wins when iOS inner dimensions lag a turn', () => {
+  const win = {
+    innerWidth: 390, innerHeight: 844,
+    document: { documentElement: { clientWidth: 844, clientHeight: 390 } },
+  };
+  assert.deepEqual(viewport(win), { width: 844, height: 390 });
+});
+
+test('manual rotation swaps media queries, viewport units and notch insets only', () => {
+  const css = '@media (orientation: landscape) and (max-height: 510px) and (max-aspect-ratio: 8/5)' +
+    '{.board{height: 8dvh; width: 15vw; padding: env(safe-area-inset-left); gap: 2cqw}}';
+  assert.equal(sidewaysCSS(css),
+    '@media (orientation: portrait) and (max-width: 510px) and (min-aspect-ratio: 5/8)' +
+    '{.board{height: 8dvw; width: 15vh; padding: env(safe-area-inset-top); gap: 2cqw}}');
+});
+
+test('orientation, viewport and wake events coalesce, then recheck after layout settles', () => {
+  const media = new EventTarget(), timers = new Map(), frames = [];
+  const win = Object.assign(new EventTarget(), {
+    visualViewport: new EventTarget(), document: new EventTarget(), matchMedia: () => media,
+    requestAnimationFrame: fn => frames.push(fn),
+    setTimeout: (fn, ms) => { timers.set(ms, fn); return ms; },
+    clearTimeout: id => timers.delete(id),
+  });
+  let calls = 0;
+  watchViewport(() => calls++, win);
+  win.visualViewport.dispatchEvent(new Event('resize'));
+  media.dispatchEvent(new Event('change'));
+  win.dispatchEvent(new Event('orientationchange'));
+  win.dispatchEvent(new Event('pageshow'));
+  assert.equal(frames.length, 1);
+  frames[0]();
+  assert.equal(calls, 1);
+  for (const fn of timers.values()) fn();
+  assert.equal(calls, 3);
 });

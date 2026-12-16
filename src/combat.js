@@ -239,7 +239,7 @@ export class Match {
       return;
     }
     const slot = typeof action === 'string' && action.startsWith('motion:') ? action.slice(7) : null;
-    const art = slot && Object.hasOwn(arts[p.id], slot) ? arts[p.id][slot] : null;
+    const art = slot && Object.prototype.hasOwnProperty.call(arts[p.id], slot) ? arts[p.id][slot] : null;
     if (art || action === 'up' || ['light', 'heavy', 'skill', 'special', 'range'].includes(action)) {
       if (p.queue.length < 4)
         p.queue.push({ action, modifier, down, art, expires: this.time + 0.33 + 0.12 * p.queue.length });

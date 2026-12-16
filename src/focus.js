@@ -31,8 +31,8 @@ const fragmentShader = `
       mat2 turn=mat2(-.737369,.67549,-.67549,-.737369);
       vec3 sum=image;
       float weight=1.;
-      for(int i=0;i<16;i++){
-        vec2 q=uv+aperture*direction*radius*sqrt((float(i)+.61)/16.);
+      for(int i=0;i<LENS_TAPS;i++){
+        vec2 q=uv+aperture*direction*radius*sqrt((float(i)+.61)/float(LENS_TAPS));
         vec3 tap=texture2D(plate,q).rgb;
         float accent=1.+.69*max(max(tap.r,tap.g),tap.b);
         sum+=tap*accent;
@@ -46,12 +46,25 @@ const fragmentShader = `
   }`;
 
 export class Focus {
-  constructor(renderer, scene, camera) {
+  constructor(renderer, scene, camera, quality = 'max') {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     this.size = new T.Vector2();
     this.hidden = [];
+    this.hide = (o) => {
+      if (o.isMesh || o.isLine || o.isPoints || o.isSprite) this.hidden.push(o);
+    };
+    this.setQuality(quality);
+  }
+
+  setQuality(quality) {
+    if (quality !== 'low' && quality !== 'medium') quality = 'max';
+    if (quality === this.quality) return;
+    this.dispose();
+    this.quality = quality;
+    // Low draws the stage and fighters together, with no offscreen attachments.
+    if (quality === 'low') return;
     this.target = new T.WebGLRenderTarget(1, 1, {
       depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
       colorSpace: T.SRGBColorSpace,
@@ -67,6 +80,7 @@ export class Focus {
     this.blit = new T.Mesh(
       new T.PlaneGeometry(2, 2),
       new T.ShaderMaterial({
+        defines: { LENS_TAPS: quality === 'medium' ? 5 : 16 },
         uniforms: this.uniforms,
         vertexShader,
         fragmentShader,
@@ -78,14 +92,11 @@ export class Focus {
     );
     this.blit.frustumCulled = false;
     this.blit.layers.enableAll();
-    this.hide = (o) => {
-      if (o.isMesh || o.isLine || o.isPoints || o.isSprite) this.hidden.push(o);
-    };
   }
 
   render(amount = 1) {
     const { renderer, scene, camera, target, hidden, uniforms } = this;
-    const arena = scene.children.find((o) => stageNames.has(o.name));
+    const arena = target && scene.children.find((o) => stageNames.has(o.name));
     if (!arena?.visible || amount <= 0 || renderer.getRenderTarget()) {
       renderer.render(scene, camera);
       return;
@@ -95,7 +106,9 @@ export class Focus {
     const { x: w, y: h } = this.size;
     if (w <= 0 || h <= 0) return;
     // Maximize GPU time spent drawing the pets instead of far scenery.
-    const scale = Math.min(0.86, 1360 / w, 840 / h);
+    const scale = this.quality === 'medium'
+      ? Math.min(0.68, 960 / w, 540 / h)
+      : Math.min(0.86, 1360 / w, 840 / h);
     target.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
     const radius = 0.0094 * Math.min(amount, 1);
     uniforms.aperture.value.set((radius * h) / w, radius);
@@ -131,8 +144,9 @@ export class Focus {
   }
 
   dispose() {
-    this.target.dispose();
-    this.blit.geometry.dispose();
-    this.blit.material.dispose();
+    this.target?.dispose();
+    this.blit?.geometry.dispose();
+    this.blit?.material.dispose();
+    this.target = this.blit = this.uniforms = this.quality = null;
   }
 }

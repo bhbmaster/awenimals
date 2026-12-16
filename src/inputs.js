@@ -103,6 +103,9 @@ function readPad(pad, previous) {
   return { id: pad.id, name: previous?.name ?? controllerName(pad.id), buttons, blocked };
 }
 
+const heldInputs = ['left', 'right', 'down', 'guard', 'modifier', 'rally'];
+const released = new Set();
+
 export class Inputs {
   #menu = true;
   #focused = true;
@@ -110,6 +113,7 @@ export class Inputs {
   #touches = new Map();
   #pads = new Map();
   #actions = [new Set(), new Set()];
+  #history = [[], []];
   // Until a selection is made the keyboard and first pad both work for P1.
   #assignment = null;
 
@@ -133,12 +137,12 @@ export class Inputs {
       event.preventDefault();
       if (!this.#focused || event.repeat || this.#keys.has(code)) return;
       this.#keys.set(code, [side, action]);
-      this.#update();
+      this.#update(event.timeStamp);
     });
     window.addEventListener('keyup', (event) => {
       if (!this.#keys.delete(event.code)) return;
       event.preventDefault();
-      this.#update();
+      this.#update(event.timeStamp);
     });
     window.addEventListener('blur', () => {
       this.#focused = false;
@@ -219,27 +223,36 @@ export class Inputs {
     return this.#actions[side].has(action);
   }
 
-  state(side = 0) {
-    const held = (action) => this.held(action, side);
+  // A slow frame can span both edges of a parry. Sample each fixed tick on
+  // the performance.now() clock, leaving untimed UI reads instantaneous.
+  state(side = 0, timeMs) {
+    let actions = this.#actions[side];
+    if (timeMs !== undefined) {
+      const history = this.#history[side];
+      let index = history.length - 1;
+      while (index >= 0 && history[index].time > timeMs) index--;
+      actions = history[index]?.actions ?? released;
+    }
     return {
-      axis: +held('right') - held('left'),
-      down: held('down'),
-      guard: held('guard') || held('rally'),
-      modifier: held('modifier') || held('rally'),
-      special: held('special'),
+      axis: +actions.has('right') - actions.has('left'),
+      down: actions.has('down'),
+      guard: actions.has('guard') || actions.has('rally'),
+      modifier: actions.has('modifier') || actions.has('rally'),
+      // The attack queue receives presses immediately, including a charged Honk.
+      special: this.held('special', side),
     };
   }
 
   attachTouch(root) {
     const buttons = [...root.querySelectorAll('[data-action]')];
     const directions = new Set(buttons.filter((b) => ['left', 'down', 'right'].includes(b.dataset.action)));
-    const hold = (touch, button) => {
+    const hold = (touch, button, timeMs) => {
       const old = touch.button;
       if (old === button) return;
       touch.button = button;
       if (old && ![...this.#touches.values()].some((t) => t.button === old)) old.classList.remove('pressed');
       button?.classList.add('pressed');
-      this.#update();
+      this.#update(timeMs);
     };
     for (const button of buttons) {
       button.onpointerdown = (event) => {
@@ -250,23 +263,32 @@ export class Inputs {
         button.setPointerCapture(event.pointerId);
         const touch = { origin: button, button: null, side };
         this.#touches.set(event.pointerId, touch);
-        hold(touch, button);
+        hold(touch, button, event.timeStamp);
       };
       // Capture stays on the original key. Only the direction follows the thumb.
       if (directions.has(button)) {
         button.onpointermove = (event) => {
           const touch = this.#touches.get(event.pointerId);
           if (touch?.origin !== button) return;
-          const hit = root.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+          // CSS rotation is already applied to viewport hit testing and bounds.
+          // Keep these in pointer coordinates even in manual sideways mode.
+          const { clientX: x, clientY: y } = event;
+          const hit = root.ownerDocument.elementFromPoint(x, y);
           const next = hit?.closest('[data-action]');
-          hold(touch, directions.has(next) ? next : null);
+          // The pressed style moves the key 2px. Keep a stationary thumb on
+          // that edge from releasing and re-pressing the key (a false dash).
+          if (!next && touch.button) {
+            const box = touch.button.getBoundingClientRect();
+            if (x >= box.left - 2 && x <= box.right + 2 && y >= box.top - 2 && y <= box.bottom + 2) return;
+          }
+          hold(touch, directions.has(next) ? next : null, event.timeStamp);
         };
       }
       const release = (event) => {
         const touch = this.#touches.get(event.pointerId);
         if (touch?.origin !== button) return;
         this.#touches.delete(event.pointerId);
-        hold(touch, null);
+        hold(touch, null, event.timeStamp);
       };
       button.onpointerup = button.onpointercancel = button.onlostpointercapture = release;
     }
@@ -284,11 +306,12 @@ export class Inputs {
     this.#keys.clear();
     this.#clearTouches();
     this.#actions = [new Set(), new Set()];
+    this.#history = [[], []];
     // A held confirm must be released before it can become a jump.
     for (const pad of this.#pads.values()) pad.blocked = new Set(pad.buttons);
   }
 
-  #update() {
+  #update(timeMs) {
     const previous = this.#actions;
     const active = [new Set(), new Set()];
     for (const [side, action] of this.#keys.values()) active[side].add(action);
@@ -324,6 +347,19 @@ export class Inputs {
     // Publish both sets before callbacks so simultaneous modifiers work. A
     // callback can change menus and cancel the remaining edges on either side.
     this.#actions = active;
+    if (!this.menu) {
+      // Old WebKit timestamps use epoch milliseconds. Both pads share one poll time.
+      if (timeMs > 1e12) timeMs -= performance.timeOrigin;
+      for (const side of [0, 1]) {
+        if (!heldInputs.some((key) => active[side].has(key) !== previous[side].has(key))) continue;
+        if (!Number.isFinite(timeMs)) timeMs = performance.now();
+        const history = this.#history[side];
+        const time = Math.max(history[history.length - 1]?.time ?? 0, timeMs);
+        // Sets are replaced on every update. Retain only a bounded list of changes.
+        history.push({ time, actions: active[side] });
+        if (history.length > 64) history.shift();
+      }
+    }
     for (const side of [0, 1]) {
       for (const action of active[side]) {
         if (this.#actions !== active) return;

@@ -1,3 +1,4 @@
+import { loadGraphics, saveGraphics, presets } from './graphics.js';
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
@@ -10,7 +11,7 @@ import { credits } from './credits.js';
 import { setup } from './setup.js';
 import { arsenal, beam } from './arsenal.js';
 import { canRally, RALLY_HOLD } from './comeback.js';
-import { preventPlayZoom, screenMode } from './mobile.js';
+import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } from './mobile.js';
 import { Match, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
@@ -197,10 +198,30 @@ function soundIcon() {
   $('sound').title = muted ? 'Turn on sound' : 'Mute sound';
 }
 const coarse = matchMedia('(pointer: coarse)');
+let graphics = loadGraphics();
+const layoutStyle = $('layout');
+const normalCSS = layoutStyle.textContent;
+let rotatedCSS, manual = false, board = viewport();
 let useTouch = false,
   turnPhone = false;
 function syncScreen() {
-  const view = screenMode(innerWidth, innerHeight, coarse.matches, navigator.maxTouchPoints, screen);
+  const { width, height } = viewport();
+  const view = screenMode(width, height, coarse.matches, navigator.maxTouchPoints, screen);
+  if (!view.rotate) manual = false;
+  const sideways = manual && view.rotate;
+  if (!!board.sideways !== sideways) {
+    document.documentElement.classList.toggle('sideways', sideways);
+    if (sideways) rotatedCSS ??= sidewaysCSS(normalCSS);
+    layoutStyle.textContent = sideways ? rotatedCSS : normalCSS;
+    controls.reset();
+    motions.reset();
+  }
+  board = sideways ? { width: height, height: width, sideways } : { width, height, sideways };
+  if (sideways) {
+    document.body.style.setProperty('--board-width', height + 'px');
+    document.body.style.setProperty('--board-height', width + 'px');
+  }
+  world?.setView(board);
   document.documentElement.classList.toggle('phone', view.phone);
   document.documentElement.classList.toggle('touch', view.touch);
   if (useTouch !== view.touch) {
@@ -208,11 +229,14 @@ function syncScreen() {
     hints();
     panel?.refresh?.();
   }
-  if (turnPhone === view.rotate) return;
-  turnPhone = view.rotate;
+  const blocked = view.rotate && !sideways;
+  if (turnPhone === blocked) return;
+  turnPhone = blocked;
+  previous = performance.now();
+  motions.reset();
   controls.reset();
   if (turnPhone) {
-    if (activeRound()) pause();
+    if (activeRound() && !watching()) pause();
     const faces = $('turn').querySelectorAll('.handset i');
     faces[0].style.cssText = photo(player);
     faces[1].style.cssText = photo(tower() ? boss : enemy);
@@ -731,7 +755,7 @@ function showCredits() {
 function backToMenu() {
   rotation = transition = null;
   motions.reset();
-  world?.clear();
+  world?.rest();
   if (run) {
     enemy = run.enemy;
     stage = run.stage;
@@ -751,11 +775,56 @@ function backToMenu() {
   hints();
   paint();
 }
+function graphicsLabel() {
+  const button = $('graphics');
+  button.innerHTML = svg('<rect x="2" y="4" width="20" height="14" rx="1"/><path d="M8 21h8M12 18v3M6 14v-2m4 2V9m4 5v-4m4 4V7"/>') +
+    '<span>Graphics</span><strong>' + graphics.name + '</strong>';
+  button.title = 'Graphics · ' + graphics.name + ' (G)';
+}
+let closeGraphics;
+function showGraphics() {
+  const paused = phase === 'paused';
+  if (!paused && phase !== 'select') return;
+  closeGraphics = () => {
+    if (paused) {
+      // Keep the exact round/transition that was paused.
+      pauseMenu();
+      highlight(choosing.findIndex(([name]) => name.startsWith('Graphics')));
+    } else {
+      phase = 'select';
+      $('overlay').hidden = true;
+      controls.reset();
+      $('graphics').focus({ preventScroll: true });
+    }
+  };
+  const choices = presets.map((preset) => [preset.name, () => {
+    graphics = preset;
+    saveGraphics(preset);
+    world?.setQuality(preset);
+    graphicsLabel();
+    closeGraphics();
+  }]);
+  dialog('graphics', '<div class="setup-title"><h2>Graphics</h2><button aria-label="Close">×</button></div>',
+    choices, presets.indexOf(graphics));
+  const panel = $('overlay').querySelector('.panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Graphics');
+  panel.querySelector('.setup-title button').onclick = closeGraphics;
+  $('overlay').querySelectorAll('.choices button').forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(graphics === presets[i]));
+    const hint = document.createElement('span');
+    hint.textContent = presets[i].detail;
+    button.append(hint);
+  });
+}
 function pause() {
   if (!activeRound() && phase !== 'moves') return;
   if (phase !== 'moves') pausedPhase = phase;
   motions.reset();
   audio.setMode('pause');
+  pauseMenu();
+}
+function pauseMenu() {
   const actions = [
     [disconnected() ? 'Reconnect controller' : 'Resume', resume],
     ...(mode === 'local'
@@ -780,6 +849,7 @@ function pause() {
         $('overlay').querySelector('.choices .active').textContent = audio.musicLabel;
       },
     ],
+    ['Graphics  ' + graphics.name, showGraphics],
     saver() && !transition ? ['Next matchup', startExit] : ['Restart battle', start],
     run ? ['Leave tournament', askLeave] : ['Roster', backToMenu],
   ];
@@ -843,7 +913,7 @@ function press(a, i = 0) {
     if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
     if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
   } else if (phase === 'arenas') {
-    const cols = innerWidth <= innerHeight ? 2 : 4;
+    const cols = board.width <= board.height ? 2 : 4;
     if (a === 'confirm') return choosing[cursor][1]();
     if (['pause', 'back', 'help'].includes(a)) return closeArenas();
     const step = { up: -cols, down: cols, left: -1, right: 1, stageNext: 1, stagePrev: -1 }[a];
@@ -853,6 +923,7 @@ function press(a, i = 0) {
     if (a === 'right' || a === 'down') highlight(cursor + 1);
     if (a === 'confirm') return choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
+      if (phase === 'graphics') return closeGraphics();
       if (phase === 'paused') {
         const keyboard = devices.indexOf('keyboard');
         return a === 'help' ? help(true, 0, keyboard >= 0 ? keyboard : primary()) : resume();
@@ -971,7 +1042,8 @@ function banner(msg) {
 function hud() {
   const seat = hintSeat();
   if (held('modifier', seat) !== enhanced || groundedLow(seat) !== crouching) battleHints();
-  $('clock').textContent = String(Math.ceil(match.remaining)).padStart(2, '0');
+  const seconds = String(Math.ceil(match.remaining)).padStart(2, '0');
+  if ($('clock').textContent !== seconds) $('clock').textContent = seconds;
   match.players.forEach((p, i) => {
     const bar = $('bars').children[i];
     const health = bar.querySelector('.gauge');
@@ -979,7 +1051,11 @@ function hud() {
       health.firstElementChild.style.width = (100 * p.hp) / p.maxHp + '%';
       health.setAttribute('aria-valuenow', p.hp);
     }
-    bar.querySelector('.energy div').style.width = p.meter + '%';
+    const energy = bar.querySelector('.energy div');
+    const width = Math.round(p.meter * 100) / 100 + '%';
+    if (energy.style.width !== width) {
+      energy.style.width = width;
+    }
     bar.querySelector('.energy').classList.toggle('ready', p.meter >= 99.99);
     const enhanced = held('modifier', i);
     const low = groundedLow(i) && !enhanced && moves[p.id].lowSpecial;
@@ -1007,7 +1083,7 @@ function hud() {
     }
     if (i === touchSeat()) {
       const wind = $('wind');
-      wind.hidden = !ready;
+      if (wind.hidden === ready) wind.hidden = !ready;
       if (ready) wind.style.setProperty('--charge', (100 * p.rallyCharge) / RALLY_HOLD + '%');
     }
     bar.classList.toggle('wind', ready || p.rallyTime > 0);
@@ -1015,7 +1091,7 @@ function hud() {
     const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
     const power = bar.querySelector('.power');
     const text =
-      ready || innerWidth < 366 || (innerWidth <= 550 && p.meter >= 99.99)
+      ready || board.width < 366 || (board.width <= 550 && p.meter >= 99.99)
         ? label
         : label + '  •  ' + amount;
     if (power.textContent !== text) power.textContent = text;
@@ -1064,7 +1140,7 @@ function ready() {
   acc = 0;
   elapsed = 0;
   sound('ready');
-  if (turnPhone || disconnected() || (document.hidden && !saver())) pause();
+  if ((turnPhone && !watching()) || disconnected() || (document.hidden && !watching())) pause();
   previous = performance.now();
 }
 // Keep the outgoing arena on screen until its replacement has rendered.
@@ -1097,17 +1173,22 @@ async function start(drop = false) {
   }
   exhibition = 0;
   $('overlay').className = 'loading';
-  $('overlay').textContent = stages[stage].name;
+  $('overlay').innerHTML =
+    '<div role="status">' + stages[stage].name + '<span>Loading fighters</span></div>';
   $('overlay').hidden = drop;
+  // Leave a quick changeover uninterrupted. On slower connections make it
+  // clear the next pair is loading rather than leaving an empty arena.
+  const reveal = drop ? setTimeout(() => { $('overlay').hidden = false; }, 900) : null;
   transition = drop ? { kind: 'drop', u: 0 } : null;
   phase = 'loading';
   controls.menu = false;
   controls.reset();
-  audio.unlock();
-  audio.startBattle(stage);
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   try {
-    world ??= new World($('world'));
+    audio.unlock();
+    audio.startBattle(stage);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    world ??= new World($('world'), graphics);
+    world.setView(board);
     battle = new Battle();
     match = newRound();
     $('world').hidden = false;
@@ -1126,15 +1207,18 @@ async function start(drop = false) {
       opening = between = 0;
       previous = performance.now();
       sound('drop');
-      if (turnPhone) pause();
+      if (turnPhone && !watching()) pause();
     } else ready();
   } catch (err) {
     console.error(err);
-    dialog(
-      'error',
-      '<h2>Couldn’t open the arena</h2><p>Try the latest Chrome or Safari with WebGL 2 enabled.</p>',
-      [['Back', backToMenu]],
-    );
+    world?.rest();
+    const advice = files.modelURLs && !/webgl/i.test(err?.message)
+      ? 'Check your connection and retry loading the fighters.'
+      : 'Try a lower graphics setting or a browser with WebGL 2.';
+    dialog('error', '<h2>Couldn’t open the arena</h2><p>' + advice + '</p>',
+      [['Retry', () => start(drop)], ['Back to roster', backToMenu]]);
+  } finally {
+    clearTimeout(reveal);
   }
 }
 
@@ -1297,10 +1381,11 @@ function advance(dt) {
     elapsed += dt;
     if (elapsed > 0.42) banner('');
     acc += dt;
-    const input = controls.state(0),
-      second = controls.state(1);
+    const now = performance.now();
     while (acc >= STEP && phase === 'play') {
-      match.step(input, STEP, second);
+      // Sample both seats at the same tick boundary during slow frames.
+      const tick = now - (acc - STEP) * 1000;
+      match.step(controls.state(0, tick), STEP, controls.state(1, tick));
       acc -= STEP;
     }
     hud();
@@ -1350,7 +1435,7 @@ function advance(dt) {
   );
 }
 function frame(now) {
-  const dt = Math.min(0.065, Math.max(0, (now - previous) * 0.001));
+  const dt = Math.min(0.25, Math.max(0, (now - previous) * 0.001));
   previous = now;
   controls.poll();
   if (!turnPhone && !document.hidden && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
@@ -1361,6 +1446,13 @@ $('cpu').onclick = () => toggle(1);
 $('prev').onclick = () => changeStage(-1);
 $('next').onclick = () => changeStage(1);
 $('location').onclick = browseArenas;
+graphicsLabel();
+$('graphics').onclick = showGraphics;
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyG' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || turnPhone) return;
+  if (phase === 'graphics') closeGraphics();
+  else if (phase === 'select' || phase === 'paused') showGraphics();
+});
 $('help').onclick = () => help();
 $('credits').onclick = showCredits;
 $('fight').onclick = launch;
@@ -1434,14 +1526,19 @@ controls.attachTouch($('touch'));
 preventPlayZoom();
 $('turn').querySelector('.brand').append($('menu').querySelector('.logo').cloneNode(true));
 coarse.addEventListener('change', syncScreen);
-window.addEventListener('resize', syncScreen);
+$('rotate-play').onclick = () => {
+  manual = true;
+  syncScreen();
+};
+watchViewport(syncScreen);
 syncScreen();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {
-  if (activeRound() && !saver()) pause();
+  if (activeRound() && !watching()) pause();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && activeRound() && !saver()) pause();
+  previous = performance.now();
+  if (document.hidden && activeRound() && !watching()) pause();
 });
 hints();
 soundIcon();

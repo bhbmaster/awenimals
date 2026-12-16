@@ -594,16 +594,24 @@ test('touch follows the human side, preserves multiple contacts and clears every
   assert.equal(controls.held('skill', 1), false);
 });
 
-function touchRig(controls) {
+function touchRig(controls, sideways = false) {
   const keys = ['left', 'down', 'right', 'guard', 'modifier', 'skill', 'special', 'up', 'flip', 'range'];
   const buttons = {};
   const captures = new Map();
+  // A +90° CSS turn in a 390×844 portrait viewport. The movement row
+  // runs down the physical screen and the pressed offset points left.
+  const viewport = (x, y) => sideways ? [390 - y, x] : [x, y];
   for (const action of keys) {
     const classes = new Set();
     buttons[action] = {
       dataset: { action },
       classes,
       classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      getBoundingClientRect() {
+        const x = 44 + keys.indexOf(action) * 56;
+        const [cx, cy] = viewport(x, 354 + (classes.has('pressed') ? 2 : 0));
+        return { left: cx - 24, right: cx + 24, top: cy - 24, bottom: cy + 24 };
+      },
       setPointerCapture(id) { captures.set(id, this); },
       hasPointerCapture(id) { return captures.get(id) === this; },
       releasePointerCapture(id) { captures.delete(id); },
@@ -614,19 +622,47 @@ function touchRig(controls) {
     ownerDocument: {
       elementFromPoint(x, y) {
         // Hit a child icon inside a button, or leave the pad altogether.
-        return y === 10 && keys[x] ? { closest: () => buttons[keys[x]] } : null;
+        const hit = Object.values(buttons).find((button) => {
+          const box = button.getBoundingClientRect();
+          return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+        });
+        return hit ? { closest: () => hit } : null;
       },
     },
   });
-  const pointer = (pointerId, over) => ({
-    pointerId,
-    clientX: keys.indexOf(over),
-    clientY: 10,
-    preventDefault() {},
-  });
+  const pointer = (pointerId, over) => {
+    const [clientX, clientY] = viewport(44 + keys.indexOf(over) * 56, 354);
+    return { pointerId, clientX, clientY, preventDefault() {} };
+  };
   controls.menu = false;
   return { buttons, pointer, captures };
 }
+
+test('manual sideways uses physical coordinates for a slide while a second thumb holds an attack', (t) => {
+  const { controls, events } = rig(t);
+  const { buttons, captures, pointer } = touchRig(controls, true);
+  const { left, special } = buttons;
+  left.onpointerdown(pointer(1, 'left'));
+  // The physical right edge moved from 60 to 58 under the thumb.
+  left.onpointermove({ ...pointer(1, 'left'), clientX: 59 });
+  assert.equal(controls.state().axis, -1);
+  left.onpointermove(pointer(1, 'left'));
+  left.onpointermove(pointer(1, 'down'));
+  assert.ok(controls.state().down);
+  special.onpointerdown(pointer(2, 'special'));
+  left.onpointermove(pointer(1, 'right'));
+  assert.equal(controls.state().axis, 1);
+  assert.equal(controls.state().special, true);
+  left.onpointermove({ ...pointer(1, 'right'), clientX: 76 });
+  assert.equal(controls.state().axis, 0);
+  assert.equal(controls.state().special, true);
+  assert.deepEqual(events, ['left', 'down', 'special', 'right']);
+  controls.reset();
+  assert.equal(captures.size, 0);
+  left.onpointermove(pointer(1, 'left'));
+  assert.equal(controls.state().axis, 0);
+  assert.equal(controls.state().special, false);
+});
 
 test('touch range shares the human seat with Shift and releases independently on cancel', (t) => {
   const { controls, events } = rig(t);

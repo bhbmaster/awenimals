@@ -203,6 +203,8 @@ kbd {
 /* A quadrant of an atlas must remain square at every aspect ratio. */
 .hero .portrait span {
   position: absolute;
+  width: 100%;
+  bottom: 0;
   width: min(100cqw, 111cqh);
   aspect-ratio: 1;
   left: 50%;
@@ -397,6 +399,7 @@ kbd {
   align-self: start;
   align-self: safe end;
   aspect-ratio: 1;
+  width: 100%;
   width: min(100cqw, 95cqh);
 }
 .cell b {
@@ -727,7 +730,7 @@ kbd {
 }
 
 #turn {
-  --device: min(66vw, 34vh, 340px);
+  --device: min(57vw, 26vh, 300px);
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -756,7 +759,7 @@ kbd {
   width: var(--device);
   position: relative;
   padding-block: 0.06em;
-  margin-top: calc(var(--device) * 0.22);
+  margin-top: calc(var(--device) * 0.52);
 }
 .turn-art .arc {
   position: absolute;
@@ -936,4 +939,47 @@ kbd {
   #menu nav #help span {
     display: none;
   }
+}
+
+/* A locked phone can rotate the same board without reloading a match. */
+html.sideways {
+  overflow: hidden;
+}
+.sideways body {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  transform-origin: 0 0;
+  transform: rotate(90deg);
+  width: var(--board-width);
+  height: var(--board-height);
+}
+#rotate-play {
+  background: var(--gold);
+  color: var(--dark);
+  font: normal clamp(20px, 3vh, 26px)/1 Tall, sans-serif;
+  min-height: 48px;
+  width: min(74%, 300px);
+  padding: 0.68em 1.25em;
+  box-shadow: 0 4px 0 #07080a;
+}
+#rotate-play:active {
+  transform: translateY(2px);
+}
+@media (max-height: 580px) {
+  #turn .brand { display: none; }
+  #turn { gap: 1.75vh; }
+  #turn .turn-art { margin-top: calc(var(--device) * 0.29); }
+}
+@media (max-width: 1050px) {
+  #menu nav #graphics span { display: none; }
+}
+@media (max-width: 760px) {
+  #menu nav #graphics strong { display: none; }
+  #menu nav button { padding-inline: min(1vw, 8px); }
+  .phone #menu nav button { padding-inline: 1vw; }
+}
+@media (max-width: 600px) {
+  #menu nav #mode span, #menu nav .carat { display: none; }
+  #menu nav button, .phone #menu nav button { padding-inline: 5px; min-width: 36px; }
 }

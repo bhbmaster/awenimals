@@ -45,3 +45,50 @@ export function preventPlayZoom(doc = document) {
   );
   pad.addEventListener('dblclick', stopZoom, options);
 }
+
+// Layout viewport follows the CSS media queries. On iOS innerWidth can
+// retain the old dimensions until after the last orientation event.
+export function viewport(win = window) {
+  const root = win.document.documentElement;
+  const visual = win.visualViewport;
+  const width = root.clientWidth || win.innerWidth || visual?.width;
+  const height = root.clientHeight || win.innerHeight || visual?.height;
+  return { width: Math.max(1, width), height: Math.max(1, height) };
+}
+
+export function watchViewport(sync, win = window) {
+  let scheduled, early, late;
+  const changed = () => {
+    if (!scheduled) scheduled = win.requestAnimationFrame(() => {
+      scheduled = 0;
+      sync();
+    });
+    // Safari and embedded browsers can report old dimensions for a few frames.
+    win.clearTimeout(early);
+    win.clearTimeout(late);
+    early = win.setTimeout(sync, 160);
+    late = win.setTimeout(sync, 650);
+  };
+  for (const event of ['resize', 'orientationchange', 'pageshow', 'focus'])
+    win.addEventListener(event, changed);
+  win.visualViewport?.addEventListener('resize', changed);
+  win.screen?.orientation?.addEventListener?.('change', changed);
+  win.matchMedia('(orientation: landscape)').addEventListener('change', changed);
+  win.document.addEventListener('visibilitychange', changed);
+}
+
+// For rotation lock the browser still evaluates media queries and viewport
+// units in portrait. Rotate those axes too, but keep container units local.
+export function sidewaysCSS(css) {
+  const inset = { left: 'top', top: 'right', right: 'bottom', bottom: 'left' };
+  return css
+    .replace(/@media[^{]+/g, (media) => media
+      .replace(/(min|max)-aspect-ratio:\s*(\d+)\/(\d+)/g,
+        (_, bound, x, y) => (bound === 'max' ? 'min' : 'max') + '-aspect-ratio: ' + y + '/' + x)
+      .replace(/(max|min)-(height|width)\b/g,
+        (_, bound, axis) => bound + '-' + (axis === 'width' ? 'height' : 'width'))
+      .replace(/orientation:\s*(portrait|landscape)/g,
+        (_, orientation) => 'orientation: ' + (orientation === 'portrait' ? 'landscape' : 'portrait')))
+    .replace(/(\d)([sld]?v)(w|h)\b/g, (_, n, unit, axis) => n + unit + (axis === 'w' ? 'h' : 'w'))
+    .replace(/safe-area-inset-(left|top|right|bottom)/g, (_, side) => 'safe-area-inset-' + inset[side]);
+}

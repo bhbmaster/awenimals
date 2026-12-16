@@ -50,12 +50,19 @@ const studio = /* glsl */ `
   lamp.direction = mat3(viewMatrix) * petKeyDirection;
   lamp.color = petSun;
   RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-  lamp.direction = mat3(viewMatrix) * normalize(vec3(.9,.2,.56));
-  lamp.color = petFill * mix(.91,.74,petDaylight);
-  RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-  lamp.direction = mat3(viewMatrix) * normalize(vec3(.69,.46,-.75));
-  lamp.color = petRim * mix(2.47,1.46,petDaylight);
-  RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  // On low keep the directional key and eye glints. Fold the secondary
+  // lamps into diffuse irradiance, saving two specular evaluations per pixel.
+  if (petDiffuseFill) {
+    irradiance += petFill * mix(.91,.74,petDaylight) * saturate(dot(petN,normalize(vec3(.9,.2,.56))));
+    irradiance += petRim * mix(2.47,1.46,petDaylight) * saturate(dot(petN,normalize(vec3(.69,.46,-.75))));
+  } else {
+    lamp.direction = mat3(viewMatrix) * normalize(vec3(.9,.2,.56));
+    lamp.color = petFill * mix(.91,.74,petDaylight);
+    RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    lamp.direction = mat3(viewMatrix) * normalize(vec3(.69,.46,-.75));
+    lamp.color = petRim * mix(2.47,1.46,petDaylight);
+    RE_Direct(lamp, geometryPosition, normal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  }
 `;
 
 // The eye locations and lid amount are shared with the expression shader.
@@ -211,7 +218,8 @@ class ShadowMask {
 }
 
 // Tight body and paw contacts fill the gap underneath the projected silhouette.
-// Embedded previews without a WebGL renderer use the simpler cast shadow.
+// Medium and embedded previews use these contacts with an analytic cast
+// shadow. Low keeps just the moving, height-sensitive body and cast ovals.
 const shadowFragment = /* glsl */ `
   varying vec2 floorPos;
   uniform float lift;
@@ -227,12 +235,19 @@ const shadowFragment = /* glsl */ `
     vec2 off = floorPos - (.53 + .36*lift)*castDir;
     vec2 p = vec2(dot(off,dir),dot(off,vec2(-dir.y,dir.x)));
     float castShade = .43*fallback*oval(p,vec2(.84,.43)+.21*lift)/(1.+.96*lift);
-    float contact = (.43+.15*fallback)*oval(floorPos,vec2(.61,.31)+.16*lift)/(1.+4.*lift);
+    #ifdef BODY_ONLY
+      // Span a full stance when individual paw contacts are disabled.
+      float contact = .62*oval(floorPos,vec2(.84,.47)+.16*lift)/(1.+4.*lift);
+    #else
+      float contact = (.43+.15*fallback)*oval(floorPos,vec2(.61,.31)+.16*lift)/(1.+4.*lift);
+    #endif
     float transmission = (1.-castShade)*(1.-contact);
-    for(int i=0;i<4;i++){
-      vec4 paw=paws[i];
-      transmission *= 1.-paw.z*oval(floorPos-paw.xy,vec2(1.,.88)*paw.w);
-    }
+    #ifndef BODY_ONLY
+      for(int i=0;i<4;i++){
+        vec4 paw=paws[i];
+        transmission *= 1.-paw.z*oval(floorPos-paw.xy,vec2(1.,.88)*paw.w);
+      }
+    #endif
     gl_FragColor = vec4(.003,.002,.008,1.-transmission);
     #include <colorspace_fragment>
   }
@@ -272,14 +287,16 @@ function footContacts(model) {
 }
 
 export class Lighting {
-  constructor(scene, camera, stageIndex, renderer) {
+  constructor(scene, camera, stageIndex, renderer, quality = 'max') {
     this.scene = scene;
     this.camera = camera;
+    this.renderer = renderer;
     this.addedLayer = !camera.layers.isEnabled(1);
     camera.layers.enable(1);
     const [fill, rim, edge, x, z] = palettes[stageIndex] || palettes[0];
     const [key, intensity] = keyLights[stageIndex] || keyLights[0];
     this.uniforms = {
+      petDiffuseFill: { value: false },
       petFill: { value: new THREE.Color(fill) },
       petRim: { value: new THREE.Color(rim) },
       petEdge: { value: new THREE.Color(edge) },
@@ -288,8 +305,6 @@ export class Lighting {
       petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };
     this.castDir = new THREE.Vector2(x, z);
-    this.mask = renderer ? new ShadowMask(renderer, scene, this.castDir) : null;
-    this.models = new WeakMap();
     this.materials = new Map();
     this.box = new THREE.Box3();
     this.paw = new THREE.Vector3();
@@ -302,6 +317,30 @@ export class Lighting {
     sky.position.set(1, 1, -1.25);
     this.rig.add(sun, sky, new THREE.HemisphereLight(0xfffeff, 0xc5c3e6, 1.75));
     scene.add(this.rig);
+    this.setQuality(quality);
+  }
+
+  setQuality(quality) {
+    if (quality !== 'low' && quality !== 'medium') quality = 'max';
+    if (quality === this.quality) return;
+    this.quality = quality;
+    this.uniforms.petDiffuseFill.value = quality === 'low';
+    this.mask?.dispose();
+    this.mask = this.renderer && quality === 'max'
+      ? new ShadowMask(this.renderer, this.scene, this.castDir)
+      : null;
+    // Re-register the existing rigs as casters on the next update. Keep
+    // material hooks intact so a live switch never stacks shader patches.
+    this.models = new WeakMap();
+    this._clearShadows();
+  }
+
+  _clearShadows() {
+    for (const mesh of this.shadows) {
+      mesh.removeFromParent();
+      mesh.material.dispose();
+    }
+    this.shadows.length = 0;
   }
 
   _lightMesh(mesh) {
@@ -324,7 +363,7 @@ export class Lighting {
           shader.uniforms.radiusE &&
           shader.uniforms.blink;
         shader.fragmentShader =
-          'uniform vec3 petFill, petRim, petEdge, petSun, petKeyDirection; uniform float petDaylight;\n' +
+          'uniform vec3 petFill, petRim, petEdge, petSun, petKeyDirection; uniform float petDaylight; uniform bool petDiffuseFill;\n' +
           shader.fragmentShader
             .replace('#include <lights_fragment_begin>', studio)
             .replace('#include <opaque_fragment>', (eyes ? catchlight : '') + finish);
@@ -335,6 +374,7 @@ export class Lighting {
 
   _shadow() {
     const material = new THREE.ShaderMaterial({
+      defines: this.quality === 'low' ? { BODY_ONLY: 1 } : {},
       uniforms: {
         lift: { value: 0 },
         fallback: { value: this.mask ? 0 : 1 },
@@ -370,10 +410,12 @@ export class Lighting {
       if (!model) continue;
       if (!this.models.has(model)) {
         model.traverse((o) => this._lightMesh(o));
-        this.models.set(model, footContacts(model));
+        this.models.set(model, this.quality === 'low' ? null : footContacts(model));
       }
-      if (y > 0.32) continue;
-      model.updateWorldMatrix(true, true);
+      if (this.quality === 'low' || y > 0.32) continue;
+      // The world updates the whole scene just before the light pass.
+      // Standalone previews can still provide individual unupdated models.
+      if (this.quality === 'max' || model.parent !== this.scene) model.updateWorldMatrix(true, true);
       this.models.get(model).forEach(({ joint, center, radius }, j) => {
         if (!joint || !joint.visible) return;
         if (center) {
@@ -420,6 +462,6 @@ export class Lighting {
     }
     this.materials.clear();
     this.plane.dispose();
-    for (const mesh of this.shadows) mesh.material.dispose();
+    this._clearShadows();
   }
 }

@@ -469,7 +469,8 @@ function neon(s) {
         c.strokeStyle = ink;
         c.lineWidth = pass ? 5 : 18;
         c.beginPath();
-        c.roundRect(20, 20, 472, 472, 32);
+        if (c.roundRect) c.roundRect(20, 20, 472, 472, 32);
+        else c.rect(20, 20, 472, 472);
         c.stroke();
         c.beginPath();
         c.arc(256, 256, 190, 0, TAU);

@@ -103,6 +103,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 | Random pet | R | X | Square |
 | CPU difficulty | F | Menu | Options |
 | Moves and controls | C | B | Circle |
+| Graphics | G | — | — |
 | Credits | V | — | — |
 | Fight or confirm | Enter or Space | A | Cross |
 
@@ -110,9 +111,13 @@ Pair your controller, focus the browser tab and press and release a button to co
 
 Tap the arena picture or name to see all eight full previews. Pick a picture to play there, or use **Q** and **E** on fighter select to cycle through the arenas. Tournament chooses its own arenas.
 
+### Graphics
+
+Select **Graphics** on the roster (**G**) or choose **Pause → Graphics** during a fight. **Max** starts you off with full lighting and shadows. If play feels choppy, try **Medium** for softer backgrounds and lighter shadows or **Low** for fewer effects and lower resolution. Your browser saves the choice locally.
+
 ### On a phone
 
-Turn your phone sideways to play. During a fight the touch controls suppress pinch and double-tap zoom so you can use both thumbs. If you turn it upright during a fight, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
+Turn your phone sideways to play. If the rotation prompt stays on screen, tap **Play sideways** and hold the phone with the top on your left. During a fight the touch controls suppress pinch and double-tap zoom so you can use both thumbs. If the screen switches back to portrait, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
 
 Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Tap **Range** to fire a shot. Emmy, Bender, Pop Cat, Kitty Cat and Punch also get a **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
 
@@ -345,7 +350,9 @@ npm run build
 open dist/index.html
 ```
 
-The last command is for macOS. You can also double-click the built HTML file. It contains the models, textures, fonts, game logic, recordings and music. Once built, it plays offline.
+**Play offline.** The last command opens the standalone game on macOS. You can also double-click `dist/index.html`. Everything you need is in that one file.
+
+**Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
 ## Add a pet
 
@@ -398,6 +405,7 @@ Copyright (c) 2026 bhbmaster (Kostia). The Awenimals source code and documentati
 Third-party assets and separately licensed files keep their own terms.
 
 - Three.js ships under its [own MIT license](THREE-LICENSE.txt).
+- Arjun Barrett’s fflate library ships under the [MIT license](FFLATE-LICENSE.txt).
 - [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt), [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) and [IBM Plex Mono](fonts/ibm-plex-mono-LICENSE.txt) use the SIL Open Font License.
 - The [animal recordings and rendered voice clips](audio/README.md) carry a CC0 1.0 dedication.
 - The [reference links](PETS.md) credit the original creators. Their photos, videos and songs are outside the project license.

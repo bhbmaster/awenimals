@@ -253,6 +253,7 @@ export class Soundtrack {
   constructor(voices = globalThis.files?.voices) {
     this.voices = voices;
     this.buffers = new Map();
+    this.musicPanners = new Map();
     this.mode = 'select';
     this.arenaSong = 0;
     this.choice = 'auto';
@@ -282,23 +283,63 @@ export class Soundtrack {
   // Keep listening until a gesture actually works (a touch may only unlock on release).
   _waitForGesture() {
     if (this.gesture) return;
-    this.gesture = new AbortController();
-    const options = { capture: true, passive: true, signal: this.gesture.signal };
+    const options = { capture: true, passive: true };
     const retry = () => this.unlock(true);
-    for (const type of ['keydown', 'pointerdown', 'touchend', 'click'])
-      globalThis.window?.addEventListener(type, retry, options);
+    const events = ['keydown', 'pointerdown', 'touchend', 'click'];
+    for (const type of events) globalThis.window?.addEventListener(type, retry, options);
+    this.gesture = () => {
+      for (const type of events) globalThis.window?.removeEventListener(type, retry, options);
+      this.gesture = null;
+    };
   }
 
   _resumeScore() {
     if (!this.gesture || this.ctx.state !== 'running') return;
-    this.gesture.abort();
-    this.gesture = null;
+    this.gesture();
     this._score();
+  }
+
+  _createGraph(c) {
+    const limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 8;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.16;
+    this.master = c.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.84;
+    this.master.connect(limiter).connect(c.destination);
+    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const samples = this.noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const wave = (partials) => {
+      try {
+        return c.createPeriodicWave(
+          new Float32Array(partials.length + 1),
+          Float32Array.from([0, ...partials]),
+        );
+      } catch {
+        return null; // Built-in oscillators still work without custom periodic waves.
+      }
+    };
+    this.waves = {
+      chip: wave([1, 0.38, 0.49, 0.09, 0.19, 0.04, 0.12, 0.07]),
+      mallet: wave([1, 0.35, 0.025, 0.017, 0.21, 0, 0.05, 0.08]),
+      funk: wave([1, 0.62, 0.23, 0.43, 0.092, 0.17, 0.08]),
+      glass: wave([1, 0.15, 0.04, 0.34, 0.01, 0.03, 0.12]),
+      pulse: wave([1, 0, 0.31, 0, 0.16, 0, 0.09, 0, 0.052]),
+      neon: wave([1, 0.51, 0.33, 0.19, 0.14, 0.1, 0.09, 0.055, 0.043]),
+      bass: wave([1, 0.44, 0.23, 0.14, 0.05]),
+      keys: wave([1, 0.24, 0.04, 0.15, 0.025, 0.01, 0.018]),
+      honk: wave([1, 0.73, 0.46, 0.59, 0.17, 0.055, 0.028]),
+      reed: wave([0.48, 0.58, 0.9, 0.28, 0.47, 0.16, 0.13, 0.11, 0.12, 0.08]),
+      purr: wave([0.86, 0.48, 0.12, 0.44, 0.56, 0.08, 0.11, 0.06, 0.26, 0.13]),
+    };
   }
 
   unlock(retry = false) {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!Audio || (this.gesture && !retry)) return;
+    if (!Audio || this.audioFailed || (this.gesture && !retry)) return;
     if (!this.ctx) {
       try {
         this.ctx = new Audio();
@@ -306,41 +347,44 @@ export class Soundtrack {
         return this._waitForGesture();
       }
       const c = this.ctx;
-      const limiter = c.createDynamicsCompressor();
-      limiter.threshold.value = -10;
-      limiter.knee.value = 8;
-      limiter.ratio.value = 12;
-      limiter.attack.value = 0.003;
-      limiter.release.value = 0.16;
-      this.master = c.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.84;
-      this.master.connect(limiter).connect(c.destination);
-      this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-      const samples = this.noise.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      const wave = (partials) =>
-        c.createPeriodicWave(new Float32Array(partials.length + 1), Float32Array.from([0, ...partials]));
-      this.waves = {
-        chip: wave([1, 0.38, 0.49, 0.09, 0.19, 0.04, 0.12, 0.07]),
-        mallet: wave([1, 0.35, 0.025, 0.017, 0.21, 0, 0.05, 0.08]),
-        funk: wave([1, 0.62, 0.23, 0.43, 0.092, 0.17, 0.08]),
-        glass: wave([1, 0.15, 0.04, 0.34, 0.01, 0.03, 0.12]),
-        pulse: wave([1, 0, 0.31, 0, 0.16, 0, 0.09, 0, 0.052]),
-        neon: wave([1, 0.51, 0.33, 0.19, 0.14, 0.1, 0.09, 0.055, 0.043]),
-        bass: wave([1, 0.44, 0.23, 0.14, 0.05]),
-        keys: wave([1, 0.24, 0.04, 0.15, 0.025, 0.01, 0.018]),
-        honk: wave([1, 0.73, 0.46, 0.59, 0.17, 0.055, 0.028]),
-        reed: wave([0.48, 0.58, 0.9, 0.28, 0.47, 0.16, 0.13, 0.11, 0.12, 0.08]),
-        purr: wave([0.86, 0.48, 0.12, 0.44, 0.56, 0.08, 0.11, 0.06, 0.26, 0.13]),
-      };
+      try {
+        this._createGraph(c);
+      } catch {
+        // A partially initialized graph must never prevent the round from starting.
+        this.gesture?.();
+        this.ctx = this.master = this.noise = null;
+        this.audioFailed = true;
+        Promise.resolve()
+          .then(() => c.close?.())
+          .catch(() => {});
+        return;
+      }
+      // iOS can interrupt an already unlocked context. A tap on the Resume
+      // button may be the next gesture, without a game input or a new battle.
+      c.addEventListener?.('statechange', () => {
+        if (c.state === 'suspended' || c.state === 'interrupted') this._waitForGesture();
+        if (this.gesture && c.state === 'running') this._resumeScore();
+        else this._syncTicker();
+      });
+      globalThis.document?.addEventListener?.('visibilitychange', () => {
+        if (!document.hidden && (c.state === 'suspended' || c.state === 'interrupted'))
+          this.unlock(true);
+        this._syncTicker();
+      });
       if (c.state === 'running' && !this.gesture) this._score();
     }
     if (this.ctx.state === 'running') return this._resumeScore();
     this._waitForGesture();
-    this.ctx
-      .resume()
-      .then(() => this._resumeScore())
-      .catch(() => {});
+    this._tryResume();
+  }
+
+  async _tryResume() {
+    try {
+      await this.ctx.resume();
+    } catch {
+      return; // Keep the gesture listeners armed for a retry.
+    }
+    this._resumeScore();
   }
 
   setMuted(on) {
@@ -507,10 +551,23 @@ export class Soundtrack {
     this.replyIndex[id] = line === first ? second : first;
   }
 
+  // Keep the beat position, but don't poll a frozen clock or a hidden tab.
+  _syncTicker() {
+    if (!this.schedule || globalThis.document?.hidden || this.ctx.state !== 'running') {
+      clearInterval(this.timer);
+      this.timer = null;
+    } else if (this.timer == null) {
+      this.schedule();
+      this.timer = setInterval(this.schedule, 48);
+    }
+  }
+
   // Use the audio clock for note timing. Replace the entire backing track bus
   // on a scene change so already scheduled notes can fade out together.
   _score() {
     clearInterval(this.timer);
+    this.timer = this.schedule = null;
+    this.musicPanners.clear();
     const c = this.ctx;
     if (this.music) {
       this.music.gain.setTargetAtTime(0, c.currentTime, 0.045);
@@ -527,8 +584,7 @@ export class Soundtrack {
     const swing = arena ? this.track.swing : 0.055;
     let tick = arena ? this.fightTick : 0,
       at = this.mode === 'win' ? Math.max(c.currentTime + 0.92, this.chantEnd) : c.currentTime + 0.03;
-    const schedule = () => {
-      if (globalThis.document?.hidden) return;
+    this.schedule = () => {
       const now = c.currentTime;
       if (at < now) at = now + 0.01;
       while (at < now + 0.16) {
@@ -538,8 +594,7 @@ export class Soundtrack {
         at += step;
       }
     };
-    schedule();
-    this.timer = setInterval(schedule, 48);
+    this._syncTicker();
   }
 
   // A pitched note or a band of noise. Pitch arrays trace a glissando.
@@ -557,7 +612,7 @@ export class Soundtrack {
       src.connect(node);
     } else if (this.waves[wave]) {
       src.setPeriodicWave(this.waves[wave]);
-    } else src.type = wave;
+    } else src.type = this.waves[wave] === null ? 'triangle' : wave;
     const end = at + length;
     if (Array.isArray(pitch)) {
       node.frequency.setValueAtTime(pitch[0], at);
@@ -571,9 +626,17 @@ export class Soundtrack {
     amp.gain.exponentialRampToValueAtTime(0.00001, end);
     node.connect(amp);
     if (pan && c.createStereoPanner) {
-      const panner = c.createStereoPanner();
-      panner.pan.value = pan;
-      amp.connect(panner).connect(bus);
+      // Score notes are mono and use fixed stereo positions. Sum notes with
+      // the same pan after their own envelopes. Effects keep independent buses.
+      const shared = bus === this.music;
+      let panner = shared && this.musicPanners.get(pan);
+      if (!panner) {
+        panner = c.createStereoPanner();
+        panner.pan.value = pan;
+        panner.connect(bus);
+        if (shared) this.musicPanners.set(pan, panner);
+      }
+      amp.connect(panner);
     } else amp.connect(bus);
     if (noise) src.start(at, Math.random());
     else src.start(at);
@@ -695,7 +758,7 @@ export class Soundtrack {
     const key = id === 'lasers' || id === 'motion' || id === 'launch' ? id + owner : id;
     if (t - this.last[key] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[key] = t;
-    if (Object.hasOwn(transitions, id)) return this._transition(id, t);
+    if (Object.prototype.hasOwnProperty.call(transitions, id)) return this._transition(id, t);
     const pet = pets[variant]?.id;
     const hook = id === 'tunnel' || (id === 'victory' && pet === 'badger' && t >= (this.nextHook ?? 0));
     const chant = hook || id === 'nova' || id === 'beam';

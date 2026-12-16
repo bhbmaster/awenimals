@@ -1,3 +1,5 @@
+import { modelData } from './assetLoader.js';
+import { resolution, presets } from './graphics.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeArena, stages } from './arenas.js';
@@ -118,16 +120,14 @@ function expression(mesh, id, amount, mouth) {
       );
   };
 }
-async function loadPet(p) {
+// Only the active pair stays decoded. Mirror matches share immutable bytes
+// but get separate skeletons, morph targets and texture transforms.
+async function loadPet(p, unpack, coatReady) {
   const pet = p.pet,
     id = p.id;
-  const bytes = Uint8Array.from(atob(files.models[pet.id]), (c) => c.charCodeAt(0));
-  const unpack = new Response(
-    new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-  ).arrayBuffer();
   const [raw, coat, map] = await Promise.all([
     unpack,
-    new T.TextureLoader().loadAsync(files.images['coat.webp']),
+    coatReady,
     new T.TextureLoader().loadAsync(files.images[pet.portrait || 'roster' + (id >> 2) + '.webp']),
   ]);
   const { scene: root, animations } = await new GLTFLoader().parseAsync(raw, '');
@@ -1007,14 +1007,30 @@ function exitPose(a, kind, u, halfWidth, t, dt) {
 }
 
 export class World {
-  constructor(canvas) {
+  constructor(canvas, quality = presets[0]) {
     this.r = new T.WebGLRenderer({
       canvas,
       antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.r.setPixelRatio(min(1.65, devicePixelRatio));
+    this.quality = quality;
+    this.view = { width: innerWidth, height: innerHeight, sideways: false };
+  }
+  setQuality(quality) {
+    if (quality === this.quality) return;
+    this.quality = quality;
+    this.lights?.setQuality(quality.id);
+    this.focus?.setQuality(quality.id);
+    this.w = 0;
+  }
+  setView(view) {
+    if (view.sideways !== this.view.sideways) this.scoreInset = 0;
+    this.view = view;
+  }
+  rest() {
+    this.clear();
+    this.r.setSize(1, 1, false);
   }
   async start(match, stage, transition = null) {
     this.clear();
@@ -1024,7 +1040,8 @@ export class World {
     this.t = 0;
     this.introPush = 0.36;
     this.cx = 0;
-    this.cz = cameraDistance(START_GAP, innerWidth / min(innerHeight, innerWidth * 1.13));
+    const { width, height } = this.view;
+    this.cz = cameraDistance(START_GAP, width / min(height, width * 1.13));
     this.jolt = 0;
     this.headLift = 0;
     this.w = 0;
@@ -1035,13 +1052,17 @@ export class World {
     scene.background = this.stage.background;
     scene.fog = this.stage.fog;
     this.stageIndex = stage;
-    this.lights = new Lighting(scene, camera, stage, this.r);
-    this.focus = new Focus(this.r, scene, camera);
+    this.lights = new Lighting(scene, camera, stage, this.r, this.quality.id);
+    this.focus = new Focus(this.r, scene, camera, this.quality.id);
     this.fx = new Effects(scene);
     this.snacks = new Snacks(scene);
     this.love = new Love(scene);
     this.props = new ShowProps(scene);
-    this.rigs = await Promise.all(match.players.map(loadPet));
+    const [a, b] = match.players;
+    const coat = new T.TextureLoader().loadAsync(files.images['coat.webp']);
+    const first = modelData(files, a.pet.id);
+    const second = a.id === b.id ? first : modelData(files, b.pet.id);
+    this.rigs = await Promise.all([loadPet(a, first, coat), loadPet(b, second, coat)]);
     if (match.players[0].id === match.players[1].id) markMirror(this.rigs[1].model, match.players[1].id);
     for (const r of this.rigs) scene.add(r.model);
     this.render(0, transition ? 0 : 1.5, -1, 0, -1, transition);
@@ -1108,10 +1129,12 @@ export class World {
   }
   render(dt, intro, end, answer = 0, rest = -1, transition = null) {
     const { cam, scene, match, rigs } = this;
-    const width = innerWidth,
-      height = min(innerHeight, Math.round(innerWidth * 1.13));
-    if (this.w !== width || this.h !== height) {
-      this.r.setSize(width, height, false);
+    const width = this.view.width,
+      height = min(this.view.height, Math.round(width * 1.13));
+    if (this.w !== width || this.h !== height || this.dpr !== devicePixelRatio) {
+      this.dpr = devicePixelRatio;
+      const buffer = resolution(this.quality, width, height, this.dpr);
+      this.r.setSize(buffer.width, buffer.height, false);
       if (this.w) this.cz = cameraDistance(abs(match.players[0].x - match.players[1].x), width / height);
       cam.aspect = width / height;
       cam.updateProjectionMatrix();
@@ -1119,16 +1142,17 @@ export class World {
       this.h = height;
       this.scoreInset = 0;
     }
-    if (this.viewportHeight !== innerHeight) {
-      this.viewportHeight = innerHeight;
+    if (this.viewportHeight !== this.view.height) {
+      this.viewportHeight = this.view.height;
       this.scoreInset = 0;
     }
     // The HUD becomes visible one frame after the initial arena render.
     if (!this.scoreInset) {
-      const bottom = document.getElementById('bars')?.getBoundingClientRect().bottom;
-      if (bottom) {
-        const offset = this.r.domElement.getBoundingClientRect().top;
-        this.scoreInset = clamp((bottom - offset) / height, 0, 0.4) + 0.014;
+      const bars = document.getElementById('bars')?.getBoundingClientRect();
+      if (bars?.height) {
+        const canvas = this.r.domElement.getBoundingClientRect();
+        const rail = this.view.sideways ? canvas.right - bars.left : bars.bottom - canvas.top;
+        this.scoreInset = clamp(rail / height, 0, 0.4) + 0.014;
       }
     }
     const done = end >= 0,
@@ -1219,7 +1243,7 @@ export class World {
         o.material?.dispose();
         o.geometry?.dispose();
       });
-      r.coat.dispose();
+      if (r === this.rigs[0]) r.coat.dispose();
       r.map.dispose();
     }
     this.rigs = [];

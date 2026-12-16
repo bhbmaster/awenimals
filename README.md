@@ -20,7 +20,7 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/meme-versus/?pet=enz
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash. CPU opponents have individual habits and can try their signature combos.
 
-**Win two rounds to take the battle.** Every round starts with **150 HP**, a full move meter and **90 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+**Win two rounds to take the battle.** Every round starts with **300 HP**, a full move meter and **180 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
 
 The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. All four modes use this format.
 
@@ -54,7 +54,15 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | Moves and controls | C | B | Circle |
 | Fight or confirm | Enter or Space | A | Cross |
 
-Pair your controller, focus the browser tab and press and release a button to connect. A button held while connecting won’t start a match. On a touch screen, the on-screen controls follow the player assigned to the keyboard. For a local match on one tablet, assign one player a controller and the other the keyboard. Landscape gives you more space.
+Pair your controller, focus the browser tab and press and release a button to connect. A button held while connecting won’t start a match.
+
+Tap the arena picture or name to see all six full previews. Pick a picture to play there, or use **Q** and **E** on fighter select to cycle through the arenas. Tournament chooses its own arenas.
+
+### On a phone
+
+Turn your phone sideways to play. If you turn it upright during a fight, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
+
+Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Emmy gets a dedicated **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
 
 The **Voice** button beside the speaker controls occasional ringside calls for Winstony. Try **I** for Bird Watch, then listen to his answer. Kitty Cat’s spoken lines play even with ringside commentary off. The speaker button mutes all sound.
 

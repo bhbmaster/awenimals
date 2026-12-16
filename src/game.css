@@ -453,9 +453,6 @@ kbd {
   display: flex;
   border: var(--rule) solid var(--ink);
   background-color: var(--dark);
-  background-position: 72% 55%;
-  background-size: 69% auto;
-  background-repeat: no-repeat;
   color: var(--paper);
   overflow: hidden;
 }
@@ -475,7 +472,9 @@ kbd {
   justify-content: center;
   align-items: flex-start;
   padding-left: 3%;
-  background: linear-gradient(to right, var(--dark) 0 54%, transparent 54%);
+  padding-right: 35%;
+  position: relative;
+  white-space: nowrap;
   font: normal min(5.65cqw, 3.05vh)/1.04 Tall;
 }
 #location:before {
@@ -484,7 +483,20 @@ kbd {
   font: normal min(2.73cqw, 1.34vh)/1.4 Mono;
   letter-spacing: 0.075em;
 }
-#arena button:hover {
+/* The whole 16:9 frame sits beside the title, outside the arrow hit areas. */
+#location img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+  pointer-events: none;
+}
+#location:enabled::before {
+  content: attr(data-stage) ' ▾';
+}
+#arena button:enabled:hover {
   color: var(--gold);
 }
 #fight {
@@ -599,7 +611,7 @@ kbd {
     width: min(100cqw, 90cqh);
   }
   #arena #location {
-    font-size: 3.55vh;
+    font-size: min(3.55vh, 4.95cqw);
   }
   #location:before {
     font-size: 7px;
@@ -716,5 +728,182 @@ kbd {
   * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+#turn {
+  --device: min(66vw, 34vh, 340px);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--dark);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2.5vh;
+  text-align: center;
+  text-transform: uppercase;
+  touch-action: none;
+  border-top: max(4px, env(safe-area-inset-top)) solid var(--dark);
+  box-shadow: inset 0 5px var(--gold);
+}
+#turn .brand {
+  position: absolute;
+  top: 5%;
+}
+#turn .logo {
+  font-size: clamp(20px, 5.6vw, 32px);
+}
+.turn-art {
+  width: var(--device);
+  position: relative;
+  padding-block: 0.06em;
+  margin-top: calc(var(--device) * 0.22);
+}
+.turn-art .arc {
+  position: absolute;
+  width: 49%;
+  bottom: 111%;
+  left: 25.5%;
+  color: var(--gold);
+}
+.handset {
+  position: relative;
+  display: flex;
+  padding: 3% 6%;
+  border: calc(var(--device) * 0.016) solid var(--paper);
+  border-radius: calc(var(--device) * 0.069);
+  background: #090a0c;
+  animation: tilt 680ms cubic-bezier(0.2, 0.72, 0.15, 1);
+}
+@keyframes tilt {
+  from {
+    transform: rotate(-80deg) scale(0.65);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.handset i {
+  width: 50%;
+  background-size: 200%;
+  aspect-ratio: 1;
+  border-bottom: calc(var(--device) * 0.02) solid var(--a);
+}
+.handset i + i {
+  transform: scaleX(-1);
+  border-color: var(--b);
+}
+.handset b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  background: var(--gold);
+  color: var(--dark);
+  font: normal calc(var(--device) * 0.077)/1 Title;
+  padding: 0.24em 0.34em;
+}
+#turn h2 {
+  margin: 0;
+  font: normal min(12vw, 6.7vh)/1.12 Title;
+  letter-spacing: -0.015em;
+}
+#turn h2 em {
+  color: var(--gold);
+  font-style: normal;
+}
+#turn p {
+  width: 74%;
+  margin: 0;
+  color: #c4c9d2;
+  text-transform: none;
+  font:
+    600 clamp(13px, 3.6vw, 18px)/1.5 Body,
+    sans-serif;
+}
+.touch #hints {
+  display: none;
+}
+@media (orientation: landscape) {
+  .phone #menu {
+    --base: 0px;
+    --cap: 42px;
+    --mid: min(42vw, 82dvh);
+  }
+  .phone #heroes {
+    height: auto;
+  }
+  .phone #menu nav {
+    margin-right: 0;
+  }
+  .phone #pick {
+    height: 100%;
+    --space: min(1.45dvh, 9px);
+    gap: min(1dvh, 6px);
+    padding-bottom: max(var(--space), env(safe-area-inset-bottom));
+    grid-template-rows: 7dvh 9dvh minmax(0, 1fr) max(40px, 11dvh) max(40px, 11dvh);
+  }
+  .phone #pick h1 {
+    font-size: 6.3dvh;
+  }
+  .phone #arena #location {
+    font-size: min(3.7dvh, 4.85cqw);
+  }
+  .phone #location::before {
+    font-size: max(8px, 2.85cqw);
+  }
+  .phone #arena button:where(#prev, #next) {
+    min-width: min(44px, 16%);
+  }
+  .phone #arena svg {
+    height: 4.1dvh;
+  }
+  .phone .hero .info {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .phone #hero0 .info {
+    padding-left: env(safe-area-inset-left);
+  }
+  .phone #hero1 .info {
+    padding-right: env(safe-area-inset-right);
+  }
+  .phone #fight {
+    font-size: 5dvh;
+  }
+  .phone #menu nav button {
+    padding-inline: min(1.6vw, 14px);
+    min-width: 40px;
+    justify-content: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 365px) {
+  .phone #pick {
+    grid-template-rows: max(28px, 9dvh) minmax(0, 1fr) 38px 38px;
+  }
+  .phone #pick h1 {
+    display: none;
+  }
+  .phone .hero .signature {
+    display: none;
+  }
+  .phone .hero .info {
+    grid-template-rows: 1fr 2fr;
+    height: 24dvh;
+  }
+  .phone .hero .portrait {
+    bottom: 24dvh;
+  }
+  .phone #menu .logo {
+    font-size: min(3.3vw, 18px);
+  }
+}
+@media (orientation: landscape) and (max-width: 755px) {
+  .phone #menu nav #help span,
+  .phone #menu nav #commentary span {
+    display: none;
   }
 }

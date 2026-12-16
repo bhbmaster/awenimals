@@ -3,8 +3,8 @@ import { pets } from './pets.js';
 import { moves } from './moves.js';
 import { trait } from './traits.js';
 import { canEat, updateFood } from './food.js';
-export const MAX_HP = 150;
-export const ROUND_SECONDS = 90;
+export const MAX_HP = 300;
+export const ROUND_SECONDS = 180;
 export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
@@ -355,7 +355,9 @@ export class Match {
     }
     if (!armor) {
       b.stun = stun;
-      b.vx = (m.dir ?? p.dir) * push * (1 + (b.maxHp - b.hp) * 0.008);
+      // Normal hits scale from 1× to 2.2× push over the full health bar.
+      const lost = (b.maxHp - b.hp) / b.maxHp;
+      b.vx = (m.dir ?? p.dir) * push * (1 + 1.2 * lost);
       b.vy = lift ? lift : b.y > 0.1 ? 1.4 : 0;
       const facing = m.dir ?? p.dir;
       if (m.n === spec?.hits - 1) {

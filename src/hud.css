@@ -207,7 +207,9 @@
   place-items: center;
   padding: 0;
   text-align: center;
-  font: normal max(10px, 0.185em)/0.94 Tall, sans-serif;
+  font:
+    normal max(10px, 0.185em)/0.94 Tall,
+    sans-serif;
   white-space: normal;
   text-wrap: balance;
   letter-spacing: 0.025em;
@@ -318,7 +320,9 @@
   align-items: stretch;
   background: var(--dark);
   border-top: max(2px, 0.07em) solid var(--gold);
-  font: normal min(5.3vw, 6vh, 82px)/1 Title, sans-serif;
+  font:
+    normal min(5.3vw, 6vh, 82px)/1 Title,
+    sans-serif;
   letter-spacing: 0.025em;
   white-space: nowrap;
   pointer-events: none;
@@ -330,7 +334,9 @@
   font-weight: normal;
 }
 #round-result small {
-  font: normal 0.44em/1 Mono, monospace;
+  font:
+    normal 0.44em/1 Mono,
+    monospace;
   color: var(--gold);
   letter-spacing: 0.03em;
   padding: 0 1em;
@@ -498,65 +504,103 @@
     font-size: 18px;
   }
 }
-@media (pointer: coarse) {
-  #hud:not(.controller) #buttons {
-    display: none;
-  }
-  #hud:not(.controller) {
-    --pad: clamp(40px, min(15.8vw, 13.2vh), 72px);
-    --touch-bottom: max(2.7vh, env(safe-area-inset-bottom));
-  }
-  #hud:not(.controller) #touch {
-    position: absolute;
-    display: flex;
-    bottom: var(--touch-bottom);
-    inset-inline: var(--inset);
-    justify-content: space-between;
-  }
-  #touch div {
-    display: grid;
-    grid-template-columns: repeat(2, var(--pad));
-    gap: calc(var(--pad) * 0.09);
-  }
-  #touch div:first-child {
-    grid-template-columns: repeat(3, var(--pad));
-  }
-  #touch button {
-    touch-action: none;
-    height: var(--pad);
-    color: var(--paper);
-    background: #121315d9;
-    border: 1px solid var(--paper);
-    text-transform: uppercase;
-    font:
-      normal calc(var(--pad) * 0.255)/1 Tall,
-      sans-serif;
-  }
-  #touch button.long {
-    font-size: max(9px, calc(var(--pad) * 0.214));
-    text-wrap: balance;
-  }
-  #touch
-    button:is([data-action='up'], [data-action='left'], [data-action='down'], [data-action='right']) {
-    font:
-      normal calc(var(--pad) * 0.42)/1 Mono,
-      monospace;
-  }
-  #touch button:is([data-action='modifier'], [data-action='special']) {
-    color: var(--gold);
-    border-color: var(--gold);
-  }
-  #touch button.pressed {
-    background: var(--gold);
-    color: var(--dark);
-    border-color: var(--dark);
-    translate: 0 2px;
-  }
+/* Inputs assigns the on-screen controls to the sole keyboard seat. */
+#hud:not(.controller) #buttons {
+  display: none;
 }
-@media (pointer: coarse) and (max-aspect-ratio: 3/2) {
-  /* Narrow screens have no center gap between the two button banks. */
+#hud:not(.controller) {
+  --pad: clamp(44px, min(13.5vw, 13.5dvh), 76px);
+  --gap: max(4px, calc(var(--pad) * 0.09));
+  --touch-bottom: max(3dvh, env(safe-area-inset-bottom));
+}
+#hud:not(.controller) #touch {
+  position: absolute;
+  display: flex;
+  bottom: var(--touch-bottom);
+  inset-inline: var(--inset);
+  justify-content: space-between;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#touch div {
+  display: grid;
+  width: calc(3 * var(--pad) + 2 * var(--gap));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, var(--pad));
+  gap: var(--gap);
+}
+#touch div:first-child {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#touch div:first-child button {
+  grid-column: span 2;
+}
+#touch div:first-child button:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+#touch button {
+  min-width: 0;
+  touch-action: none;
+  color: var(--paper);
+  background: #0d0f12c9;
+  border: 1.5px solid #eee9deaa;
+  border-bottom-width: 3px;
+  text-transform: uppercase;
+  font:
+    normal calc(var(--pad) * 0.27)/1 Tall,
+    sans-serif;
+  text-shadow: 0 1px #111;
+}
+#touch button.long {
+  font-size: max(9px, calc(var(--pad) * 0.211));
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#touch button:is([data-action='left'], [data-action='down'], [data-action='right'], [data-action='up']) {
+  font:
+    normal calc(var(--pad) * 0.49)/1 Mono,
+    monospace;
+}
+#touch [data-action='up'] {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: center;
+  height: calc(var(--pad) * 1.29);
+}
+#touch [data-action='up']::after {
+  content: 'Jump';
+  display: block;
+  margin-top: 0.19em;
+  font:
+    normal calc(var(--pad) * 0.235)/1 Tall,
+    sans-serif;
+}
+#touch [data-action='flip'] {
+  grid-column: 1;
+  grid-row: 1;
+}
+#touch div:has([data-action='flip']:not([hidden])) [data-action='up'] {
+  grid-row: 2;
+  height: 100%;
+}
+#touch button:is([data-action='modifier'], [data-action='special'], [data-action='flip']) {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#touch button.pressed {
+  background: var(--gold);
+  color: var(--dark);
+  border-color: var(--dark);
+  text-shadow: none;
+  translate: 0 2px;
+}
+#hud:not(.controller) #banner:not(:empty) {
+  font-size: min(6vw, 8.1dvh);
+  bottom: calc(var(--touch-bottom) + 0.6 * var(--pad));
+}
+@media (max-aspect-ratio: 8/5) {
   #hud:not(.controller) #banner:not(:empty) {
-    bottom: calc(var(--touch-bottom) + 2.09 * var(--pad) + 2vh);
+    bottom: calc(var(--touch-bottom) + 2 * var(--pad) + var(--gap) + 2dvh);
   }
 }
 #hud.end #touch,

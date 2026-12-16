@@ -3,6 +3,7 @@ import { stages } from './arenas.js';
 import { Inputs, layouts as bindings } from './inputs.js';
 import { Battle, modeNames, tournament } from './modes.js';
 import { setup } from './setup.js';
+import { screenMode } from './mobile.js';
 import { Match, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
@@ -172,8 +173,31 @@ function soundIcon() {
   $('sound').title = muted ? 'Turn on sound' : 'Mute sound';
 }
 const coarse = matchMedia('(pointer: coarse)');
+let useTouch = false,
+  turnPhone = false;
+function syncScreen() {
+  const view = screenMode(innerWidth, innerHeight, coarse.matches, navigator.maxTouchPoints, screen);
+  document.documentElement.classList.toggle('phone', view.phone);
+  document.documentElement.classList.toggle('touch', view.touch);
+  if (useTouch !== view.touch) {
+    useTouch = view.touch;
+    hints();
+    panel?.refresh();
+  }
+  if (turnPhone === view.rotate) return;
+  turnPhone = view.rotate;
+  controls.reset();
+  if (turnPhone) {
+    if (activeRound()) pause();
+    const faces = $('turn').querySelectorAll('.handset i');
+    faces[0].style.cssText = photo(player);
+    faces[1].style.cssText = photo(tower() ? boss : enemy);
+  }
+  for (const id of ['menu', 'hud', 'overlay']) $(id).inert = turnPhone;
+  $('turn').hidden = !turnPhone;
+}
 let guideSide = 0;
-const touchSeat = () => (coarse.matches ? controls.touchSide() : -1);
+const touchSeat = () => (useTouch ? controls.touchSide() : -1);
 const hintSeat = () => (touchSeat() >= 0 ? touchSeat() : primary());
 const layout = (i = phase === 'help' || phase === 'moves' ? guideSide : primary()) =>
   i === touchSeat() ? bindings.touch : controls.layout(cpu(i) ? primary() : i);
@@ -183,7 +207,10 @@ const groundedLow = (i = primary()) =>
   held('down', i) && !(match?.players[i].y > 0.03 || match?.players[i].vy > 0.2);
 function hints() {
   const ps = controller === 'PlayStation';
-  $('help').innerHTML = (controller ? pad : keys) + '<span>Controls</span>';
+  const touchIcon = svg(
+    '<path d="M9 12V5a2 2 0 0 1 4 0v6l3-1 4 2v5l-3 5H9l-5-7a2 2 0 0 1 3-2l2 2Z"/><path d="M5 7a6 6 0 1 1 12 0"/>',
+  );
+  $('help').innerHTML = (controller ? pad : useTouch ? touchIcon : keys) + '<span>Controls</span>';
   $('help').setAttribute('aria-label', 'Moves and controls');
   const menu = controller
     ? [
@@ -226,6 +253,7 @@ function battleHints() {
   $('buttons').classList.toggle('enhanced', enhanced);
   $('buttons').classList.toggle('crouching', crouching && !enhanced);
   $('hud').classList.toggle('controller', touchSeat() < 0);
+  $('touch').querySelector('[data-action="flip"]').hidden = pets[seat ? enemy : player].id !== 'emmy';
   ['light', 'heavy', 'skill', 'special'].forEach((action, i) => {
     const button = $('touch').querySelector('[data-action="' + action + '"]');
     button.textContent = strikes[i];
@@ -325,10 +353,18 @@ function paint() {
         <div class="signature"><small>Signature</small><b>${id === 8 ? heart : ''}${p.move}</b></div>
       </div>`;
   });
-  $('arena').style.backgroundImage = 'url(' + files.images['stage' + arena + '.webp'] + ')';
-  $('location').textContent = stages[arena].name;
+  const preview = $('location').querySelector('img');
+  if (preview.dataset.index !== String(arena)) {
+    preview.src = files.images['stage' + arena + '.webp'];
+    preview.dataset.index = arena;
+  }
+  $('location').querySelector('span').textContent = stages[arena].name;
+  $('location').setAttribute(
+    'aria-label',
+    (final ? 'Final arena, ' : 'Choose arena, ') + stages[arena].name,
+  );
   $('location').dataset.stage = final ? 'Final arena' : 'Arena ' + String(arena + 1).padStart(2, '0');
-  $('location').title = stages[arena].subtitle;
+  $('location').title = final ? stages[arena].subtitle : 'See all arenas';
 }
 function toggle(i) {
   if (tower()) return;
@@ -349,6 +385,42 @@ function changeStage(n) {
   stage = (stage + n + stages.length) % stages.length;
   sound('hover');
   paint();
+}
+function closeArenas() {
+  $('overlay').hidden = true;
+  phase = 'select';
+  controls.reset();
+  $('location').focus({ preventScroll: true });
+}
+function browseArenas() {
+  if (tower() || phase !== 'select') return;
+  const heading =
+    '<div class="setup-title"><h2>Choose arena</h2><button aria-label="Close">×</button></div>';
+  dialog(
+    'arenas',
+    heading,
+    stages.map(({ name }, i) => [
+      name,
+      () => {
+        changeStage(i - stage);
+        closeArenas();
+      },
+    ]),
+    stage,
+  );
+  const overlay = $('overlay');
+  overlay.querySelector('.panel').setAttribute('role', 'dialog');
+  overlay.querySelector('.panel').setAttribute('aria-label', 'Choose arena');
+  overlay.querySelector('.setup-title button').onclick = closeArenas;
+  overlay.querySelectorAll('.choices button').forEach((b, i) => {
+    const image = new Image();
+    image.src = files.images['stage' + i + '.webp'];
+    image.alt = '';
+    image.draggable = false;
+    b.prepend(image);
+    b.setAttribute('aria-pressed', i === stage);
+    b.title = stages[i].subtitle;
+  });
 }
 function chooseDifficulty() {
   if (mode === 'local') return settings();
@@ -482,7 +554,11 @@ function combos(id) {
     };
     routes.splice(2, 1, [combo.name, sequence(...combo.keys.map((key) => inputs[key])), combo.cost]);
   }
-  if (pets[id].id === 'emmy') routes.splice(2, 0, ['Flip', sequence([mod, jump])]);
+  if (pets[id].id === 'emmy')
+    routes.splice(2, 0, [
+      'Flip',
+      layout() === bindings.touch ? sequence('Flip') : sequence([mod, jump]),
+    ]);
   return `<div class="routes">${routes
     .map(
       ([label, input, cost]) => `
@@ -656,6 +732,7 @@ function resume() {
   audio.setMode('fight');
 }
 function press(a, i = 0) {
+  if (turnPhone) return;
   audio.unlock();
   if (a === 'music') {
     if (phase === 'play' || phase === 'intro') {
@@ -686,12 +763,18 @@ function press(a, i = 0) {
       return;
     }
     if (!cpu(i) && (phase === 'play' || (phase === 'intro' && opening < 0.19)))
-      match.cmd(a, i, held('modifier', i), held('down', i));
+      match.cmd(a === 'flip' ? 'up' : a, i, a === 'flip' || held('modifier', i), held('down', i));
   } else if (phase === 'help' || phase === 'moves') {
     if (['back', 'pause', 'help', 'confirm'].includes(a)) return closeGuide();
     if (a === 'left' || a === 'stagePrev') switchGuide(guideTab - 1);
     if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
     if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
+  } else if (phase === 'arenas') {
+    const cols = innerWidth <= innerHeight ? 2 : 3;
+    if (a === 'confirm') return choosing[cursor][1]();
+    if (['pause', 'back', 'help'].includes(a)) return closeArenas();
+    const step = { up: -cols, down: cols, left: -1, right: 1, stageNext: 1, stagePrev: -1 }[a];
+    if (step) highlight(cursor + step);
   } else if (!['finish', 'loading'].includes(phase)) {
     if (a === 'left' || a === 'up') highlight(cursor - 1);
     if (a === 'right' || a === 'down') highlight(cursor + 1);
@@ -860,7 +943,7 @@ function ready() {
   acc = 0;
   elapsed = 0;
   sound('ready');
-  if (disconnected() || document.hidden) pause();
+  if (turnPhone || disconnected() || document.hidden) pause();
   previous = performance.now();
 }
 async function start() {
@@ -1096,13 +1179,14 @@ function frame(now) {
   const dt = Math.min(0.065, Math.max(0, (now - previous) * 0.001));
   previous = now;
   controls.poll();
-  if (activeRound() || phase === 'finish' || phase === 'result') advance(dt);
+  if (!turnPhone && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
   requestAnimationFrame(frame);
 }
 $('p1').onclick = () => toggle(0);
 $('cpu').onclick = () => toggle(1);
 $('prev').onclick = () => changeStage(-1);
-$('next').onclick = $('location').onclick = () => changeStage(1);
+$('next').onclick = () => changeStage(1);
+$('location').onclick = browseArenas;
 $('help').onclick = () => help();
 $('fight').onclick = launch;
 $('mode').onclick = () => settings();
@@ -1128,13 +1212,14 @@ if (!document.fullscreenEnabled) $('full').hidden = true;
 for (const side of [
   [
     ['guard', 'Guard'],
-    ['up', '↑'],
     ['modifier', 'Shift'],
     ['left', '←'],
     ['down', '↓'],
     ['right', '→'],
   ],
   [
+    ['up', '↑'],
+    ['flip', 'Flip'],
     ['skill', 'Skill'],
     ['special', 'Special'],
     ['light', 'Light'],
@@ -1148,11 +1233,25 @@ for (const side of [
     group.append(button);
     button.textContent = label;
     button.dataset.action = a;
-    button.setAttribute('aria-label', { up: 'Jump', down: 'Duck', modifier: 'Enhance' }[a] ?? a);
+    button.setAttribute(
+      'aria-label',
+      {
+        up: 'Jump',
+        down: 'Duck',
+        modifier: 'Enhance',
+        left: 'Move left',
+        right: 'Move right',
+        flip: 'Flip',
+        guard: 'Guard',
+      }[a] ?? a,
+    );
   }
 }
 controls.attachTouch($('touch'));
-coarse.addEventListener('change', hints);
+$('turn').querySelector('.brand').append($('menu').querySelector('.logo').cloneNode(true));
+coarse.addEventListener('change', syncScreen);
+window.addEventListener('resize', syncScreen);
+syncScreen();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {
   if (activeRound()) pause();

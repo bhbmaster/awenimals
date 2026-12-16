@@ -142,7 +142,7 @@ test('every CPU can play a mirror bout to completion without player input', () =
       if (type === 'finish') finishes++;
       if (type === 'empty') assert.fail(p.pet.name + ' tried an unaffordable attack');
     }, { cpu: [true, true], random });
-    for (let t = 0; t < 90 / STEP && match.winner === null; t++) match.step();
+    for (let t = 0; t < ROUND_SECONDS / STEP && match.winner === null; t++) match.step();
     assert.ok(moves.every((n) => n > 0), pet.id + ' both CPUs should attack');
     assert.ok([0, 1].includes(match.winner), pet.id + ' mirror match stalled');
     match.step();

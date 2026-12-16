@@ -560,3 +560,117 @@ test('touch follows the human side, preserves multiple contacts and clears every
   assert.equal(controls.held('skill'), false);
   assert.equal(controls.held('skill', 1), false);
 });
+
+function touchRig(controls) {
+  const keys = ['left', 'down', 'right', 'guard', 'modifier', 'skill', 'special', 'up', 'flip'];
+  const buttons = {};
+  const captures = new Map();
+  for (const action of keys) {
+    const classes = new Set();
+    buttons[action] = {
+      dataset: { action },
+      classes,
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+      setPointerCapture(id) { captures.set(id, this); },
+      hasPointerCapture(id) { return captures.get(id) === this; },
+      releasePointerCapture(id) { captures.delete(id); },
+    };
+  }
+  controls.attachTouch({
+    querySelectorAll: () => Object.values(buttons),
+    ownerDocument: {
+      elementFromPoint(x, y) {
+        // Hit a child icon inside a button, or leave the pad altogether.
+        return y === 10 && keys[x] ? { closest: () => buttons[keys[x]] } : null;
+      },
+    },
+  });
+  const pointer = (pointerId, over) => ({
+    pointerId,
+    clientX: keys.indexOf(over),
+    clientY: 10,
+    preventDefault() {},
+  });
+  controls.menu = false;
+  return { buttons, pointer, captures };
+}
+
+test('a captured thumb can steer, duck, move clear and return without lifting', (t) => {
+  const { controls, events } = rig(t);
+  const { buttons: { left, down, right, skill }, pointer } = touchRig(controls);
+  controls.assign('cpu', 'keyboard');
+  left.onpointerdown(pointer(1));
+  left.onpointermove(pointer(1, 'down'));
+  assert.equal(controls.state(1).axis, 0);
+  assert.equal(controls.state(1).down, true);
+  assert.ok(!left.classes.size && down.classes.has('pressed'));
+  skill.onpointerdown(pointer(2));
+  left.onpointermove(pointer(1, 'right'));
+  left.onpointermove(pointer(1, 'right'));
+  assert.equal(controls.state(1).axis, 1);
+  assert.equal(controls.state(1).down, false);
+  left.onpointermove(pointer(1, 'guard'));
+  assert.equal(controls.state(1).axis, 0);
+  assert.equal(controls.held('guard', 1), false);
+  assert.ok(!right.classes.size);
+  left.onpointermove(pointer(1, 'left'));
+  left.onpointermove(pointer(1));
+  assert.equal(controls.state(1).axis, 0);
+  left.onpointermove(pointer(1, 'right'));
+  left.onpointerup(pointer(1));
+  assert.equal(controls.state(1).axis, 0);
+  assert.equal(controls.held('skill', 1), true);
+  assert.deepEqual(events, ['left', 'down', 'skill', 'right', 'left', 'right']);
+});
+
+test('sliding respects another finger on the same direction and keeps other keys captured', (t) => {
+  const { controls } = rig(t);
+  const { buttons, pointer } = touchRig(controls);
+  const { left, right } = buttons;
+  for (const action of ['guard', 'modifier', 'special', 'up', 'flip']) {
+    buttons[action].onpointerdown(pointer(1));
+    buttons[action].onpointermove?.(pointer(1, 'left'));
+    assert.equal(controls.held(action), true);
+    assert.equal(controls.held('left'), false);
+    buttons[action].onpointerup(pointer(1));
+  }
+  left.onpointerdown(pointer(2));
+  right.onpointerdown(pointer(3));
+  left.onpointermove(pointer(2, 'right'));
+  right.onpointercancel(pointer(3));
+  assert.equal(controls.state().axis, 1);
+  assert.ok(right.classes.has('pressed'));
+  left.onlostpointercapture(pointer(2));
+  assert.equal(controls.state().axis, 0);
+  assert.ok(!right.classes.size);
+  left.onpointermove(pointer(2, 'left'));
+  assert.equal(controls.state().axis, 0);
+});
+
+test('automatic gamepad takeover clears only touch contacts, including a neutral slide', (t) => {
+  const { controls, pads, key } = rig(t);
+  const { buttons, pointer, captures } = touchRig(controls);
+  key('keydown', 'Space');
+  buttons.left.onpointerdown(pointer(1));
+  buttons.left.onpointermove(pointer(1));
+  buttons.down.onpointerdown(pointer(2));
+  buttons.special.onpointerdown(pointer(3));
+  const pad = padAt(pads, 0, 'DualSense');
+  controls.poll();
+  assert.equal(controls.touchSide(), -1);
+  assert.equal(captures.size, 0);
+  assert.ok(Object.values(buttons).every((button) => !button.classes.size));
+  assert.deepEqual(controls.state(), { axis: 0, down: false, guard: true, modifier: false, special: false });
+  pad.connected = false;
+  controls.poll();
+  buttons.left.onpointermove(pointer(1, 'right'));
+  assert.equal(controls.state().axis, 0);
+  controls.assign('keyboard', 'cpu');
+  buttons.left.onpointerdown(pointer(1));
+  pad.connected = true;
+  controls.poll();
+  assert.equal(controls.state().axis, -1);
+  controls.reset();
+  assert.equal(captures.size, 0);
+  assert.equal(controls.state().axis, 0);
+});

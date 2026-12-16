@@ -1,7 +1,8 @@
+import { MAX_HP } from './combat.js';
 import { kinds, modeNames, modeFor, presets } from './modes.js';
 
 const descriptions = {
-  solo: 'Win two rounds against the CPU. Each round starts at 150 HP.',
+  solo: `Win two rounds against the CPU. Each round starts at ${MAX_HP} HP.`,
   local: 'First to two wins. Share a keyboard, pair two controllers or mix both.',
   watch: 'Choose two pets. After a CPU wins two rounds, a new battle starts.',
   tower: 'Win two rounds per floor. Face Micky at Spring on the sixth floor.',
@@ -70,6 +71,9 @@ export function setup({
       ? 'Select a connected device for each player.'
       : descriptions[mode];
     const split = slots.every((d) => d === 'keyboard');
+    const touch = document.documentElement.classList.contains('touch');
+    if (touch && !split && slots.includes('keyboard'))
+      labels[slots.indexOf('keyboard')] = 'Touch / keys';
     buttons.slice(4, 6).forEach((b, i) => {
       b.disabled = (i === 1 && mode === 'tower') || (paused && slots[i] === 'cpu');
       b.querySelector('b').textContent = split ? 'Keyboard ' + (i + 1) : labels[i];
@@ -82,7 +86,10 @@ export function setup({
          <div>Apples restore health. Golden fish boost attack power.</div>`;
     el('device-hint').textContent = missing()
       ? 'Choose a replacement for the disconnected controller.'
-      : warning || 'Press a button on a controller to connect it.';
+      : warning ||
+        (touch && split
+          ? 'Connect a pad to play against touch, or share a physical keyboard.'
+          : 'Press a button on a controller to connect it.');
     el('device-hint').classList.toggle('warning', missing() || !!warning);
     if (buttons[index]?.disabled) focus(7);
   }

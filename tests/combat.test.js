@@ -287,15 +287,27 @@ test('a double-tap dashes and both fighters stay inside the arena', () => {
   assert.ok(b.x - a.x > 7.7 && b.x - a.x <= MAX_GAP + 1e-6);
 });
 
-test('each round starts at 150 HP and 90 seconds with the usual 100 meter', () => {
+test('each round starts at 300 HP and 180 seconds with the usual 100 meter', () => {
   for (const [i] of pets.entries()) {
     const match = new Match(i, i, 1);
-    assert.equal(match.remaining, 90);
+    assert.equal(match.remaining, 180);
     for (const p of match.players) {
-      assert.equal(p.hp, 150);
+      assert.equal(p.hp, 300);
       assert.equal(p.maxHp, p.hp);
       assert.equal(p.meter, 100);
     }
+  }
+});
+
+test('normal knockback depends on the fraction of health lost after impact', () => {
+  for (const [fraction, multiplier] of [[0.75, 1.3], [0.5, 1.6], [0, 2.2]]) {
+    const { match, a, b } = duel();
+    const [, , , damage, , push] = moveData.heavy;
+    b.hp = b.maxHp * fraction + Math.round(damage * a.pet.power);
+    match.start(a, 'heavy');
+    assert.equal(match.hit(a, b, a.move), true);
+    assert.equal(b.hp, b.maxHp * fraction);
+    assert.equal(b.vx, (a.dir * push * multiplier) / (b.physics.weight ?? 1));
   }
 });
 

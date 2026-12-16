@@ -25,7 +25,7 @@
 <div class="sides"><button id="p1">Player 1</button><b>VS</b><button id="cpu">CPU</button></div>
 <div id="roster"></div>
 
-<div id="arena"><button id="prev" aria-label="Previous arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M11 1 2 9l9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button><button id="location"></button><button id="next" aria-label="Next arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="m1 1 9 8-9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button></div>
+<div id="arena"><button id="prev" aria-label="Previous arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M11 1 2 9l9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button><button id="location" aria-haspopup="dialog"><span></span><img alt="" draggable="false"></button><button id="next" aria-label="Next arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="m1 1 9 8-9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button></div>
 <button class="go" id="fight"><span>Fight</span> <svg viewBox="0 0 36 24" aria-hidden="true"><path d="M0 10h27l-7-7 3-3 12 12-12 12-3-3 7-7H0z" fill="currentColor"/></svg></button>
 </div>
 <footer id="hints"></footer>
@@ -33,15 +33,26 @@
 <canvas id="world" hidden></canvas>
 <div id="hud" hidden>
 <div id="bars"></div>
-<div id="clock">90</div>
+<div id="clock"></div>
 <button id="pause" aria-label="Pause">Ⅱ</button>
 <div id="call"></div><div id="combos"><aside></aside><aside></aside></div>
 <div id="banner"></div>
 <div id="buttons"></div><div id="round"></div>
-<div id="touch"></div>
+<div id="touch" role="group" aria-label="Touch controls"></div>
 <div id="round-result" hidden></div>
 </div>
 <div id="overlay" hidden></div>
+<section id="turn" role="dialog" aria-modal="true" aria-labelledby="turn-title" hidden>
+  <div class="brand"></div>
+  <div class="turn-art" aria-hidden="true">
+    <svg class="arc" viewBox="0 0 160 60" fill="none" stroke="currentColor" stroke-width="6">
+      <path d="M14 54a85 85 0 0 1 132-14m0-25v26h-26"/>
+    </svg>
+    <div class="handset"><i></i><i></i><b>VS</b></div>
+  </div>
+  <h2 id="turn-title">Turn your phone<br><em>sideways</em></h2>
+  <p>Stuck here? Turn off rotation lock.</p>
+</section>
 <noscript>This game needs JavaScript and WebGL 2.</noscript>
 <!--LICENSES-->
 <script>/*GAME*/</script>

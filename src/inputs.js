@@ -227,31 +227,58 @@ export class Inputs {
   }
 
   attachTouch(root) {
-    for (const button of root.querySelectorAll('[data-action]')) {
+    const buttons = [...root.querySelectorAll('[data-action]')];
+    const directions = new Set(buttons.filter((b) => ['left', 'down', 'right'].includes(b.dataset.action)));
+    const hold = (touch, button) => {
+      const old = touch.button;
+      if (old === button) return;
+      touch.button = button;
+      if (old && ![...this.#touches.values()].some((t) => t.button === old)) old.classList.remove('pressed');
+      button?.classList.add('pressed');
+      this.#update();
+    };
+    for (const button of buttons) {
       button.onpointerdown = (event) => {
         event.preventDefault();
         if (!this.#focused || this.menu || this.#touches.has(event.pointerId)) return;
         const side = this.touchSide();
         if (side === -1) return;
         button.setPointerCapture(event.pointerId);
-        button.classList.add('pressed');
-        this.#touches.set(event.pointerId, { button, side });
-        this.#update();
+        const touch = { origin: button, button: null, side };
+        this.#touches.set(event.pointerId, touch);
+        hold(touch, button);
       };
+      // Capture stays on the original key. Only the direction follows the thumb.
+      if (directions.has(button)) {
+        button.onpointermove = (event) => {
+          const touch = this.#touches.get(event.pointerId);
+          if (touch?.origin !== button) return;
+          const hit = root.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+          const next = hit?.closest('[data-action]');
+          hold(touch, directions.has(next) ? next : null);
+        };
+      }
       const release = (event) => {
-        if (this.#touches.get(event.pointerId)?.button !== button) return;
+        const touch = this.#touches.get(event.pointerId);
+        if (touch?.origin !== button) return;
         this.#touches.delete(event.pointerId);
-        if (![...this.#touches.values()].some((t) => t.button === button)) button.classList.remove('pressed');
-        this.#update();
+        hold(touch, null);
       };
       button.onpointerup = button.onpointercancel = button.onlostpointercapture = release;
     }
   }
 
+  #clearTouches() {
+    for (const [id, { origin, button }] of this.#touches) {
+      this.#touches.delete(id);
+      button?.classList.remove('pressed');
+      if (origin.hasPointerCapture?.(id)) origin.releasePointerCapture(id);
+    }
+  }
+
   reset() {
     this.#keys.clear();
-    for (const { button } of this.#touches.values()) button.classList.remove('pressed');
-    this.#touches.clear();
+    this.#clearTouches();
     this.#actions = [new Set(), new Set()];
     // A held confirm must be released before it can become a jump.
     for (const pad of this.#pads.values()) pad.blocked = new Set(pad.buttons);
@@ -276,7 +303,9 @@ export class Inputs {
         if (action) active[side].add(action);
       }
     }
-    for (const { side, button } of this.#touches.values()) active[side].add(button.dataset.action);
+    for (const { side, button } of this.#touches.values()) {
+      if (button) active[side].add(button.dataset.action);
+    }
     // Publish both sets before callbacks so simultaneous modifiers work. A
     // callback can change menus and cancel the remaining edges on either side.
     this.#actions = active;
@@ -307,6 +336,11 @@ export class Inputs {
         })
       : [];
     this.#pads = next;
+    if (changed && this.#touches.size && this.touchSide() === -1) {
+      // An auto-selected gamepad can hide the pad while a thumb is still down.
+      this.#clearTouches();
+      this.#update();
+    }
     if (changed) this.connected(next.values().next().value?.name ?? '', lost);
     if (!this.#focused) this.reset();
     else this.#update();

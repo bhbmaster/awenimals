@@ -120,9 +120,9 @@ Check the result in play before sharing it.
 
 - The twelfth pet fills the middle row. Later additions start a new row. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
 - Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
-- Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in portrait and landscape.
+- Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in landscape. Rotate a phone upright during a round and verify it pauses. Check that a tablet can play in portrait and a narrow split view.
 - Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
-- Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each round opens with 150 HP and 90 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.
+- Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each round opens with 300 HP and 180 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.
 
 Press **M** on the roster to check other modes.
 

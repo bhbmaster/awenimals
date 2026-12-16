@@ -899,7 +899,7 @@ function event(type, p, d) {
     }
     phase = 'finish';
     end = 0;
-    audio.setMode('win');
+    audio.setMode('win', p);
     sound('finish');
     $('hud').classList.add('end');
     flash(p.pet.finisher, 4.25);

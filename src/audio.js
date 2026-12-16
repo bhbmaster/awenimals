@@ -146,10 +146,16 @@ export class Soundtrack {
     if (this.ctx) this._score();
   }
 
-  setMode(mode) {
+  setMode(mode, winner) {
     if (this.mode === mode) return;
     this._hush();
-    this._clearCalls();
+    // A deciding hit can land at the very start of Micky’s sustained final note.
+    const finishBeam =
+      mode === 'win' &&
+      winner?.move?.name === beam.name &&
+      winner.move.age >= winner.move.start &&
+      winner.side === this.chantOwner;
+    this._clearCalls(finishBeam);
     this.preview = false;
     this.mode = mode;
     if (this.ctx) this._score();
@@ -195,12 +201,12 @@ export class Soundtrack {
     this.chantEnd = 0;
   }
 
-  _clearCalls() {
+  _clearCalls(keepChant = false) {
     if (this.calls) {
       this.calls.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
       this.calls = null;
     }
-    this.cancelChant();
+    if (!keepChant) this.cancelChant();
   }
 
   _chant(t, name, owner) {

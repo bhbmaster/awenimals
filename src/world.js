@@ -279,7 +279,9 @@ function somersault(r, p, dt, travel, kitty) {
   return tuck;
 }
 
-function pose(r, p, t, dt, intro, end, won, answer) {
+const finalHa = (release) => pulse(release, -0.035, 0.055, 0.54, 0.72);
+
+function pose(r, p, t, dt, intro, end, won, answer, finishingHa) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -403,7 +405,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
       0.88 * pulse(age, 0.4, 0.47, 0.6, 0.7),
       pulse(age, 0.76, 0.84, 0.94, 1.03),
       0.88 * pulse(age, 1.09, 1.16, 1.31, 1.41),
-      pulse(release, -0.035, 0.055, 0.24, 0.38),
+      finalHa(release),
     );
   if (n === 'nova')
     vocal = max(0.54 * pulse(age, 0, 0.065, 0.2, 0.285), pulse(age, 0.28, 0.37, 0.55, 0.72));
@@ -609,7 +611,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   );
   const face = j['head-face'],
     jaw = face.morphTargetDictionary?.JawOpen;
-  r.mouth.value = blend(r.mouth.value, vocal, 1 - exp(-dt * 56));
+  r.mouth.value = blend(r.mouth.value, max(vocal, finishingHa), 1 - exp(-dt * 56));
   if (jaw !== undefined) face.morphTargetInfluences[jaw] = r.mouth.value;
   for (const [s, l] of [
     [-1, 'L'],
@@ -753,12 +755,17 @@ export class World {
     rigs.forEach((rig, i) => {
       let p = match.players[i];
       const won = match.winner === i;
+      // Combat freezes at the winning hit. Continue the vowel on the celebration clock.
+      const finishingHa =
+        won && p.move?.name === beam.name && p.move.age >= p.move.start
+          ? finalHa(p.move.age - p.move.start + max(0, rest, end))
+          : 0;
       // Let the impact read, then land and catch a breath. Reserve the hug for the deciding round.
       if (rest >= 0.12) {
         const y = max(0, p.y - 9.8 * (rest - 0.12) ** 2);
         p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won, stun: 0, flash: 0, parry: 0, purr: 0 };
       }
-      pose(rig, p, t, dt, intro, end, won, answer);
+      pose(rig, p, t, dt, intro, end, won, answer, finishingHa);
     });
     scene.updateMatrixWorld();
     const aim = 1.1 + lift - 0.16 * close;

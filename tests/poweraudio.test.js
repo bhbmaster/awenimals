@@ -166,7 +166,34 @@ test('Micky voices five separate beats and releases the beam on the last Ha', ()
   for (const t of [0.13, 0.46, 0.85, 1.16, release + 0.07]) {
     assert.ok(rms(t - 0.03, t + 0.03) > 0.1, 'missing syllable at ' + t);
   }
+  const firstHa = rms(0.83, 1);
+  assert.ok(rms(release + 0.04, release + 0.6) > 1.4 * firstHa, 'accent the last Ha');
+  assert.ok(rms(release + 0.5, release + 0.66) > 0.12, 'sustain the vowel through the beam');
   for (const gap of [0.39, 0.73, 1.06, release - 0.07]) {
     assert.ok(rms(gap - 0.012, gap + 0.012) < 0.03, 'overlapping syllables at ' + gap);
+  }
+});
+
+test('a winning beam can finish the last Ha before the purr, even in a mirror match', () => {
+  for (const side of [0, 1]) {
+    for (const [winner, age, keep] of [
+      [side, 1.51, true],
+      [1 - side, 1.51, false],
+      [side, 1.2, false],
+    ]) {
+      const { s, clips } = mix();
+      s.setMode('fight');
+      s.play('beam', 8, side);
+      const bus = s.chant;
+      s.ctx.currentTime += age;
+      s.setMode('win', { side: winner, move: { name: 'beam', age, start: beam.stats[0] } });
+      assert.equal(s.chant, keep ? bus : null);
+      if (keep) {
+        assert.ok(clips[0].end > s.ctx.currentTime + 0.6);
+        assert.ok(clips[0].end < s.ctx.currentTime + 1.05);
+        s.setMuted(true);
+        assert.equal(s.chant, null);
+      }
+    }
   }
 });

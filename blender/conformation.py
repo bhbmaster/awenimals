@@ -15,8 +15,10 @@ PROFILES = [
     (0.445, 0.708, 0.569, 1.013, 0.714),
     (0.489, 0.742, 0.180, 1.414, 0.128),
     (0.326, 0.851, 0.694, 1.219, 0.817),
+    (0.341, 1.008, 0.755, 1.428, 0.885),
+    (0.317, 0.61, 0.24, 1.618, 0.165),
 ]
-PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073]
+PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073, 0.086, 0.072]
 
 
 def trunk(b):
@@ -40,6 +42,13 @@ def trunk(b):
         "nape", (0, withers + 0.055, L * 0.793), b.neck + V((0, 0.164, 0.012)), 0.681 * B, 1.047, 0.78
     )
     b.bridge("nape", (0, withers + 0.04, L * 0.923), b.neck + V((0, 0.046, 0.13)), 0.56 * B, 1.039)
+    if k == 9:
+        # A broad retriever breast with a longer, tapered ruff, accentuated
+        # by a second layer of fine golden hair in the render groom.
+        b.muscle("rib", (0, withers - 0.055, L * 0.817), (0.299, 0.368, 0.293), 0.205)
+        b.bridge(
+            "rib", (0, withers + 0.026, L * 0.538), b.neck + V((0, 0.091, 0.019)), 0.267, 1.0, 0.924
+        )
     # Two moving shoulder blades slide backward over the outer ribs.
     for sign, label in ((-1, "L"), (1, "R")):
         scap = (sign * B * 0.577, withers + 0.79 * B, L * 0.437)

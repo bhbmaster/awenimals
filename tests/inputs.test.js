@@ -275,3 +275,223 @@ for (const id of ['Xbox Wireless Controller', 'DualSense Wireless Controller']) 
     assert.deepEqual(events, ['down', 'guard', 'skill', 'modifier']);
   });
 }
+
+function padAt(pads, index, id) {
+  pads[index] = {
+    index,
+    id,
+    mapping: 'standard',
+    connected: true,
+    axes: [0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+  };
+  return pads[index];
+}
+
+test('settings, navigation and confirmation are available from keyboard and every pad slot', (t) => {
+  const { controls, key, pads, events } = rig(t);
+  key('keydown', 'KeyM');
+  key('keyup', 'KeyM');
+  for (let i = 0; i < 4; i++) padAt(pads, i, i % 2 ? 'DualSense' : 'Xbox');
+  controls.poll();
+  assert.deepEqual(
+    controls.options().map((device) => device.id),
+    ['keyboard', 'pad0', 'pad1', 'pad2', 'pad3', 'cpu'],
+  );
+  assert.equal(new Set(controls.options().map((device) => device.label)).size, 6);
+  for (const pad of pads) {
+    for (const i of [8, 14, 15, 0, 1]) {
+      pad.buttons[i].pressed = true;
+      controls.poll();
+      pad.buttons[i].pressed = false;
+      controls.poll();
+    }
+  }
+  assert.deepEqual(events, [
+    'settings',
+    ...pads.flatMap(() => ['settings', 'left', 'right', 'confirm', 'back']),
+  ]);
+});
+
+test('two keyboards share one physical keyboard without leaking movement, guard or modifiers', (t) => {
+  const { controls, key } = rig(t);
+  const moves = [];
+  controls.press = (action, side) => moves.push([action, side]);
+  assert.equal(controls.assign('keyboard', 'keyboard'), true);
+  controls.menu = false;
+  assert.equal(controls.sharedKeyboard, true);
+  assert.deepEqual(controls.layout(0), ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc']);
+  assert.deepEqual(controls.layout(1), ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc']);
+  for (const code of ['KeyA', 'ArrowRight', 'KeyS', 'ShiftRight', 'Space', 'KeyR', 'KeyL']) {
+    key('keydown', code);
+  }
+  assert.deepEqual(controls.state(0), { axis: -1, down: true, guard: true, modifier: false, special: false });
+  assert.deepEqual(controls.state(1), { axis: 1, down: false, guard: false, modifier: true, special: true });
+  assert.deepEqual(moves.slice(-2), [
+    ['skill', 0],
+    ['special', 1],
+  ]);
+  controls.reset();
+  moves.length = 0;
+  for (const code of ['ShiftLeft', 'Enter', 'KeyF', 'KeyG', 'KeyT', 'KeyJ', 'KeyK', 'KeyI'])
+    key('keydown', code);
+  assert.deepEqual(moves, [
+    ['modifier', 0],
+    ['guard', 1],
+    ['light', 0],
+    ['heavy', 0],
+    ['special', 0],
+    ['light', 1],
+    ['heavy', 1],
+    ['skill', 1],
+  ]);
+});
+
+test('a solo keyboard keeps the normal bindings on either side and a CPU ignores movement', (t) => {
+  const { controls, key } = rig(t);
+  controls.menu = false;
+  for (const side of [0, 1]) {
+    const pair = ['cpu', 'cpu'];
+    pair[side] = 'keyboard';
+    assert.equal(controls.assign(...pair), true);
+    assert.equal(controls.device(side), 'keyboard');
+    assert.equal(controls.device(1 - side), 'CPU');
+    assert.deepEqual(controls.layout(side).slice(5, 9), ['J', 'K', 'I', 'L']);
+    for (const code of ['KeyD', 'KeyS', 'KeyI', 'KeyL', 'ShiftRight', 'Space']) key('keydown', code);
+    assert.deepEqual(controls.state(side), {
+      axis: 1,
+      down: true,
+      guard: true,
+      modifier: true,
+      special: true,
+    });
+    assert.deepEqual(controls.state(1 - side), {
+      axis: 0,
+      down: false,
+      guard: false,
+      modifier: false,
+      special: false,
+    });
+    assert.equal(controls.held('skill', side), true);
+    assert.equal(controls.held('skill', 1 - side), false);
+  }
+});
+
+test('two pads report simultaneous chords on their own fighter, ignoring unassigned controllers', (t) => {
+  const { controls, pads, key } = rig(t);
+  const unassigned = padAt(pads, 0, 'Other');
+  const xbox = padAt(pads, 1, 'Xbox Wireless Controller');
+  const ps = padAt(pads, 3, 'DualSense Wireless Controller');
+  controls.poll();
+  assert.equal(controls.assign('pad3', 'pad1'), true);
+  assert.equal(controls.assign('pad1', 'pad1'), false);
+  assert.equal(controls.assign('pad0', 'pad2'), false);
+  assert.equal(controls.device(0), 'PlayStation');
+  assert.equal(controls.layout(0)[7], 'R1');
+  assert.equal(controls.layout(1)[7], 'RB');
+  const hits = [];
+  controls.press = (action, side) => {
+    if (action === 'skill') hits.push([side, controls.held('modifier', side), controls.held('down', side)]);
+  };
+  controls.menu = false;
+  unassigned.buttons[4].pressed = true;
+  key('keydown', 'KeyL');
+  xbox.buttons[5].pressed = ps.buttons[5].pressed = true;
+  xbox.buttons[6].value = 0.8;
+  ps.buttons[13].pressed = true;
+  ps.axes[0] = -0.9;
+  xbox.axes[0] = 0.9;
+  controls.poll();
+  controls.poll();
+  assert.deepEqual(hits, [
+    [0, false, true],
+    [1, true, false],
+  ]);
+  assert.deepEqual(controls.state(0), {
+    axis: -1,
+    down: true,
+    guard: false,
+    modifier: false,
+    special: false,
+  });
+  assert.deepEqual(controls.state(1), { axis: 1, down: false, guard: false, modifier: true, special: false });
+});
+
+test('unplugging a pad releases its side only, leaving the assigned keyboard intact', (t) => {
+  const { controls, connect, key } = rig(t);
+  const pad = connect();
+  const changes = [];
+  controls.connected = (label, lost) => changes.push([label, lost]);
+  controls.assign('pad1', 'keyboard');
+  controls.menu = false;
+  key('keydown', 'KeyI');
+  pad.buttons[5].pressed = true;
+  controls.poll();
+  assert.equal(controls.held('skill', 0), true);
+  pad.connected = false;
+  controls.poll();
+  assert.equal(controls.held('skill', 0), false);
+  assert.equal(controls.held('skill', 1), true);
+  assert.deepEqual(changes, [['', [0]]]);
+  assert.equal(controls.assign('pad1', 'keyboard'), false);
+  pad.connected = true;
+  pad.buttons[5].pressed = false;
+  controls.poll();
+  assert.equal(controls.device(0), 'Xbox');
+  assert.deepEqual(changes.at(-1), ['Xbox', []]);
+});
+
+test('CPU spectators can pause with Escape or any controller without sending fighter inputs', (t) => {
+  const { controls, key, events, pads } = rig(t);
+  const pad = padAt(pads, 3, 'DualSense');
+  controls.poll();
+  assert.equal(controls.assign('cpu', 'cpu'), true);
+  controls.menu = false;
+  key('keydown', 'KeyJ');
+  key('keydown', 'Escape');
+  key('keyup', 'Escape');
+  pad.buttons[2].pressed = true;
+  pad.axes[1] = -0.91;
+  pad.buttons[9].pressed = true;
+  controls.poll();
+  controls.poll();
+  assert.deepEqual(events, ['pause', 'pause']);
+  assert.equal(controls.held('up'), false);
+  controls.menu = true;
+  controls.poll();
+  assert.deepEqual(events, ['pause', 'pause']);
+});
+
+test('touch follows the human side, preserves multiple contacts and clears every pressed style on reset', (t) => {
+  const { controls } = rig(t);
+  const buttons = ['down', 'skill'].map((action) => {
+    const classes = new Set();
+    return {
+      dataset: { action },
+      classes,
+      setPointerCapture() {},
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+    };
+  });
+  controls.attachTouch({ querySelectorAll: () => buttons });
+  controls.assign('cpu', 'keyboard');
+  controls.menu = false;
+  const touch = (pointerId) => ({ pointerId, preventDefault() {} });
+  const [down, skill] = buttons;
+  down.onpointerdown(touch(1));
+  down.onpointerdown(touch(2));
+  skill.onpointerdown(touch(3));
+  down.onpointercancel(touch(1));
+  assert.equal(controls.held('down', 1), true);
+  assert.equal(controls.held('skill', 1), true);
+  assert.equal(controls.held('down', 0), false);
+  skill.onlostpointercapture(touch(3));
+  assert.equal(controls.held('skill', 1), false);
+  controls.reset();
+  assert.ok(buttons.every((button) => !button.classes.size));
+  assert.equal(controls.held('down', 1), false);
+  controls.assign('cpu', 'cpu');
+  skill.onpointerdown(touch(4));
+  assert.equal(controls.held('skill'), false);
+  assert.equal(controls.held('skill', 1), false);
+});

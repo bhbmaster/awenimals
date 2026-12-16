@@ -5,6 +5,7 @@ import { dress } from './surfaces.js';
 import { Lighting } from './lighting.js';
 import { Focus } from './focus.js';
 import { Effects } from './fx.js';
+import { Snacks, markMirror } from './snacks.js';
 import { Love } from './love.js';
 import { pets } from './pets.js';
 import { clamp, specials, START_GAP } from './combat.js';
@@ -51,7 +52,7 @@ function expression(mesh, id, amount, mouth) {
     s.uniforms.blink = amount;
     const lips = mesh.userData.lips ?? [0, 0, 1];
     s.uniforms.mouth = mouth;
-    s.uniforms.lip = { value: new T.Vector4(...lips, id === 8 || id === 0 ? 1 : 0) };
+    s.uniforms.lip = { value: new T.Vector4(...lips, [0, 8, 9, 10].includes(id) ? 1 : 0) };
 
     s.uniforms.centers = { value: new T.Vector4(x, y, z, w) };
     s.uniforms.radiusE = { value: new T.Vector2(rx, ry) };
@@ -183,9 +184,10 @@ function rigPlayer(nodes, animation) {
   };
 }
 
-const revolutions = { curl: 1, orbit: 2, leap: 1 };
+const revolutions = { curl: 1, orbit: 2, leap: 1, prism: 1, mirage: -2 };
 const voice = {
   honk: 1,
+  silent: 1,
   loud: 1,
   echo: 2,
   tilt: 1,
@@ -207,7 +209,9 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     em = id === 1,
     pen = id === 7,
     hip = id === 6,
-    micky = id === 8;
+    micky = id === 8,
+    enzo = id === 9,
+    kitty = id === 10;
   const snuggle = done ? ease(0.57, 1.75, end) : 0,
     sleep = done && !won ? ease(1.93, 3.43, end) : 0;
   const move = done ? null : p.move,
@@ -221,7 +225,9 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     struck = done ? 0 : sat(p.flash * 7);
   const speed = p.dash
     ? 3.95
-    : abs(p.walk) / (p.pet.size * (em ? 1.14 : pen ? 0.89 : hip ? 1.05 : id === 3 ? 1.34 : 1.18));
+    : abs(p.walk) /
+      (p.pet.size *
+        (em ? 1.14 : pen ? 0.89 : hip ? 1.05 : id === 3 ? 1.34 : enzo ? 1.53 : kitty ? 0.985 : 1.18));
   r.step = (1 + r.step + dt * speed * (p.walk * d >= 0 ? 1 : -1)) % 1;
   const action = done
     ? won
@@ -272,7 +278,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     phase = r.step;
     transition = p.dash ? 0.045 : id === 0 ? 0.143 : 0.099;
   } else {
-    phase = (t * (em ? 0.92 : hip ? 0.78 : micky ? 0.54 : 0.675) + id * 0.12) % 1;
+    phase = (t * (em ? 0.92 : hip ? 0.78 : micky ? 0.54 : kitty ? 0.916 : 0.675) + id * 0.12) % 1;
     transition = id === 0 ? 0.24 : 0.132;
   }
   r.play(action, phase, dt, transition);
@@ -285,7 +291,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   // The response to a ringside call follows the actual recorded chirp.
   // Never interrupt a strike or a cuddle with the secondary animation.
   const answering = id === 0 && action === 'idle' ? pulse(answer, 0.02, 0.27, 0.52, 0.83) : 0;
-  const vocal =
+  let vocal =
     answering ||
     (pulseN
       ? voiceBeat
@@ -294,9 +300,41 @@ function pose(r, p, t, dt, intro, end, won, answer) {
         : action === 'idle' && id === 5
           ? pulse(cycle, 0.3, 0.53, 1.04, 1.19) * (0.49 + 0.38 * sin(33 * t))
           : 0);
-  const rhythm = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2][id] ?? 8;
+  // Mouth envelopes follow the vowel and bark onsets in audio/ instead
+  // of the moment the hit connects. A held puppy look relaxes into a pant.
+  const age = move?.age ?? 0;
+  const pleading = n === 'plead' ? pulse(age, 0, 0.171, 0.386, 0.624) : 0;
+  if (enzo) {
+    if (n === 'woof') vocal = pulse(age, 0, 0.052, 0.194, 0.355);
+    if (n === 'offer') vocal = 0.86 * pulse(age, 0.013, 0.051, 0.146, 0.215);
+    if (n === 'plead') vocal = 0.29 * pleading;
+    if (n === 'zoomies')
+      vocal = pulse(age, 0, 0.045, 0.134, 0.301) + pulse(age, 0.4, 0.45, 0.537, 0.738);
+    if (action === 'idle') vocal = pulse(cycle, 1.93, 2.17, 3.23, 3.54) * (0.57 + 0.067 * sin(t * 19));
+  }
+  if (kitty) {
+    if (n === 'dance')
+      vocal = max(
+        pulse(age, 0, 0.075, 0.124, 0.202),
+        0.47 * pulse(age, 0.159, 0.21, 0.228, 0.26),
+        0.89 * pulse(age, 0.26, 0.328, 0.36, 0.453),
+        0.44 * pulse(age, 0.395, 0.463, 0.479, 0.528),
+        pulse(age, 0.496, 0.627, 0.738, 0.87),
+      );
+    if (n === 'disco') vocal = pulse(age, 0, 0.073, 0.268, 0.442) + pulse(age, 0.448, 0.51, 0.665, 0.86);
+    if (n === 'groove' || n === 'shuffle') vocal = 0.91 * pulse(age, 0, 0.065, 0.17, 0.309);
+  }
+  const rhythm = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2, 8.6, 9.44][id] ?? 8;
   const nod = snuggle * (won ? sin((end - 1.18) * rhythm) * (micky ? 0.052 : 0.095) : 0.061);
-  const angle = em ? 0.716 : pen ? 0.854 : hip ? 1.086 : 1.076;
+  const angle = kitty
+    ? 0.414 + 0.301 * attack + 0.315 * snuggle
+    : em
+      ? 0.716
+      : pen
+        ? 0.854
+        : hip
+          ? 1.086
+          : 1.076;
   const front = angle * (1 - 0.458 * snuggle);
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;
@@ -312,16 +350,29 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   model.rotation.set(0, front * side + d * (twirl + pivot), 0);
   let px =
     p.x -
-    side * (em ? 0.05 : pen ? 0.065 : hip ? 0.345 : 0.343) * p.pet.size +
+    side * (em ? 0.05 : pen || kitty ? 0.065 : hip ? 0.345 : 0.343) * p.pet.size +
     side * (attack * 0.117 - wind * 0.071);
   let py = p.y;
   if (em) {
     py += attack * (n === 'upper' || n === 'breaker' ? 0.31 : 0.145);
     if (n === 'blitz') py += 0.158 * abs(sin(u * PI * 3));
+    if (n === 'mirage') py += 0.128 * sin(u * PI * 2) ** 2;
   }
   if (n === 'vacuum') py += 0.072 * sin(PI * u);
   if (done) {
-    const pad = em ? 0.351 : pen ? 0.43 : hip ? 0.732 : micky ? 0.728 : 0.619;
+    const pad = em
+      ? 0.351
+      : pen
+        ? 0.43
+        : kitty
+          ? 0.372
+          : enzo
+            ? 0.797
+            : hip
+              ? 0.732
+              : micky
+                ? 0.728
+                : 0.619;
     const arrive = ease(0.12, 1.48, end);
     px = blend(px, -d * (pad + (won ? 0.015 : 0)), arrive) + nod * d * 0.42;
     py = blend(p.y, 0, ease(0, 0.49, end)) + (won ? sin(PI * ease(0.61, 1.54, end)) * 0.42 : 0);
@@ -344,7 +395,15 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     pitch += 0.127 * scan - 0.167 * pulse(cycle, 1.53, 1.97, 2.1, 2.59);
     turn -= p.charge * 0.62 + answering * 0.23;
     pitch -= answering * 0.155;
-    if (n === 'peek') pitch += 0.13 * beat;
+    if (n === 'peek') {
+      pitch -= 0.34 * beat;
+      turn += 0.39 * beat - 0.302 * wind;
+    }
+    if (n === 'observe') {
+      turn -= 0.324 * wind;
+      roll -= 0.213 * wind;
+    }
+    if (n === 'silent') roll += 0.115 * beat;
   }
   if (em) {
     turn -= 0.22 * scan;
@@ -360,6 +419,16 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   if (id === 5) {
     pitch += (0.064 * sin(t * 17) - 0.181) * scan;
     turn += 0.1 * sin(t * 6) * scan;
+  }
+  if (enzo) {
+    turn = 0.399 - 0.31 * scan - 0.173 * pleading + 0.116 * attack + 0.069 * sin(t * 1.7);
+    roll += 0.183 * scan - 0.241 * pleading + 0.068 * vocal;
+    pitch += 0.061 * pleading - 0.106 * scan - 0.057 * vocal;
+  }
+  if (kitty) {
+    turn = 0.252 + 0.074 * sin(3.2 * t) - 0.19 * scan + 0.337 * attack;
+    roll += 0.046 * sin(t * 5.76) + 0.064 * vocal;
+    pitch -= 0.068 * vocal;
   }
   if (hip) turn += 0.12 * sin(2 * PI * r.step) * (action === 'stride');
   if (micky) {
@@ -402,6 +471,13 @@ function pose(r, p, t, dt, intro, end, won, answer) {
           (id === 0 && s < 0 ? 0.292 * scan + 0.18 * answering : 0) +
           0.211 * sleep);
       ear.rotation.x = -0.138 * flick - 0.181 * attack;
+      if (enzo) {
+        // Long folded ears trail the head, rising on the rebound.
+        const swing = jogging ? sin(4 * PI * r.step - 0.617) : 0;
+        ear.rotation.x = 0.109 * attack + 0.24 * swing - 0.107 * vocal - 0.073 * scan;
+        ear.rotation.z =
+          s * (0.042 * flick + 0.1 * pleading + 0.116 * vocal + 0.077 * swing) + 0.104 * roll;
+      }
     }
   }
   for (const mat of r.mats) {
@@ -442,13 +518,16 @@ export class World {
     this.lights = new Lighting(scene, camera, stage, this.r);
     this.focus = new Focus(this.r, scene, camera);
     this.fx = new Effects(scene);
+    this.snacks = new Snacks(scene);
     this.love = new Love(scene);
     this.rigs = await Promise.all(match.players.map(loadPet));
+    if (match.players[0].id === match.players[1].id) markMirror(this.rigs[1].model, match.players[1].id);
     for (const r of this.rigs) scene.add(r.model);
     this.render(0, 1.5, -1);
   }
   event(type, p, detail) {
     this.fx.onEvent(type, p, detail);
+    this.snacks.onEvent(type, p, detail);
     if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     if (type === 'parry') this.jolt = 0.027;
   }
@@ -492,13 +571,17 @@ export class World {
     scene.updateMatrixWorld();
     this.lights.update(rigs);
     this.fx.update(dt, match);
+    this.snacks.update(dt, match);
     if (done) this.love.update(end, rigs[match.winner], rigs[1 - match.winner]);
-    this.focus.render((this.stageIndex === 4 ? 0.22 : 0.57) + 0.41 * close);
+    this.focus.render(
+      (this.stageIndex === 5 ? 0.17 : this.stageIndex === 4 ? 0.22 : 0.57) + 0.41 * close,
+    );
   }
   clear() {
     if (!this.scene) return;
     this.love.dispose();
     this.fx.dispose();
+    this.snacks.dispose();
     this.focus.dispose();
     this.lights.dispose();
     this.stage.dispose();

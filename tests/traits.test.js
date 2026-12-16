@@ -161,6 +161,24 @@ test('Pesto floats only on double jumps, and attacking restores normal descent',
   assert.equal(p.vy, -4);
 });
 
+test('Kitty earns On Beat on the third hit, then spends it or loses it after a second', () => {
+  for (const wait of [0, 1.1]) {
+    const { match, p, b, advance } = practice('kitty');
+    match.cmd('light');
+    advance(0.13);
+    assert.equal(p.traitTime, 0);
+    match.cmd('skill');
+    advance(0.46);
+    assert.ok(b.hp < 100 && p.combo === 3);
+    assert.equal(p.traitLabel, 'On Beat');
+    advance(wait);
+    match.cmd('heavy');
+    advance(0.07);
+    assert.equal(p.move.name, wait ? 'heavy' : 'upper');
+    assert.equal(p.traitTime, 0);
+  }
+});
+
 test('Micky anchors on guard and leaves the High Note healing schedule to combat', () => {
   const [p, b] = pair('micky');
   p.vx = -1.5;
@@ -172,6 +190,50 @@ test('Micky anchors on guard and leaves the High Note healing schedule to combat
   assert.equal(p.traitLabel, 'Purring');
   assert.equal(p.purr, 8);
   assert.equal(p.hp, 68);
+});
+
+test('Best Friend brings a grounded rival closer without lingering momentum', () => {
+  for (const side of [-1, 1]) {
+    const { match, p, b, advance } = practice('enzo', 3.1);
+    p.x *= side;
+    b.x *= side;
+    match.cmd('skill', 0, true);
+    advance(0.31);
+    assert.equal(p.traitLabel, 'Best Friend');
+    assert.ok(b.stun > 0);
+    const halfway = Math.abs(p.x - b.x);
+    assert.ok(halfway > 1.5 && halfway < 3);
+    advance(0.38);
+    const gap = Math.abs(p.x - b.x);
+    assert.ok(gap >= 1 && gap < 1.25);
+    assert.equal(Math.abs(b.vx), 0);
+    advance(0.42);
+    assert.equal(p.traitTime, 0);
+    assert.equal(Math.abs(p.x - b.x), gap);
+  }
+});
+
+test('guard, armor and a jump prevent the pull, and hitting Enzo stops it', () => {
+  for (const defense of ['guard', 'armor', 'jump']) {
+    const { match, p, b, advance } = practice('enzo', 3);
+    if (defense === 'guard') match.cpu = () => ({ guard: true });
+    if (defense === 'armor') match.cmd('heavy', 1, true);
+    if (defense === 'jump') match.cmd('up', 1);
+    match.cmd('skill', 0, true);
+    advance(0.32);
+    assert.ok(b.hp < 100, defense + ' should make contact');
+    assert.equal(p.traitTime, 0, defense);
+    assert.ok(Math.abs(p.x - b.x) >= 2.7, defense);
+  }
+  const { match, p, b, advance } = practice('enzo', 3);
+  match.cmd('skill', 0, true);
+  advance(0.31);
+  assert.ok(p.traitTime > 0);
+  p.stun = 0.08;
+  const position = b.x;
+  advance(0.22);
+  assert.equal(p.traitTime, 0);
+  assert.equal(b.x, position);
 });
 
 // Drive both sides through the same command queue the keyboard and pads use.

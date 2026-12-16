@@ -28,7 +28,19 @@ def coat(k, points):
     x, y, z = points.T
     patch = np.sin(x * 19 + np.cos(z * 12)) * np.sin(y * 24 + np.sin(x * 14))
     edge = 0.012 * patch + 0.009 * np.sin(y * 63 + x * 28) + 0.008 * np.sin(z * 51 - y * 9)
-    base = ["eee2cf", "e2bb91", "f0e7db", "c17634", "d3baa4", "ede1d7", "745052", "4e3022", "efe6dd"][k]
+    base = [
+        "eee2cf",
+        "e2bb91",
+        "f0e7db",
+        "c17634",
+        "d3baa4",
+        "ede1d7",
+        "745052",
+        "4e3022",
+        "efe6dd",
+        "db9c60",
+        "f4ede3",
+    ][k]
     c = np.tile(rgb(base), (len(x), 1))
 
     def paint(col, f):
@@ -56,6 +68,13 @@ def coat(k, points):
             + ramp(0.33, 0.13, y + edge),
         )
         paint("ffefdd", ramp(-0.76, -0.89, z + edge) * ramp(1.12, 1.5, y))
+    if k == 9:
+        # Golden saddle, pale socks and a lighter wavy chest.
+        paint("bc7133", ramp(0.98, 1.39, flank + 0.023 * patch) * 0.72)
+        paint("efbc7d", ramp(0.94, 0.65, flank + edge) * 0.68)
+        paint("f3d4a7", ramp(0.69, 0.126, y + edge) * 0.92 + ramp(0.36, 0.9, z - 0.12 * y + edge))
+        paint("f9deba", ramp(0.9, 0.59, flank + edge) * ramp(0.24, 0.76, z + edge))
+        paint("b76b33", 0.042 * (1 + np.sin(53 * y + 16 * z + 2 * patch)))
     if k == 4:
         paint("6a473c", ramp(-0.35, -1.08, z + edge) + ramp(0.41, 0.123, y) * 0.81)
         paint("fff2de", ramp(0.33, 0.71, z) + ramp(0.166, 0.095, y + edge))
@@ -116,7 +135,7 @@ class Skeleton:
         self.bird = k == 7
         self.emmy = k == 1
         self.hip = k == 6
-        self.dog = k == 3
+        self.dog = k in (3, 9)
         self.body()
         self.rig()
         self.surface()
@@ -144,11 +163,18 @@ class Skeleton:
         self.radius = B = PROFILES[k][0]
         self.H = H = PROFILES[k][1]
         self.length = L = PROFILES[k][2]
+        if k == 10:
+            from dancer import body
+
+            body(self)
+            return
         if self.emmy:
             self.bone("somersault", (0, 0.726, 0.028))
         self.bone("pelvis", (0, H - 0.02, -L * 0.84))
         self.bone("lumbar", (0, H, 0))
-        self.bone("rib", (0, H - (0.048 if k in [0, 2, 4, 5, 8] else 0.013 if k == 3 else 0), L * 0.68))
+        self.bone(
+            "rib", (0, H - (0.048 if k in [0, 2, 4, 5, 8] else 0.013 if self.dog else 0), L * 0.68)
+        )
         self.bone("nape", self.neck)
         if self.bird:
             self.muscle("lumbar", (0, 0.724, -0.018), (0.487, 0.649, 0.482))
@@ -253,7 +279,14 @@ class Skeleton:
                     )
         if not self.bird and not self.hip:
             ctr = V((0, H + 0.117, -L * 1.22)) if not self.emmy else V((0, 0.57, -0.257))
-            if self.dog:
+            if k == 9:
+                # A retriever carries a feathered tail level with the back.
+                ctr = V((0, H + 0.082, -L * 1.15))
+                path = [
+                    (0.058 * np.sin(3 * u), -0.239 * np.sin(2.45 * u) + 0.193 * u**3, -0.967 * u)
+                    for u in [i / 13 for i in range(14)]
+                ]
+            elif self.dog:
                 path = [
                     (0, 0, 0),
                     (0.027, 0.128, -0.128),
@@ -280,9 +313,16 @@ class Skeleton:
                 point = ctr + V(pt)
                 name = self.bone("tail%02d" % i, point)
                 self.tail.append(name)
-                rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086][k] * (
+                rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086, 0.096][k] * (
                     1.0 - 0.33 * i / len(path)
                 )
+                if k == 9:
+                    u = i / (len(path) - 1)
+                    rad *= 1 - 0.65 * u**4
+                    fringe = 0.107 * np.sin(np.pi * u) ** 0.76
+                    self.muscle(
+                        name, point + V((0, -fringe * 0.6, 0)), (rad * 0.91, rad + fringe, rad * 1.72)
+                    )
                 if i:
                     self.bridge(name, prev, point, rad, 1.0, 0.839)
                 self.muscle(name, point, (rad, rad, rad))
@@ -428,6 +468,14 @@ class Skeleton:
                 )
                 light = ramp(-0.847, -0.534, part[:, 2] + fringe) * ramp(1.12, 1.38, part[:, 1])
                 colors[mask] = rgb("c17937") + (rgb("f0dfc9") - rgb("c17937")) * light[:, None]
+            if k == 9:
+                t = points[mask]
+                light = ramp(1.065, 0.746, t[:, 1] + 0.022 * np.sin(t[:, 2] * 57))
+                colors[mask] = rgb("c78343") + (rgb("f5cd90") - rgb("c78343")) * light[:, None]
+            if k == 10:
+                a, b, c = points[mask].T
+                rings = 0.56 + 0.43 * np.sin(36 * (b - a - c * 0.48) + 0.47 * np.sin(47 * c))
+                colors[mask] = rgb("30221b") + (rgb("715239") - rgb("30221b")) * rings[:, None]
             if k in (2, 4):
                 colors[mask] = rgb("312627" if k == 2 else "513a2c")
             if k in (5, 8):

@@ -338,6 +338,13 @@
   line-height: 1.32;
   color: #ccd1d9;
 }
+.move-list.extended .technique {
+  padding-block: 0.43em;
+  row-gap: 0.17em;
+}
+.move-list.extended .technique p {
+  font-size: 0.94em;
+}
 .technique > div:first-child,
 .routes strong {
   display: flex;

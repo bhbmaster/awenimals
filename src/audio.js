@@ -131,6 +131,11 @@ export class Soundtrack {
     this.answerEnd = 0;
   }
 
+  _bird(t, bus = this.master) {
+    this._note(bus, t, 'sine', [2270, 3110, 3680, 2970], 0.091, 0.046, 0.018, -0.39);
+    this._note(bus, t + 0.117, 'sine', [2790, 3670, 3190, 2370], 0.125, 0.043, 0.024, -0.29);
+  }
+
   _reply(t, id) {
     if (!this.commentary || this.mode !== 'fight' || t < this.nextReply) return;
     const [delay, first, second] = replies[id];
@@ -141,6 +146,7 @@ export class Soundtrack {
     if (id === 'peek') {
       const answer = t + this.buffers.get('call-' + line).duration + 0.03;
       if (this._voice(answer, 'winstony', 1.12, 0.54, 0, bus)) {
+        this._bird(answer - 0.28, bus);
         this.answerAt = answer;
         this.answerEnd = answer + this.buffers.get('winstony').duration / 1.12;
       }
@@ -403,7 +409,17 @@ export class Soundtrack {
         break;
       case 'peek':
         n(0, 'noise', [680, 1480], 0.14, 0.086, 0.053);
-        if (t >= this.answerEnd) this._voice(t, 'honk', 1.19, 0.42, 0.195);
+        // The call-and-response version already has its own timed twitter.
+        if (t >= this.answerEnd) {
+          this._bird(t + 0.045);
+          this._voice(t, 'honk', 1.19, 0.42, 0.195);
+        }
+        break;
+      case 'silent':
+        break;
+      case 'observe':
+        n(0, 'noise', [447, 1770, 810], 0.28, 0.059, 0.064);
+        n(0.045, 'sine', [588, 882], 0.215, 0.05, 0.063);
         break;
       case 'echo':
         for (const d of [0, 0.21, 0.42]) {
@@ -428,6 +444,25 @@ export class Soundtrack {
         if (count === 5) n(0, 'bass', [87, 142, 215], 0.67, 0.119, 0.36);
         break;
       }
+      case 'prism':
+        this._voice(t, 'emmy', 1.08, 0.41);
+        for (const pan of [-0.48, 0.48]) {
+          n(0.05, 'keys', [294, 588 + 26 * pan, 392, 1175 + 48 * pan], 0.48, 0.062, 0.082, pan);
+          n(0.19, 'sine', [1175, 881 + 13 * pan, 1470], 0.38, 0.048, 0.051, -pan);
+        }
+        chime([74, 81, 86, 88], 0.071, 0.043, 0.085);
+        break;
+      case 'mirage':
+        for (const [delay, pan] of [
+          [0, -0.35],
+          [0.135, 0.38],
+          [0.27, -0.25],
+        ]) {
+          n(delay, 'noise', [500, 3900, 780], 0.19, 0.103, 0.04, pan);
+          n(delay, 'keys', [588, 295 + pan * 44, 882], 0.21, 0.062, 0.033, pan);
+          this._voice(t + delay, 'emmy', 1.08 + delay, 0.34 - delay, 0.142);
+        }
+        break;
       case 'tilt':
         n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
         this._voice(t, 'bender', 1.21, 0.36, 0.27);
@@ -544,6 +579,19 @@ export class Soundtrack {
         n(0.01, 'noise', [290, 1780, 320], 0.354, 0.116, 0.153);
         n(0.044, 'bass', [82, 113, 54], 0.348, 0.118, 0.147);
         break;
+      case 'ram':
+        this._voice(t, 'purr', 1.06, 0.68, 0.39);
+        n(0, 'noise', [610, 1930, 430], 0.29, 0.17, 0.098);
+        n(0.095, 'bass', [156, 87, 41], 0.308, 0.175, 0.04);
+        n(0.115, 'sine', [748, 597], 0.116, 0.06);
+        break;
+      case 'fort':
+        this._voice(t, 'purr', 0.97, 0.77, 0.69);
+        for (const delay of [0, 0.104]) {
+          n(delay, 'bass', [127, 78, 58], 0.183, 0.107);
+          n(delay, 'keys', delay ? 587 : 440, 0.279, 0.068, 0.008);
+        }
+        break;
       case 'roar':
         // Lionheart keeps Micky's little meow, with a rumbling purr underneath.
         this._call(t, 8);
@@ -552,6 +600,49 @@ export class Soundtrack {
         n(0.26, 'bass', [179, 81, 43], 0.481, 0.146, 0.04);
         chime([74, 81, 86, 89, 93], 0.074, 0.045, 0.288);
         break;
+      case 'offer':
+        this._voice(t, 'enzo-hop', 1.14, 0.38, 0.205);
+        n(0.089, 'noise', [3600, 1040], 0.079, 0.098, 0.026);
+        n(0.116, 'triangle', [431, 168], 0.092, 0.072);
+        break;
+      case 'plead':
+        this._voice(t, 'enzo-plead', 1, 0.43);
+        chime([86, 93], 0.084, 0.029, 0.32);
+        break;
+      case 'woof':
+        // Leave the attack of the woof clear before the low shockwave.
+        this._voice(t, 'enzo', 1, 0.62);
+        n(0.135, 'noise', [688, 2770, 812], 0.32, 0.089, 0.061);
+        n(0.175, 'bass', [139, 72, 49, 35], 0.375, 0.161, 0.022);
+        break;
+      case 'zoomies':
+        this._voice(t, 'enzo', 1.1, 0.49);
+        this._voice(t + 0.4, 'enzo-hop', 1, 0.52);
+        for (const delay of [0, 0.2, 0.4]) {
+          n(delay, 'noise', [560, 3190, 830], 0.179, 0.094, 0.065, delay === 0.2 ? 0.22 : -0.22);
+          n(delay + 0.16, 'sine', [162, 67], 0.141, 0.127);
+        }
+        break;
+      case 'groove':
+      case 'shuffle':
+      case 'dance':
+      case 'disco': {
+        // Original syncopated accents at the fight score's 134 BPM.
+        const beat = 15 / 134;
+        const big = id === 'disco' || id === 'dance';
+        if (big) this._voice(t, 'kitty-' + id, 1, 0.52);
+        else this._voice(t, 'kitty', id === 'shuffle' ? 1.04 : 0.94, 0.285, 0.295);
+        if (id === 'disco') this._voice(t + beat * 4, 'kitty', 0.97, 0.29, 0.39);
+        const steps = { groove: [0, 2], shuffle: [0, 1, 3], dance: [0, 3, 5, 6], disco: [0, 2, 3, 5, 7] };
+        for (const i of steps[id]) {
+          const at = i * beat;
+          n(at, 'bass', hz([38, 50, 45, 53, 38, 45, 36, 50][i]), 0.154, 0.112, 0.006);
+          n(at + beat / 2, 'noise', [8400, 3850], 0.071, 0.073, 0.005, i % 2 ? 0.3 : -0.3);
+          if (i % 2) n(at, 'keys', hz(i === 3 ? 69 : 72), 0.134, 0.056, 0.007, -0.2);
+        }
+        if (id === 'disco') chime([81, 86, 89, 88], beat / 2, 0.042, beat * 5);
+        break;
+      }
       case 'leap':
       case 'counter':
       case 'rush':

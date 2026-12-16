@@ -74,6 +74,21 @@ test('the same roll starts a combo on hard but not on easy or below its meter co
   }
 });
 
+test('only a grounded CPU can answer danger with Observe or Pillow Fort', () => {
+  for (const [id, expected] of [['winstony', 'observe'], ['micky', 'fort']]) {
+    const ground = duel(id, { meter: 50 });
+    ground.match.start(ground.human, 'jab');
+    ground.decide();
+    assert.equal(ground.cpu.move.name, expected);
+    const landing = duel(id, { meter: 50 });
+    landing.cpu.y = 0.035;
+    landing.cpu.vy = -0.6;
+    landing.match.start(landing.human, 'jab');
+    landing.decide();
+    assert.notEqual(landing.cpu.move?.name, expected);
+  }
+});
+
 test('each CPU completes its own route, including airborne links, then acts again', () => {
   for (const pet of pets) {
     if (!pet.combo) continue;

@@ -1,4 +1,4 @@
-"""Build all nine articulated pets with Blender. Run with blender -b -t 4 -P blender/fighters.py"""
+"""Build all eleven articulated pets with Blender. Run with blender -b -t 4 -P blender/fighters.py"""
 
 import bpy
 from math import sqrt, sin, cos, exp, pi
@@ -15,7 +15,19 @@ from conformation import PROFILES
 from actions import animate, studio
 from groom import groom
 
-names = ["winstony", "emmy", "bender", "kabosu", "grumpy", "oatmeal", "moo", "pesto", "micky"]
+names = [
+    "winstony",
+    "emmy",
+    "bender",
+    "kabosu",
+    "grumpy",
+    "oatmeal",
+    "moo",
+    "pesto",
+    "micky",
+    "enzo",
+    "kitty",
+]
 cream = "ffefda"
 white = "fff9f1"
 v = Vector
@@ -221,6 +233,24 @@ heads = [
         (243, 314, 414, 294),
         0.00194,
     ),
+    (
+        312,
+        22,
+        461,
+        [0, 99, 133, 151, 156, 151, 140, 123, 105, 90, 0],
+        (311, 365),
+        (230, 188, 392, 188),
+        0.00233,
+    ),
+    (
+        316,
+        118,
+        495,
+        [0, 145, 181, 197, 216, 224, 221, 196, 157, 107, 0],
+        (330, 373),
+        (242, 282, 408, 282),
+        0.00172,
+    ),
 ]
 # Between the base, widest point, and tips, the pinnae twist and taper.
 ears = [
@@ -233,6 +263,8 @@ ears = [
     [(117, 189, 83, 113, 55, 69), (498, 192, 546, 115, 579, 65)],
     [],
     [(179, 231, 141, 139, 61, 78), (438, 218, 487, 102, 509, 15)],
+    [(175, 125, 81, 258, 124, 409), (449, 125, 547, 258, 500, 409)],
+    [(182, 228, 157, 123, 119, 23), (459, 224, 473, 133, 510, 23)],
 ]
 
 
@@ -249,10 +281,10 @@ def build(k):
     }
     peng = k == 7
     hip = k == 6
-    dog = k == 3
+    dog = k in (3, 9)
     cx, top, bottom, widths, (mx, my), eyes, unit = heads[k]
     cy = (top + bottom) / 2
-    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736][k]
+    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736, 0.823, 0.70][k]
     unit *= scale
     Y, Z = PROFILES[k][3:]
     R = max(widths) * unit
@@ -285,11 +317,11 @@ def build(k):
         def mound(x, y, w, h2):
             return exp(-(((u - x) / w) ** 2) - ((h - y) / h2) ** 2)
 
-        width = [75, 81, 107, 108, 101, 94, 185, 31, 102][k]
+        width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99][k]
         muzzle = mound(mx, my, width, 115 if k == 0 else 90)
-        relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122][k] * muzzle
+        relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122, 0.237, 0.087][k] * muzzle
         relief += mound(mx, my, width * 0.57, 49) * (0.174 if peng else 0.038)
-        if k < 6 or k == 8:
+        if k < 6 or k in (8, 10):
             for d in [-1, 1]:
                 relief += 0.044 * mound(mx + d * 48, my + 21, 47, 44)
             for x, y in [eyes[:2], eyes[2:]]:
@@ -297,6 +329,15 @@ def build(k):
             relief += 0.039 * mound(mx, my + 87, 71, 42)
         if hip:
             relief += 0.086 * mound(mx, my + 111, 167, 64)
+        if k == 9:
+            # Stop, long nasal bridge, fleshy pads and the crease under the nose.
+            depth *= 1.12
+            relief += mound(312, 287, 89, 118) * 0.103
+            relief += mound(312, 396, 119, 67) * 0.089
+            for d in [-1, 1]:
+                relief += mound(312 + d * 57, 392, 47, 50) * 0.067
+                relief += mound(312 + d * 81, 154, 63, 36) * 0.031
+                relief += mound(312 + d * 81, 191, 43, 33) * 0.024
         if k == 0:
             relief += 0.106 * mound(mx, my - 5, 179, 119) + 0.072 * mound(mx, my + 55, 113, 53)
         return v(
@@ -311,17 +352,31 @@ def build(k):
             ear = joint("ear" + label, origin, head)
 
             def pinna(a, b):
+                if k == 9:
+                    # Round pendent ears with a fold at the crown and a broad
+                    # soft bell. The flap pivots independently of the skull.
+                    shape = sin(pi * b) ** 0.448
+                    h = by + (ty - by) * b
+                    r = (56 + 18 * b) * shape
+                    u = cx + d * (134 + 62 * sin(pi * b * 0.799)) + r * sin(a)
+                    h += d * r * sin(a) * 0.082
+                    z = Z + 0.029 + 0.058 * b + 0.122 * shape * cos(a)
+                    z += 0.019 * sin(a * 3 + 2 * b) * shape + 0.006 * sin(a * 8 - 4 * b)
+                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
                 b = b**0.87
 
                 def q(a, c, e):
                     return (1 - b) ** 2 * a + 2 * (1 - b) * b * c + b * b * e
 
-                r = [81, 90, 88, 81, 80, 82, 61, 70, 74][k] * (
+                r = [81, 90, 88, 81, 80, 82, 61, 70, 74, 0, 80][k] * (
                     1.0 - b ** (1.7 if not hip else 3)
                 ) ** 0.74
                 x = sin(a) * r
                 u = q(bx, ax, tx) + x
-                h = q(by, ay, ty) + d * x * [0.58, 0.31, 0.34, 0.176, 0.4, 0.37, 0.27, 0, 0.325][k]
+                h = (
+                    q(by, ay, ty)
+                    + d * x * [0.58, 0.31, 0.34, 0.176, 0.4, 0.37, 0.27, 0, 0.325, 0, 0.33][k]
+                )
                 z = (
                     Z
                     - 0.034
@@ -336,12 +391,12 @@ def build(k):
     for i, l in [(0, "L"), (2, "R")]:
         joint("eye" + l, ((eyes[i] - cx) * unit, Y + (cy - eyes[i + 1]) * unit, Z + R * 0.79), head)
     joint("jaw", ((mx - cx) * unit, Y + (cy - my - 20) * unit, Z + R * 0.72), head)
-    if k in [0, 2, 4, 5, 3, 8]:
+    if k in [0, 2, 4, 5, 3, 8, 10]:
         for sign in [-1, 1]:
             for j in range(7):
                 a = (mx - cx) * unit + sign * scale * (0.049 + random.random() * 0.02)
                 h = Y + (cy - my) * unit - 0.005 * j
-                z = Z + R + [0.018, 0, -0.003, 0.028, -0.012, 0.006, 0, 0, 0.018][k]
+                z = Z + R + [0.018, 0, -0.003, 0.028, -0.012, 0.006, 0, 0, 0.018, 0, 0.018][k]
                 length = scale * ((0.22 if dog else 0.392) + random.random() * 0.167)
                 points = []
                 radii = []
@@ -377,6 +432,8 @@ def build(k):
         (324, 413, 145, 0.108),
         (332, 291, 31, 0.019),
         (349, 456, 65, 0.074),
+        (311, 425, 86, 0.097),
+        (329, 423, 68, 0.077),
     ][k]
     skull["lips"] = [lipX, lipY, mouthWidth]
     skull.shape_key_add(name="Basis")
@@ -416,7 +473,7 @@ def build(k):
     image = nodes.new("ShaderNodeTexImage")
     image.location = (-440, 300)
     image.image = bpy.data.images.load(
-        str(base / "art" / ("micky.webp" if k == 8 else "roster%d.webp" % (k // 4)))
+        str(base / "art" / (names[k] + ".webp" if k >= 8 else "roster%d.webp" % (k // 4)))
     )
     image.image.pack()
     mat.node_tree.links.new(image.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
@@ -446,6 +503,14 @@ def build(k):
             "stun": 1,
             "tilt": 1,
             "bubble": 1,
+            "woof": 1,
+            "zoomies": 2,
+            "silent": 1,
+            "offer": 1,
+            "dance": 4,
+            "disco": 2,
+            "groove": 1,
+            "shuffle": 1,
         }.get(clip, 0)
         for frame in range(frames + 1):
             phase = frame / frames
@@ -458,6 +523,12 @@ def build(k):
                 gaze += 0.135 * phase
             if clip in ("tilt", "stun", "question"):
                 gaze -= 0.243 * sin(phase * pi)
+            if k == 10:
+                gaze *= 0.32
+            if k == 9:
+                gaze -= 0.164
+                if clip == "plead":
+                    gaze -= 0.263 * sin(phase * pi)
             head.rotation_euler = (
                 Matrix.Rotation(gaze, 4, "Y") @ Matrix.Rotation(-pi / 2, 4, "X")
             ).to_euler()

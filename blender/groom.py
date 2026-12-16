@@ -118,7 +118,13 @@ def groom(body, portrait):
             flow = np.clip((z - 0.4) * 2.1, 0, 1)
             vec = np.stack((x * 0.37, flow * 0.93, -1 + flow * 0.61), axis=1)
             vec[y > 0.84] = [0.11, 0.38, 0.79]
-            length = [0.022, 0.019, 0.032, 0.036, 0.044, 0.026, 0, 0.061, 0.035][body.k]
+            length = [0.022, 0.019, 0.032, 0.036, 0.044, 0.026, 0, 0.061, 0.035, 0.052, 0.034][body.k]
+            if body.k == 9:
+                # Downward feathering at the tail, breast and cuffs.
+                fringe = np.clip((y - 0.86) * 3.9, 0, 1)
+                vec[:, 2] -= fringe * 2
+                vec[:, 1] += 0.32 * np.sin(x * 42 + z * 13)
+                length = length * (1 + 0.63 * fringe[:, None] + 0.45 * flow[:, None])
         # Flow combed toward the tail on the back and toward the toes on the legs.
         spread = rng.normal(size=origin.shape) * (0.31 if body.bird else 0.145)
         tangent = unit(vec - normal * (normal * vec).sum(1, keepdims=True) + spread)

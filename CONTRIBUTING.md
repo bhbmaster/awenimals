@@ -36,7 +36,7 @@ Run the following from the project root on macOS. **This replaces `models/kabosu
 open blender/kabosu.blend
 ```
 
-The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all nine. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
+The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all eleven. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
 
 ### Shape the pet and preview the motion
 
@@ -88,16 +88,17 @@ Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the ori
 },
 ```
 
-- `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder.
+- `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder. See [Enzo](https://bhbmaster.github.io/meme-versus/?pet=enzo) and [Kitty Cat](https://bhbmaster.github.io/meme-versus/?pet=kitty) for examples of individual portraits.
 - `eyes` controls blinking and sleep. Enter each eye center in viewer order, left x, left y, right x, right y, then one eye’s horizontal and vertical radii. Measure from the top left on a 627 × 627 grid. For a larger square, multiply every measurement by 627 divided by the image width.
-- `move` is the displayed name of the signature move. `kind` chooses its behavior. Reusing a built-in kind gives the new pet that fighter’s skill, enhanced skill and enhanced special through [src/moves.js](src/moves.js). Match the kind to the rig you adapted. Clover uses Kabosu’s `leap`, so the corresponding clips are already present.
-
+- `move` is the displayed name of the signature move. `kind` chooses its behavior. Reusing a built-in kind gives the new pet that fighter’s skill, enhanced moves and any crouching moves through [src/moves.js](src/moves.js). Match the kind to the rig you adapted. Clover uses Kabosu’s `leap`, so the corresponding clips are already present.
 - Optional `physics` values multiply jump speed, air steering, gravity, weight and dash speed. Start each at 1. Heavier pets travel less on impact. Optional `tactics` control the CPU’s willingness to guard, jump or retreat.
-- `combo` supplies the highlighted entry in **Combos** and the sequence the CPU attempts. Use `light`, `heavy`, `skill`, `special` and `up` for normal inputs. Use `tech`, `ultimate` and `upper` for enhanced skill, enhanced special and crouching heavy. List the total cost and test that every hit connects using [the combo tests](tests/routes.test.js).
-- For a unique ability, add a `trait` with `name` and `description` and register a matching ID in [src/traits.js](src/traits.js). Use the jump, land, guard, evade, parry, start, hit or tick events. Keep any state on the individual fighter and cover interruption and expiry in [the trait tests](tests/traits.test.js).
+- `combo` supplies the highlighted entry in **Combos** and the sequence the CPU attempts. Use `light`, `heavy`, `skill`, `special` and `up` for normal inputs. Use `tech`, `ultimate` and `upper` for enhanced skill, enhanced special and crouching heavy. List the total meter cost and add the expected hits to [the combo tests](tests/routes.test.js). Count every impact. For example, Kitty Cat presses skill once but `groove` appears twice in the expected hits.
+- For a unique ability, add a `trait` with `name` and `description` and register a matching ID in [src/traits.js](src/traits.js). Use the jump, land, guard, evade, parry, start, hit or tick events. Keep any state on the individual fighter and cover interruption and expiry in [the trait tests](tests/traits.test.js). Enzo’s **Best Friend** stops drawing the opponent closer when Enzo takes a hit. Kitty Cat’s **On Beat** expires after a second or when the launcher starts.
 - Add an optional short CC0 pet call following the [audio guide](audio/README.md). Name the WAV after the fighter ID.
 
 For unique moves, add a matching entry in [src/moves.js](src/moves.js) in roster order. New signature behaviors need matching rules in [src/combat.js](src/combat.js). Keep move names consistent with the Blender timeline and add any custom rendering in [src/fx.js](src/fx.js). The [combat tests](tests/combat.test.js) exercise every roster entry.
+
+Winstony, Emmy and Micky show how to add crouching moves. The optional fourth and fifth arguments to `kit()` define `lowSkill` (**S+I**, free) and `lowSpecial` (**S+L**, 50 meter). Each needs a matching animation. Holding down selects these moves on the ground. Enhanced inputs take priority, and airborne inputs use the usual move. The `low: true` property separately controls whether a strike can catch a timed duck.
 
 ## 5. Test and share
 
@@ -107,13 +108,25 @@ npm run build
 open dist/index.html
 ```
 
-The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning, portrait and clip timing. To run just those checks after an export, use `node --test tests/assets.test.js`.
+The last command opens the game on a Mac. On other systems open `dist/index.html` in a browser.
 
-The last command in the block opens the game on a Mac. On other systems open `dist/index.html` in a browser. Check the result in play before sharing it.
+The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning, portrait and clip timing. To run just those checks after an export, use `node --test tests/assets.test.js`. For a change to a combo or trait, run `node --test tests/routes.test.js tests/traits.test.js tests/cpu.test.js tests/combat.test.js`. These tests cover the advertised inputs, meter cost, timing and CPU recovery after a block or interruption.
 
-- Select your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
-- Press **C** to see the move list. Test **I**, **L**, **Shift + I** and **Shift + L**. Confirm that **S** ducks and **Space** guards.
+For changes to [controls](src/inputs.js), [match modes](src/modes.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/modes.test.js tests/versus.test.js tests/food.test.js`.
+
+Check the result in play before sharing it.
+
+- The twelfth pet fills the middle row. Later additions start a new row. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
+- Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
+- Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in portrait and landscape.
+- Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
 - Play through a win, a loss and a rematch. Watch the final cuddle from both sides and check that the sleeping pet’s eyes close.
+
+Press **M** on the roster to check other modes.
+
+- **Local versus** lets you pick the same pet twice. Check the second pet’s blue collar at rest and in motion. The collar attaches to `nape`. If the default fit clips, add your pet’s measurements in roster order to `fit` in [src/snacks.js](src/snacks.js). Pause with **Esc** and verify both guides against the [shared keyboard layout](README.md#share-a-keyboard).
+- **CPU vs CPU** lets you watch the pet from either side. Check the signature combo and wait five seconds on the results screen for the next matchup.
+- **Tournament** ends with Micky at Spring. Losing and choosing **Retry floor** should preserve the current rival and arena.
 
 Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Use artwork and sounds you have permission to publish and share. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
 

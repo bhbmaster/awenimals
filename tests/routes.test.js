@@ -14,6 +14,8 @@ const routes = {
   moo: ['chomp', 'rush', 'air', 'dive'],
   pesto: ['jab', 'flap', 'avalanche', 'avalanche'],
   micky: ['jab', 'cross', 'bonk', 'meow'],
+  enzo: ['plead', 'heavy', 'offer'],
+  kitty: ['jab', 'groove', 'groove', 'upper', 'air', 'dive'],
 };
 
 function press(match, key) {

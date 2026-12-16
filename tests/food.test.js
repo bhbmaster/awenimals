@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Match, STEP, EDGE, moveData } from '../src/combat.js';
+
+function round(roll = 0.5, food = true) {
+  const pickups = [];
+  const match = new Match(0, 0, 0, (event, fighter, detail) => {
+    if (event === 'pickup') pickups.push({ side: fighter.side, ...detail });
+  }, { cpu: [false, false], random: () => roll, food });
+  const [a, b] = match.players;
+  function tick(seconds) {
+    for (let i = 0; i < Math.round(seconds / STEP); i++) match.step();
+  }
+  function waitFor(test, limit = 10) {
+    for (let i = 0; !test() && i < limit / STEP; i++) match.step();
+    assert.ok(test(), 'Timed out after ' + limit + 's');
+  }
+  return { match, a, b, pickups, tick, waitFor };
+}
+
+test('snacks drop at varied times and reachable positions, expire and respawn', () => {
+  for (const roll of [0, 0.43, 0.999]) {
+    const { match, a, b, pickups, tick, waitFor } = round(roll);
+    a.x = EDGE - 1.04;
+    b.x = EDGE;
+    tick(4.9);
+    assert.equal(match.food, null);
+    waitFor(() => match.food);
+    assert.ok(Math.abs(match.time - (5 + 4 * roll)) <= STEP + 1e-8);
+    const first = match.food;
+    assert.ok(first.x >= -EDGE && first.x < a.x - 0.52);
+    assert.ok(first.y > 3 && first.age <= STEP);
+    tick(0.8);
+    assert.equal(first.y, 0.32);
+    const life = first.life;
+    match.freeze = 0.25;
+    tick(0.2);
+    assert.equal(first.life, life);
+    waitFor(() => !match.food);
+    const expired = match.time;
+    waitFor(() => match.food, 13);
+    assert.notEqual(match.food, first);
+    assert.ok(Math.abs(match.time - expired - (7 + roll * 5)) <= STEP + 1e-8);
+    assert.equal(pickups.length, 0);
+  }
+});
+
+test('a heal waits for an injured pet, restores up to 12 HP and fires one event', () => {
+  for (const hp of [54, 96]) {
+    const { match, a, b, pickups, tick, waitFor } = round(0.25);
+    b.hp = hp;
+    waitFor(() => match.food);
+    const { x, kind } = match.food;
+    assert.equal(kind, 'heal');
+    a.x = x;
+    tick(1);
+    assert.ok(match.food, 'a full health fighter should leave it available');
+    a.x = x - 1.5;
+    b.x = x;
+    tick(0.5);
+    const amount = Math.min(12, 100 - hp);
+    assert.equal(b.hp, hp + amount);
+    assert.equal(match.food, null);
+    assert.deepEqual(pickups, [{ side: 1, kind, amount, duration: 0, x, y: 0.32 }]);
+  }
+});
+
+test('an airborne catch grants six seconds of extra damage only to the collector', () => {
+  const { match, a, b, pickups, tick, waitFor } = round();
+  waitFor(() => match.food);
+  a.x = match.food.x;
+  match.cmd('up');
+  tick(0.19);
+  assert.equal(pickups.length, 0);
+  waitFor(() => pickups.length > 0);
+  assert.ok(a.y > 0 && pickups[0].y > 1.5);
+  assert.equal(pickups[0].kind, 'power');
+  assert.equal(pickups[0].amount, 1.25);
+  assert.equal(pickups[0].duration, 6);
+  assert.equal(a.powerTime, 6);
+  assert.equal(b.powerBoost, 1);
+  match.freeze = 0.2;
+  tick(0.1);
+  assert.equal(a.powerTime, 6);
+  tick(0.55);
+  b.x = a.x + 1.2;
+  match.cmd('light');
+  tick(0.3);
+  assert.equal(100 - b.hp, Math.round(moveData.jab[3] * 1.25));
+  assert.ok(a.powerTime > 5);
+  tick(a.powerTime);
+  assert.equal(a.powerTime, 0);
+  assert.equal(a.powerBoost, 1);
+  assert.equal(pickups.length, 1);
+});
+
+test('a contested pickup has exactly one winner and either seat can win', () => {
+  const winners = [];
+  for (const roll of [0.2, 0.8]) {
+    const { match, a, b, pickups, waitFor } = round(roll);
+    waitFor(() => match.food);
+    a.x = match.food.x - 0.514;
+    b.x = match.food.x + 0.514;
+    waitFor(() => pickups.length > 0);
+    assert.equal(pickups.length, 1);
+    assert.equal(match.food, null);
+    assert.equal(a.powerBoost + b.powerBoost, 2.25);
+    winners.push(pickups[0].side);
+  }
+  assert.deepEqual(winners.sort(), [0, 1]);
+});
+
+test('a knockout or tiebreak takes priority over food, and food can be disabled', () => {
+  const disabled = round(0, false);
+  disabled.tick(25);
+  assert.equal(disabled.match.food, null);
+  assert.equal(disabled.pickups.length, 0);
+  for (const tie of [false, true]) {
+    const { match, a, b, tick, waitFor, pickups } = round(0);
+    a.hp = b.hp = 35;
+    waitFor(() => match.food);
+    tick(1);
+    a.x = match.food.x;
+    if (tie) match.time = 60 - STEP;
+    else a.hp = 0;
+    match.step();
+    assert.equal(match.food, null);
+    assert.equal(pickups.length, 0);
+    assert.equal(match.winner, tie ? null : 1);
+    if (tie) {
+      tick(7);
+      assert.equal(match.food, null);
+      assert.equal(a.hp, 1);
+      assert.equal(b.hp, 1);
+    }
+  }
+});

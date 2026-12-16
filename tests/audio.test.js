@@ -12,9 +12,9 @@ const voices = Object.fromEntries(
 );
 
 test('every original pet has an individual call and Micky has a full four-second purr', () => {
-  const calls = pets.slice(0, 9).map(({ id }) => voices[id]);
+  const calls = pets.slice(0, 11).map(({ id }) => voices[id]);
   assert.ok(calls.every(Boolean));
-  assert.equal(new Set(calls).size, 9);
+  assert.equal(new Set(calls).size, 11);
   assert.equal(read('purr.wav').length - 44, 24000 * 2 * 4);
 });
 
@@ -91,7 +91,7 @@ test('PCM decoder preserves signs, reuses buffers and accepts pets with no sampl
   assert.equal(played, true);
 });
 
-test('Long Look waits for the speaker to finish and keeps repeated pokes out of the reply', () => {
+test('Bird Watch waits for the speaker to finish and keeps repeated pokes out of the reply', () => {
   const { s, starts } = samplePlayer();
   s.play('peek', 0);
   s.ctx.currentTime = 0.48;
@@ -111,6 +111,71 @@ test('Long Look waits for the speaker to finish and keeps repeated pokes out of 
   s.ctx.currentTime = 11;
   s.play('peek', 0);
   assert.equal(starts.at(-2).name, 'call-hey');
+});
+
+test('Enzo has a single full woof, a soft whimper and a bark on the first and last bounds', () => {
+  const { s, starts } = samplePlayer();
+  for (const name of ['select', 'offer', 'plead', 'woof', 'zoomies']) {
+    s.play(name, 9);
+    s.ctx.currentTime += 1;
+  }
+  assert.deepEqual(
+    starts.map((v) => v.name),
+    ['enzo', 'enzo-hop', 'enzo-plead', 'enzo', 'enzo', 'enzo-hop'],
+  );
+  assert.ok(starts[2].end - starts[2].t > 0.5);
+  assert.ok(starts[3].end - starts[3].t < 0.4);
+  assert.ok(starts[4].end < starts[5].t);
+  assert.ok(Math.abs(starts[5].t - starts[4].t - 0.4) < 0.001);
+});
+
+test('Kitty Cat speaks on the big moves, with no ringside commentary required', () => {
+  const { s, starts } = samplePlayer();
+  s.commentary = false;
+  for (const name of ['select', 'groove', 'shuffle', 'dance', 'disco']) {
+    s.play(name, 10);
+    s.ctx.currentTime += 1;
+  }
+  assert.deepEqual(
+    starts.map((v) => v.name),
+    ['kitty', 'kitty', 'kitty', 'kitty-dance', 'kitty-disco', 'kitty'],
+  );
+  assert.ok(starts[3].end - starts[3].t < 0.92);
+  assert.ok(starts[4].end < starts[5].t + 0.02);
+  s.setMuted(true);
+  s.play('dance', 10);
+  assert.equal(starts.length, 6);
+});
+
+test('Silent Honk makes no sound, Observe is nonvocal, Bird Watch still chirps without commentary', () => {
+  const { s, starts } = samplePlayer();
+  const notes = [];
+  s._note = (bus, at, wave, pitch) => notes.push({ wave, pitch });
+  s.play('silent', 0);
+  assert.equal(notes.length, 0);
+  s.play('observe', 0);
+  assert.ok(notes.length > 0);
+  assert.equal(starts.length, 0);
+  s.commentary = false;
+  s.play('peek', 0);
+  assert.ok(notes.some((n) => n.wave === 'sine' && n.pitch[0] > 2000));
+  assert.deepEqual(
+    starts.map((v) => v.name),
+    ['honk'],
+  );
+});
+
+test('Emmy’s new slides include barks and Micky’s armored loaf moves include a purr', () => {
+  for (const [id, name, clip] of [
+    [1, 'prism', 'emmy'],
+    [1, 'mirage', 'emmy'],
+    [8, 'ram', 'purr'],
+    [8, 'fort', 'purr'],
+  ]) {
+    const { s, starts } = samplePlayer();
+    s.play(name, id);
+    assert.ok(starts.some((v) => v.name === clip));
+  }
 });
 
 test('Winstony gets alternating, spaced replies during a fight only', () => {

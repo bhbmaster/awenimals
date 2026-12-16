@@ -6,11 +6,13 @@ import { pets } from './pets.js';
 function move(name, label, hint, stats, options = {}) {
   return { name, label, hint, stats, ...options };
 }
-function kit(skill, tech, ultimate) {
+function kit(skill, tech, ultimate, lowSkill, lowSpecial) {
   return {
     skill: { ...skill, cost: 0 },
     tech: { ...tech, cost: 50 },
     ultimate: { ...ultimate, cost: 100 },
+    ...(lowSkill && { lowSkill: { ...lowSkill, cost: 0 } }),
+    ...(lowSpecial && { lowSpecial: { ...lowSpecial, cost: 50 } }),
   };
 }
 
@@ -19,8 +21,8 @@ export const moves = [
   kit(
     move(
       'peek',
-      'Long Look',
-      'Stretch out for a long high poke. Can be ducked.',
+      'Bird Watch',
+      'Track a bird overhead and stretch into a long, high poke. Can be ducked.',
       [0.14, 0.46, 2.32, 8, 0.29, 1.25, 0],
       { high: true },
     ),
@@ -36,6 +38,20 @@ export const moves = [
       'Hakai',
       'Release a huge burst. A perfect guard refills the entire meter.',
       [0.26, 0.74, 4.6, 25, 0.46, 7, 4],
+    ),
+    move(
+      'observe',
+      'Observe',
+      'Watch for a strike. Catch it to counter and fill your meter. A miss leaves you open.',
+      [0.39, 0.68, 2.4, 6, 0.35, 2.8, 2.8],
+      { counter: 0.32, requiresCounter: true },
+    ),
+    move(
+      'silent',
+      'Silent Honk',
+      'Send a silent ripple along the floor. It catches a duck but can be jumped.',
+      [0.19, 0.57, 3.43, 12, 0.44, 3.6, 2.7],
+      { low: true },
     ),
   ),
   // Emmy
@@ -60,6 +76,20 @@ export const moves = [
       'Flip forward into a flurry of five quick hits.',
       [0.18, 0.99, 1.59, 6, 0.24, 0.4, 0.4],
       { hop: 4.9, drive: 8, hits: 5, gap: 0.116, endPush: 6.7, endLift: 4.7 },
+    ),
+    move(
+      'prism',
+      'Prism Spin',
+      'Spin low through a rainbow trail to catch a ducking rival.',
+      [0.15, 0.47, 1.77, 8, 0.32, 1.9, 2.1],
+      { low: true, duck: true },
+    ),
+    move(
+      'mirage',
+      'Rainbow Mirage',
+      'Slip back, then rush through two spirals of color. Jump to follow the second hit.',
+      [0.17, 0.72, 1.74, 7, 0.31, 0.56, 1.35],
+      { retreat: 0.075, drive: 8.8, hits: 2, gap: 0.22, endLift: 6.5, endPush: 1.55 },
     ),
   ),
   // Bender
@@ -222,6 +252,68 @@ export const moves = [
       'Hold your ground with armor and launch with a long wave. Jump to chase.',
       [0.32, 0.85, 4.35, 22, 0.48, 1.75, 6.6],
       { armor: 0.4, active: 0.23 },
+    ),
+    move(
+      'ram',
+      'Loaf Ram',
+      'Brace through an early hit, then drive forward in a compact loaf.',
+      [0.2, 0.57, 1.6, 9, 0.31, 3.9, 1.7],
+      { armor: 0.13, drive: 4.8 },
+    ),
+    move(
+      'fort',
+      'Pillow Fort',
+      'Plant your paws and take half damage during the windup. A hit powers up the burst.',
+      [0.36, 0.78, 2.43, 12, 0.45, 5.1, 4.6],
+      { armor: 0.36, fortify: true },
+    ),
+  ),
+  // Enzo
+  kit(
+    move(
+      'offer',
+      'High Five',
+      'Reach forward with one paw. Quick enough to catch a jump, but easy to duck.',
+      [0.118, 0.44, 1.98, 8, 0.27, 2.24, 1.8],
+      { high: true, tall: true },
+    ),
+    move(
+      'plead',
+      'Puppy Eyes',
+      'Tuck your chin and tilt your head to stun a rival. Press heavy as the look lands.',
+      [0.21, 0.63, 3.15, 7, 0.62, 0, 0],
+      { heavyLink: true },
+    ),
+    move(
+      'zoomies',
+      'Golden Zoomies',
+      'Bound forward three times. The last pounce sends your rival flying.',
+      [0.16, 0.89, 1.78, 8, 0.26, 0.85, 1.1],
+      { drive: 8.5, hop: 1.91, hits: 3, gap: 0.2, endPush: 6.2, endLift: 5.2 },
+    ),
+  ),
+  // Kitty Cat
+  kit(
+    move(
+      'groove',
+      'Groove',
+      'Tap twice with alternating paws. Start with a jab to set up On Beat.',
+      [0.11, 0.52, 1.76, 5, 0.26, 0.45, 0],
+      { hits: 2, gap: 0.18 },
+    ),
+    move(
+      'shuffle',
+      'Side Shuffle',
+      'Step away from a short poke, then slide in for two kicks.',
+      [0.18, 0.7, 1.69, 7, 0.3, 0.53, 0.95],
+      { retreat: 0.073, drive: 8.15, hits: 2, gap: 0.2, endPush: 4.6, endLift: 3.4 },
+    ),
+    move(
+      'disco',
+      'Disco Fever',
+      'Dance forward with four quick kicks. The fourth sends your rival spinning away.',
+      [0.15, 0.94, 1.73, 6, 0.26, 0.44, 0.74],
+      { drive: 7.18, hits: 4, gap: 0.17, endPush: 5.8, endLift: 4.4 },
     ),
   ),
 ];

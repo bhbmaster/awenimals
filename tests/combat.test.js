@@ -36,7 +36,7 @@ for (const pet of pets) {
       [pet.kind],
     );
     const hits = seen('hit');
-    assert.equal(hits.length, ['blitz', 'pop'].includes(pet.kind) ? 3 : 1);
+    assert.equal(hits.length, ['blitz', 'pop', 'dance'].includes(pet.kind) ? 3 : 1);
     assert.ok(hits.every((e) => e.side === 1 && e.damage > 0 && e.move === pet.kind));
     assert.equal(
       100 - b.hp,
@@ -382,6 +382,149 @@ test('Shift enhances a double light and an armored launcher for 25 meter each', 
   }
 });
 
+test('Enzo draws a rival into Shake on It from beyond normal heavy range', () => {
+  const { match, a, b, tick, seen } = duel('enzo', 'micky', moveData.plead[2]);
+  a.meter = 50;
+  match.cmd('skill', 0, true);
+  match.cmd('heavy');
+  match.cmd('skill');
+  tick(1);
+  assert.deepEqual(seen('hit').map((e) => e.move), ['plead', 'heavy', 'offer']);
+  assert.equal(a.combo, 3);
+  assert.equal(a.traitTime, 0);
+  assert.ok(b.vx > 0, 'the follow-up hit must still push the rival away');
+});
+
+test('Golden Zoomies bounds three times even if the first pounce misses', () => {
+  for (const [distance, hits] of [[1.3, 3], [4.6, 2]]) {
+    const { match, a, tick, seen } = duel('enzo', 'kabosu', distance);
+    const start = a.x;
+    match.cmd('special', 0, true);
+    tick(1.2);
+    assert.equal(seen('land').filter((e) => e.side === 0).length, 3);
+    assert.equal(seen('hit').length, hits);
+    assert.ok(a.x > start && a.y === 0);
+  }
+});
+
+test('High Five passes over a crouch but Woof reaches a ducking pet', () => {
+  const { match, b, other, tick, seen } = duel('enzo', 'kabosu', 1.63);
+  other.down = true;
+  tick(0.2);
+  match.cmd('skill');
+  tick(0.5);
+  assert.equal(b.hp, 100);
+  match.cmd('special');
+  tick(0.42);
+  assert.deepEqual(seen('hit').map((e) => e.move), ['woof']);
+  assert.ok(b.vx > 0);
+});
+
+test('crouching techniques are optional and enhanced inputs take priority', () => {
+  for (const [i, pet] of pets.entries()) {
+    for (const action of ['skill', 'special']) {
+      const skill = action === 'skill';
+      const low = skill ? moves[i].lowSkill : moves[i].lowSpecial;
+      const normal = skill ? moves[i].skill.name : pet.kind;
+      const enhanced = skill ? moves[i].tech.name : moves[i].ultimate.name;
+      for (const shift of [false, true]) {
+        const { match, a, tick } = duel(pet.id);
+        match.cmd(action, 0, shift, true);
+        tick(STEP);
+        assert.equal(a.move.name, shift ? enhanced : (low?.name ?? normal), pet.id);
+      }
+      if (low) {
+        const { match, a, tick } = duel(pet.id);
+        match.cmd('up');
+        tick(0.1);
+        match.cmd(action, 0, false, true);
+        tick(0.05);
+        const airMove = normal === 'nova' ? 'honk' : normal;
+        assert.equal(a.move.name, airMove);
+      }
+    }
+  }
+});
+
+test('Observe requires an incoming strike and rewards the counter with a full meter', () => {
+  for (const incoming of [false, true]) {
+    const { match, a, b, seen, tick } = duel('winstony');
+    a.meter = 0;
+    match.cmd('skill', 0, false, true);
+    if (incoming) match.cmd('light', 1);
+    tick(1);
+    assert.equal(a.hp, 100);
+    assert.equal(seen('parry').length, Number(incoming));
+    assert.equal(seen('hit').length, Number(incoming));
+    if (incoming) {
+      assert.equal(a.meter, 100);
+      assert.equal(seen('hit')[0].move, 'observe');
+    } else {
+      assert.equal(b.hp, 100);
+      assert.ok(a.meter < 5);
+    }
+  }
+});
+
+test('Silent Honk and Prism Spin catch a duck but pass under a jump', () => {
+  for (const [id, key, name, cost] of [
+    ['winstony', 'special', 'silent', 50],
+    ['emmy', 'skill', 'prism', 0],
+  ]) {
+    for (const jump of [true, false]) {
+      const { match, a, other, tick, seen } = duel(id);
+      a.meter = cost;
+      if (jump) match.cmd('up', 1);
+      else other.down = true;
+      match.cmd(key, 0, false, true);
+      tick(STEP);
+      assert.equal(a.move.name, name);
+      assert.equal(moveCost(name), cost);
+      assert.ok(a.meter < 0.1);
+      tick(0.6);
+      assert.equal(seen('hit').length, jump ? 0 : 1);
+    }
+  }
+});
+
+test('Rainbow Mirage draws back, hits twice and enables an airborne chase', () => {
+  const { match, a, tick, seen } = duel('emmy');
+  const start = a.x;
+  a.meter = 50;
+  match.cmd('special', 0, false, true);
+  tick(0.05);
+  assert.ok(a.x < start && a.meter < 1);
+  tick(0.48);
+  assert.deepEqual(seen('hit').map((e) => e.move), ['mirage', 'mirage']);
+  match.cmd('up');
+  tick(0.08);
+  assert.ok(a.y > 0 && !a.move);
+});
+
+test('Loaf Ram plows through a jab and Pillow Fort anchors and powers up', () => {
+  function brace(key, jab) {
+    const { match, a, b, tick, seen } = duel('micky', 'bender', 1.38);
+    const start = a.x;
+    a.meter = key === 'special' ? 50 : 0;
+    match.cmd(key, 0, false, true);
+    if (jab) match.cmd('light', 1);
+    tick(0.17, { axis: 1 });
+    if (key === 'special') {
+      assert.equal(a.x, start);
+      assert.equal(a.move.boost, jab);
+      assert.ok(a.meter < 3);
+    } else assert.ok(a.x > start);
+    tick(0.65);
+    assert.equal(seen('hit').at(-1).move, key === 'special' ? 'fort' : 'ram');
+    return { incoming: 100 - a.hp, outgoing: 100 - b.hp };
+  }
+  const ram = brace('skill', true);
+  const fort = brace('special', true);
+  assert.ok(ram.incoming > fort.incoming && ram.outgoing > 0);
+  assert.equal(fort.incoming, 3);
+  assert.ok(fort.outgoing > brace('special', false).outgoing);
+});
+
 test('a held modifier alone cannot guard, duck or spend meter', () => {
   const { match, a, tick, seen } = duel();
   tick(0.3, { modifier: true });
@@ -502,7 +645,8 @@ test('both sides can start a guard on the exact frame a hit would connect', () =
 });
 
 test('every fighter can perform the air chase, flurry and skill routes in the move guide', () => {
-  for (const pet of pets) {
+  for (const [i, pet] of pets.entries()) {
+    const skill = moves[i].skill;
     for (const [route, expected] of [
       [
         ['light', 'light', 'heavy', 'up', 'light', 'heavy'],
@@ -514,7 +658,7 @@ test('every fighter can perform the air chase, flurry and skill routes in the mo
       ],
       [
         ['light', 'skill', 'special'],
-        ['jab', moves[pets.indexOf(pet)].skill.name, pet.kind === 'nova' ? 'honk' : pet.kind],
+        ['jab', ...Array(skill.hits ?? 1).fill(skill.name), pet.kind === 'nova' ? 'honk' : pet.kind],
       ],
     ]) {
       const { match, seen, tick } = duel(pet.id);

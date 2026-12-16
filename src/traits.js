@@ -92,6 +92,28 @@ function loafGuard(event, p, rival, { name }) {
   }
 }
 
+function bestFriend(event, p, rival, { name, dt }) {
+  if (event === 'hit') {
+    // An armored hit keeps the rival's move. Never reel them out of it or
+    // interfere with the knockback from Enzo's next successful strike.
+    if (name === 'plead' && !rival.move && rival.stun > 0 && !rival.y && !rival.vy)
+      activate(p, 0.43);
+    else clear(p);
+  }
+  if (event !== 'tick' || !p.traitTime) return;
+  if (p.stun || !rival.stun || rival.y || rival.move) return clear(p);
+  // Move only during the stun. Leaving velocity untouched prevents a slide
+  // after the effect ends, even when Enzo walks away or changes direction.
+  const gap = p.x - rival.x;
+  const step = Math.min(6.5 * dt, Math.max(0, Math.abs(gap) - 1.15));
+  rival.x += Math.sign(gap) * step;
+}
+
+function onBeat(event, p, rival, { name }) {
+  if (event === 'hit' && p.combo === 3) activate(p, 1);
+  if (event === 'start' && name === 'upper') clear(p);
+}
+
 // A new pet may reuse a moveset without inheriting another animal's trait.
 const abilities = new Map([
   ['winstony', observe],
@@ -103,6 +125,8 @@ const abilities = new Map([
   ['moo', splashdown],
   ['pesto', featherFall],
   ['micky', loafGuard],
+  ['enzo', bestFriend],
+  ['kitty', onBeat],
 ]);
 
 export function trait(event, p, rival, detail = {}) {

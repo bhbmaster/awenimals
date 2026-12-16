@@ -7,6 +7,7 @@ const palettes = [
   [0xcde5ff, 0xffdfac, 0xffc372, 0.88, 0.44], // window
   [0x8ccfff, 0x74efff, 0xffad6f, 0.61, 0.52], // moonlight
   [0xfff8ed, 0xffe3b7, 0xffd792, 0.73, 0.35], // afternoon sun on the spring
+  [0xb7cfff, 0xffa1a4, 0xffc071, 0.55, 0.69], // dusk on the bay
 ];
 
 // Main light color and intensity, in linear space after the sRGB conversion.
@@ -16,6 +17,7 @@ const keyLights = [
   [0xffe1b8, 2.12],
   [0xd1eaff, 2.02],
   [0xffe4bd, 2.16],
+  [0xffd3ae, 2.02],
 ];
 
 // WebGLRenderer selects lights per camera, not per mesh. On layer 1, use the

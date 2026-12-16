@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { AnimationMixer, LoopOnce, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pets } from '../src/pets.js';
 import { moves } from '../src/moves.js';
 
@@ -147,4 +149,90 @@ test('Emmy has opposing somersaults, a tumbling ultimate and no front paws', () 
   }
   assert.equal(travel('flip'), -travel('backflip'));
   assert.equal(travel('flip'), travel('rebound'));
+});
+
+// Sample the exported animation with parent transforms applied. World Y is up
+// after glTF export. The clip ranges come from the same metadata the game uses.
+async function loadRig(id) {
+  const file = readFileSync(new URL(`../models/${id}.glb`, import.meta.url));
+  const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes, '');
+  function node(name) {
+    const object = scene.getObjectByName(name);
+    assert.ok(object, `${id} needs a node named ${name}`);
+    return object;
+  }
+  const timings = JSON.parse(node('Rig').userData.timings);
+  const mixer = new AnimationMixer(scene);
+  const action = mixer.clipAction(animations[0]);
+  action.setLoop(LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.play();
+  function poses(clip, names) {
+    assert.ok(timings[clip], `Missing ${clip} on ${id}`);
+    const [start, duration] = timings[clip];
+    const joints = names.map(node);
+    return Array.from({ length: duration + 1 }, (_, frame) => {
+      mixer.setTime((start + frame) / 24);
+      scene.updateMatrixWorld(true);
+      return Object.fromEntries(joints.map((j) => [j.name, j.getWorldPosition(new Vector3())]));
+    });
+  }
+  return { node, poses };
+}
+
+test('Enzo has a working jaw, two ears and a one-paw High Five', async () => {
+  const { node, poses } = await loadRig('enzo');
+  const face = node('head-face');
+  const index = face.morphTargetDictionary?.JawOpen;
+  assert.ok(Number.isInteger(index), 'Enzo needs the JawOpen shape key');
+  const jaw = face.geometry.morphAttributes.position[index];
+  const delta = new Vector3();
+  let travel = 0;
+  for (let i = 0; i < jaw.count; i++) {
+    delta.fromBufferAttribute(jaw, i);
+    travel = Math.max(travel, delta.length());
+  }
+  assert.ok(travel > 0.01, 'JawOpen must visibly deform the muzzle');
+  const left = node('earL');
+  const right = node('earR');
+  for (const ear of [left, right]) {
+    assert.equal(ear.parent, node('head'));
+    assert.ok(ear.getObjectByProperty('isMesh', true), 'Each ear pivot needs visible geometry');
+  }
+  assert.ok(left.position.x * right.position.x < 0, 'Put one ear on each side of the head');
+  const reach = poses('offer', ['pawL', 'pawR']);
+  assert.ok(
+    reach.some(({ pawL, pawR }) => Math.abs(pawL.y - pawR.y) > 0.35),
+    'High Five should lift one paw away from the other',
+  );
+});
+
+test('Kitty Cat stands upright and moves both paws through idle and Cat Dance', async () => {
+  const { poses } = await loadRig('kitty');
+  const joints = ['pawL', 'pawR', 'toeL', 'toeR', 'nape'];
+  const idle = poses('idle', joints);
+  // Use proportions and most of the clip so a brief dip or a change of scale
+  // does not turn a perfectly good dance into a failure.
+  const upright = idle.filter(({ pawL, pawR, toeL, toeR, nape }) => {
+    const feet = toeL.clone().lerp(toeR, 0.5);
+    const height = nape.y - feet.y;
+    const offset = Math.hypot(nape.x - feet.x, nape.z - feet.z);
+    return height > offset && Math.min(pawL.y, pawR.y) > feet.y + height * 0.3;
+  });
+  assert.ok(
+    upright.length > idle.length * 0.75,
+    'Keep the front paws off the floor and head over the feet',
+  );
+  const height = idle[0].nape.y - idle[0].toeL.y;
+  for (const [clip, frames] of [['idle', idle], ['dance', poses('dance', joints)]]) {
+    for (const paw of ['pawL', 'pawR']) {
+      // Check world travel and torso-relative travel. A nod alone or a rigid
+      // bob of the entire body must not count as a dancing paw.
+      const travel = Math.max(...frames.map((f) => f[paw].distanceTo(frames[0][paw])));
+      const offsets = frames.map((f) => f[paw].clone().sub(f.nape));
+      const swing = Math.max(...offsets.map((position) => position.distanceTo(offsets[0])));
+      assert.ok(Math.min(travel, swing) > height * 0.035, `${paw} should move independently during ${clip}`);
+    }
+  }
 });

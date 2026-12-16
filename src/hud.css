@@ -307,10 +307,12 @@
 #buttons kbd {
   font-size: 0.86em;
 }
-#buttons.enhanced span:nth-child(n + 5):nth-child(-n + 9) {
+#buttons.enhanced span:nth-child(n + 5):nth-child(-n + 9),
+#buttons.crouching span:nth-child(n + 6):nth-child(-n + 9) {
   color: var(--gold);
 }
-#buttons.enhanced span:nth-child(5) kbd {
+#buttons.enhanced span:nth-child(5) kbd,
+#buttons.crouching span:nth-child(3) kbd {
   background: var(--gold);
   color: var(--dark);
   border-color: var(--gold);
@@ -332,7 +334,8 @@
     gap: 0.45em 1.25vw;
     min-height: 2.7em;
   }
-  #buttons.enhanced span:nth-child(-n + 3) {
+  #buttons.enhanced span:nth-child(-n + 3),
+  #buttons.crouching span:nth-child(-n + 2) {
     display: none;
   }
 }
@@ -407,10 +410,10 @@
   }
 }
 @media (pointer: coarse) {
-  #buttons {
+  #hud:not(.controller) #buttons {
     display: none;
   }
-  #touch {
+  #hud:not(.controller) #touch {
     --pad: clamp(40px, min(15.8vw, 13.2vh), 72px);
     position: absolute;
     display: flex;
@@ -436,6 +439,10 @@
     font:
       normal calc(var(--pad) * 0.255)/1 Tall,
       sans-serif;
+  }
+  #touch button.long {
+    font-size: max(9px, calc(var(--pad) * 0.214));
+    text-wrap: balance;
   }
   #touch
     button:is([data-action='up'], [data-action='left'], [data-action='down'], [data-action='right']) {

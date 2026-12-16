@@ -1,6 +1,8 @@
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
-import { Controls } from './controls.js';
+import { Inputs, layouts as bindings } from './inputs.js';
+import { modeNames, tournament } from './modes.js';
+import { setup } from './setup.js';
 import { Match, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
@@ -17,14 +19,16 @@ const pad = svg(
 const bolt = svg('<path fill="currentColor" stroke="none" d="M14 0 2 14h8L7 24 22 9h-9l5-9z"/>');
 const heart = svg('<path d="M12 21C-10 7 7-2 12 7 17-2 34 7 12 21Z" fill="currentColor"/>');
 const levels = ['Easy', 'Normal', 'Hard'];
+const featured = new URLSearchParams(location.search).get('pet');
+const matchup = featured === 'enzo' ? [9, 8, 5] : featured === 'kitty' ? [10, 9, 5] : [8, 3, 4];
 let world,
   match,
   phase = 'select',
-  player = 8,
-  enemy = 3,
+  player = matchup[0],
+  enemy = matchup[1],
   target = 0,
   level = 1,
-  stage = 4,
+  stage = matchup[2],
   controller = '',
   muted = false,
   choosing = [],
@@ -36,19 +40,98 @@ let opening = 0,
   signal = 0,
   previous = performance.now(),
   lastBanner = '';
-const down = new Set(),
-  held = (k) => down.has(k) || controls.held(k),
-  audio = new Soundtrack();
+const audio = new Soundtrack();
 const sound = (id, n = 0) => audio.play(id, n);
-const controls = new Controls(press, (label) => {
-  const was = controller;
+let mode = 'solo',
+  devices = ['keyboard', 'cpu'],
+  assigned = false,
+  panel,
+  floor = 0,
+  run = null,
+  exhibition = 0;
+const boss = pets.findIndex((p) => p.id === 'micky');
+const home = stages.findIndex((s) => s.name === 'Spring');
+const watching = () => mode === 'watch';
+const tower = () => mode === 'tower';
+const cpu = (i) => devices[i] === 'cpu';
+const tag = (i) => (watching() ? 'CPU ' + (i + 1) : cpu(i) ? 'CPU' : 'P' + (i + 1));
+const primary = () => (cpu(0) && !cpu(1) ? 1 : 0);
+const held = (key, i = primary()) => controls.held(key, i);
+const controls = new Inputs(press, (label, lost = []) => {
   controller = label;
+  if (!assigned)
+    devices = [controls.options().find((o) => o.id.startsWith('pad'))?.id ?? 'keyboard', 'cpu'];
+  if (phase === 'settings') panel?.refresh();
   hints();
-  if (phase === 'moves' || phase === 'help') help(phase === 'moves', guideTab);
-  if (was && !label && phase === 'play') pause();
+  if (phase === 'moves' || phase === 'help') help(phase === 'moves', guideTab, guideSide);
+  if (lost.length && (phase === 'play' || phase === 'intro')) pause();
+  if (phase === 'paused')
+    $('overlay').querySelector('.choices button').textContent = disconnected()
+      ? 'Reconnect controller'
+      : 'Resume';
 });
-const order = [0, 1, 2, 3, 8, 4, 5, 6, 7, ...pets.slice(9).map((_, i) => i + 9)];
+function disconnected() {
+  return devices.some((id) => !controls.options().some((d) => d.id === id));
+}
+function settings(paused = false, returnTo = null) {
+  phase = 'settings';
+  controls.menu = true;
+  controls.reset();
+  const close = () => {
+    panel = null;
+    if (returnTo) return returnTo();
+    if (paused) {
+      phase = 'moves';
+      return pause();
+    }
+    phase = 'select';
+    $('overlay').hidden = true;
+    paint();
+    hints();
+  };
+  panel = setup({
+    overlay: $('overlay'),
+    controls,
+    mode,
+    devices,
+    level,
+    levels,
+    paused,
+    close,
+    apply: (kind, seats, difficulty) => {
+      assigned = true;
+      devices = seats;
+      mode = kind;
+      level = difficulty;
+      if (!paused) target = tower() ? 0 : primary();
+      close();
+    },
+  });
+}
+const rows = [
+  [0, 1, 2, 4],
+  [3, 8, 9],
+  [5, 10, 6, 7],
+];
+// A twelfth pet fills the middle row. Additional pets get rows of their own.
+if (pets.length > 11) rows[1].push(11);
+for (let i = 12; i < pets.length; i += 4) rows.push(pets.slice(i, i + 4).map((_, j) => i + j));
+const order = rows.flat();
 const side = () => (target ? enemy : player);
+let column = null;
+function navigate(direction) {
+  const pet = side();
+  if (direction === 'left' || direction === 'right') {
+    const index = order.indexOf(pet) + (direction === 'left' ? -1 : 1);
+    return selectPet(order[(index + order.length) % order.length]);
+  }
+  // Keep the original horizontal position through the narrower middle row.
+  // This lets a second vertical move, or reversing direction, stay in the same column.
+  const i = rows.findIndex((row) => row.includes(pet));
+  const anchor = column ?? (rows[i].indexOf(pet) + 0.5) / rows[i].length;
+  const next = rows[(i + (direction === 'up' ? -1 : 1) + rows.length) % rows.length];
+  selectPet(next[Math.ceil(anchor * next.length) - 1], anchor);
+}
 function photo(i) {
   const pet = pets[i],
     sheet = 'roster' + (i >> 2) + '.webp';
@@ -61,11 +144,7 @@ function photo(i) {
       : 'background-position:' + (i % 2 ? '100%' : '0') + ' ' + (i % 4 >= 2 ? '100%' : '0') + ';')
   );
 }
-const cols = pets.length > 9 ? 4 : 3;
-if (cols === 4) {
-  $('roster').classList.add('expanded');
-  $('roster').style.setProperty('--rows', Math.ceil(pets.length / cols));
-}
+$('roster').classList.toggle('expanded', rows.length > 3);
 function voiceIcon() {
   const on = audio.commentary;
   const button = $('commentary');
@@ -89,25 +168,22 @@ function soundIcon() {
   $('sound').title = muted ? 'Turn on sound' : 'Mute sound';
 }
 const coarse = matchMedia('(pointer: coarse)');
-const bindings = {
-  keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc'],
-  Xbox: ['Stick', 'A', '↓', 'LB', 'LT', 'X', 'Y', 'RB', 'B', 'Menu'],
-  PlayStation: ['Stick', '×', '↓', 'L1', 'L2', '□', '△', 'R1', '○', 'Options'],
-  touch: ['← →', '↑', '↓', 'Guard', 'Shift', 'Light', 'Heavy', 'Skill', 'Special', 'Ⅱ'],
-};
-const layout = () =>
-  controller
-    ? bindings[controller] || bindings.Xbox
-    : coarse.matches
-      ? bindings.touch
-      : bindings.keyboard;
-let enhanced = false;
+let guideSide = 0;
+const layout = (i = phase === 'help' || phase === 'moves' ? guideSide : primary()) =>
+  !cpu(i) && !controls.sharedKeyboard && coarse.matches && controls.device(i) === 'keyboard'
+    ? bindings.touch
+    : controls.layout(cpu(i) ? primary() : i);
+let enhanced = false,
+  crouching = false;
+const groundedLow = (i = primary()) =>
+  held('down', i) && !(match?.players[i].y > 0.03 || match?.players[i].vy > 0.2);
 function hints() {
   const ps = controller === 'PlayStation';
   $('help').innerHTML = (controller ? pad : keys) + '<span>Controls</span>';
   $('help').setAttribute('aria-label', 'Moves and controls');
   const menu = controller
     ? [
+        [ps ? 'Create' : 'View', 'Mode'],
         [controller, 'Connected'],
         ['D-pad', 'Select'],
         [ps ? '△' : 'Y', 'Swap side'],
@@ -119,29 +195,54 @@ function hints() {
         ['← ↑ ↓ →', 'Select'],
         ['Tab', 'Swap side'],
         ['Q E', 'Arena'],
+        ['M', 'Mode'],
         ['R', 'Random'],
         ['C', 'Controls'],
         ['Enter', 'Fight'],
       ];
-  $('hints').innerHTML = menu.map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`).join('');
+  menu[menu.length - 1][1] = tower() ? 'Climb' : watching() ? 'Watch' : 'Fight';
+  $('hints').innerHTML = menu
+    .filter(([, action]) => !tower() || !['Swap side', 'Arena'].includes(action))
+    .map(([a, b]) => `<span><kbd>${a}</kbd> ${b}</span>`)
+    .join('');
   battleHints();
 }
 function battleHints() {
   enhanced = held('modifier');
-  const kit = moves[player];
-  const labels = [
-    'Move',
-    'Jump',
-    'Duck',
-    'Guard',
-    'Enhance',
-    ...(enhanced
-      ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
-      : ['Light', 'Heavy', 'Skill', 'Special']),
-    'Pause',
-  ];
+  crouching = groundedLow();
+  const kit = moves[primary() ? enemy : player];
+  const strikes = enhanced
+    ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
+    : crouching
+      ? ['Sweep', 'Rising strike', kit.lowSkill?.label || 'Skill', kit.lowSpecial?.label || 'Special']
+      : ['Light', 'Heavy', 'Skill', 'Special'];
+  const labels = ['Move', 'Jump', 'Duck', 'Guard', 'Enhance', ...strikes, 'Pause'];
   const codes = layout();
   $('buttons').classList.toggle('enhanced', enhanced);
+  $('buttons').classList.toggle('crouching', crouching && !enhanced);
+  $('hud').classList.toggle('controller', watching() || layout() !== bindings.touch);
+  ['light', 'heavy', 'skill', 'special'].forEach((action, i) => {
+    const button = $('touch').querySelector('[data-action="' + action + '"]');
+    button.textContent = strikes[i];
+    button.setAttribute('aria-label', strikes[i]);
+    button.classList.toggle('long', strikes[i].length > 7);
+  });
+  if (watching()) {
+    $('buttons').innerHTML =
+      `<strong>CPU vs CPU</strong> ${levels[level]} <span><kbd>Esc</kbd> Pause</span>`;
+    return;
+  }
+  if (mode === 'local') {
+    $('buttons').innerHTML = [0, 1]
+      .map((i) => {
+        const row = layout(i);
+        return `<div class="versus-keys"><b>${tag(i)}</b><span>${row.slice(0, 3).join(' ')}</span>
+        <span><kbd>${row.slice(5, 9).join(' ')}</kbd> Attacks</span>
+        <span><kbd>${row[3]}</kbd> Guard</span><span><kbd>${row[4]}</kbd> Enhance</span></div>`;
+      })
+      .join('');
+    return;
+  }
   $('buttons').innerHTML = labels
     .map((name, i) => `<span><kbd>${codes[i]}</kbd> ${name}</span>`)
     .join('');
@@ -149,6 +250,7 @@ function battleHints() {
 for (const id of order) {
   const e = document.createElement('button');
   e.className = 'tile';
+  if (rows[1].length === 3 && rows[1].includes(id)) e.classList.add('wide');
   e.title = pets[id].name + ' • ' + pets[id].move;
   e.innerHTML = `<div class="cell"><div style="${photo(id)}"></div><b>${pets[id].name}</b></div><i></i>`;
   e.onclick = () => {
@@ -158,6 +260,18 @@ for (const id of order) {
   $('roster').append(e);
 }
 function paint() {
+  const final = tower(),
+    second = final ? boss : enemy,
+    arena = final ? home : stage;
+  $('mode').innerHTML =
+    `<span>Mode</span> <strong>${modeNames[mode]}</strong><span class="carat">▼</span>`;
+  $('mode').setAttribute('aria-label', 'Match setup, ' + modeNames[mode]);
+  $('difficulty').hidden = mode === 'local';
+  $('p1').textContent = cpu(0) ? tag(0) : 'Player 1';
+  $('cpu').textContent = final ? 'Final • Micky' : cpu(1) ? tag(1) : 'Player 2';
+  $('cpu').disabled = final;
+  $('fight').querySelector('span').textContent = final ? 'Climb tower' : watching() ? 'Watch' : 'Fight';
+  $('prev').hidden = $('next').hidden = $('location').disabled = final;
   $('difficulty').innerHTML = 'CPU <strong>' + levels[level] + '</strong> <span class="carat">▼</span>';
   $('cpu').classList.toggle('on', !!target);
   $('p1').classList.toggle('on', !target);
@@ -165,15 +279,23 @@ function paint() {
   $('p1').setAttribute('aria-pressed', !target);
   [...$('roster').children].forEach((tile, i) => {
     const index = order[i],
-      chosen = index === player || index === enemy;
+      chosen = index === player || index === second;
     tile.classList.toggle('picked', chosen);
     tile.style.setProperty('--c', index === player ? 'var(--a)' : 'var(--b)');
-    tile.querySelector('i').textContent = index === player ? 'P1' : index === enemy ? 'CPU' : '';
+    tile.querySelector('i').textContent =
+      index === player && player === second
+        ? tag(0) + ' / ' + tag(1)
+        : index === player
+          ? tag(0)
+          : index === second
+            ? tag(1)
+            : '';
+    tile.classList.toggle('both', chosen && player === second);
     tile.querySelector('i').hidden = !chosen;
     tile.setAttribute('aria-label', pets[index].name);
-    if (cols === 4 && index === side()) tile.scrollIntoView({ block: 'nearest' });
+    if (rows.length > 3 && index === side()) tile.scrollIntoView({ block: 'nearest' });
   });
-  [player, enemy].forEach((id, i) => {
+  [player, second].forEach((id, i) => {
     const p = pets[id];
     let box = $('hero' + i);
     if (!box) {
@@ -185,40 +307,46 @@ function paint() {
     }
     box.classList.toggle('selecting', i === target);
     box.setAttribute('aria-pressed', i === target);
-    if (box.dataset.id == id) return;
+    box.disabled = final && i === 1;
+    const cache = id + ':' + tag(i) + ':' + mode;
+    if (box.dataset.key === cache) return;
+    box.dataset.key = cache;
     box.dataset.id = id;
-    box.title = i ? 'Select CPU opponent' : 'Select player one';
+    box.title = final && i ? 'Final opponent' : 'Select ' + tag(i);
     box.innerHTML = `<div class="portrait"><span style="${photo(id)}"></span></div>
       <div class="info">
-        <div class="origin"><i>${i ? 'CPU' : 'P1'}</i><span>${p.origin}</span></div>
+        <div class="origin"><i>${final && i ? 'Boss' : tag(i)}</i><span>${p.origin}</span></div>
         <h2 class="${p.name.length > 8 ? 'long' : ''}">${p.name}</h2>
         <div class="signature"><small>Signature</small><b>${id === 8 ? heart : ''}${p.move}</b></div>
       </div>`;
   });
-  $('arena').style.backgroundImage = 'url(' + files.images['stage' + stage + '.webp'] + ')';
-  $('location').textContent = stages[stage].name;
-  $('location').dataset.stage = 'Arena ' + String(stage + 1).padStart(2, '0');
-  $('location').title = stages[stage].subtitle;
+  $('arena').style.backgroundImage = 'url(' + files.images['stage' + arena + '.webp'] + ')';
+  $('location').textContent = stages[arena].name;
+  $('location').dataset.stage = final ? 'Final arena' : 'Arena ' + String(arena + 1).padStart(2, '0');
+  $('location').title = stages[arena].subtitle;
 }
 function toggle(i) {
+  if (tower()) return;
   target = i;
+  column = null;
   sound('hover');
   paint();
 }
-function selectPet(id) {
-  if (id === (target ? player : enemy)) {
-    [player, enemy] = [enemy, player];
-  } else if (target) enemy = id;
+function selectPet(id, anchor = null) {
+  column = anchor;
+  if (target) enemy = id;
   else player = id;
   sound('select', id);
   paint();
 }
 function changeStage(n) {
+  if (tower()) return;
   stage = (stage + n + stages.length) % stages.length;
   sound('hover');
   paint();
 }
 function chooseDifficulty() {
+  if (mode === 'local') return settings();
   dialog(
     'difficulty',
     '<h2>CPU difficulty</h2><p>Higher levels guard more often and link longer combos.</p>',
@@ -241,7 +369,7 @@ function highlight(index) {
 function dialog(next, body, actions, initial = 0) {
   phase = next;
   controls.menu = true;
-  down.clear();
+  controls.reset();
   choosing = actions;
   const o = $('overlay');
   o.hidden = false;
@@ -251,7 +379,10 @@ function dialog(next, body, actions, initial = 0) {
   for (const [label, run] of actions) {
     const e = document.createElement('button');
     e.textContent = label;
-    e.onclick = run;
+    e.onclick = () => {
+      highlight(pos);
+      run();
+    };
     const pos = row.children.length;
     e.onpointerenter = () => highlight(pos);
     row.append(e);
@@ -263,19 +394,21 @@ const keyCap = (word) => `<kbd>${word}</kbd>`;
 function moveList(id) {
   const p = pets[id],
     kit = moves[id];
-  const [, , , , mod, , , skill, special] = layout();
+  const [, , duck, , mod, , , skill, special] = layout();
   const main = {
-    label: p.kind === 'nova' ? 'Tiny Honk / Mega Honk' : p.move,
+    label: p.kind === 'nova' ? 'Whisper Honk / Honk' : p.move,
     hint: p.hint,
     cost: p.kind === 'nova' ? '20 / 50' : 100,
   };
   const rows = [
     [[skill], kit.skill],
     [[special], main],
+    [[duck, skill], kit.lowSkill],
+    [[duck, special], kit.lowSpecial],
     [[mod, skill], kit.tech],
     [[mod, special], kit.ultimate],
-  ];
-  return `<div class="move-list">${rows
+  ].filter(([, move]) => move);
+  return `<div class="move-list${rows.length > 4 ? ' extended' : ''}">${rows
     .map(
       ([buttons, move]) => `
     <div class="technique">
@@ -310,6 +443,8 @@ function combos(id) {
       special,
       tech: [mod, skill],
       ultimate: [mod, special],
+      lowSkill: [duck, skill],
+      lowSpecial: [duck, special],
       upper: [duck, k],
     };
     routes.splice(2, 1, [combo.name, sequence(...combo.keys.map((key) => inputs[key])), combo.cost]);
@@ -324,7 +459,7 @@ function combos(id) {
     .join('')}</div>
     <div class="guide-tip">${pets[id].id === 'emmy' ? '<b>Backflip</b> Hold away to flip backward. For Sky Bounce, jump toward your rival after the second hit.' : '<b>Timing</b> Press the next key as the last hit of each move lands. Hold toward your rival to chase a launch.'}</div>`;
 }
-function controlList() {
+function controlList(id) {
   const labels = [
     'Move',
     'Jump twice',
@@ -338,14 +473,28 @@ function controlList() {
     'Pause',
   ];
   const keyboard = ['A D / ← →', 'W / ↑', 'S / ↓', ...bindings.keyboard.slice(3)];
-  const heading = coarse.matches
-    ? ['Action', 'Touch', 'Keyboard']
-    : ['Action', 'Keyboard', 'Xbox', 'PlayStation'];
-  const columns = coarse.matches
-    ? [bindings.touch, keyboard]
-    : [keyboard, bindings.Xbox, bindings.PlayStation];
+  const touch = coarse.matches && !controller;
+  const heading = controls.sharedKeyboard
+    ? ['Action', 'P1', 'P2']
+    : touch
+      ? ['Action', 'Touch', 'Keyboard']
+      : ['Action', 'Keyboard', 'Xbox', 'PlayStation'];
+  const columns = controls.sharedKeyboard
+    ? [layout(0), layout(1)]
+    : touch
+      ? [bindings.touch, keyboard]
+      : [keyboard, bindings.Xbox, bindings.PlayStation];
+  const kit = moves[id];
+  const lowRows = [kit.lowSkill, kit.lowSpecial]
+    .map((move, i) =>
+      move
+        ? `<tr><td>${move.label}</td>${columns.map((codes) => `<td>${codes === keyboard ? 'S' : codes[2]} + ${codes[i + 7]}</td>`).join('')}</tr>`
+        : '',
+    )
+    .join('');
   return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
     ${labels.map((label, i) => `<tr><td>${label}</td>${columns.map((layout) => '<td>' + layout[i] + '</td>').join('')}</tr>`).join('')}
+    ${lowRows}
     </tbody></table><div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 function switchGuide(index) {
@@ -353,7 +502,9 @@ function switchGuide(index) {
   const tabs = document.querySelectorAll('.guide-tabs button');
   tabs.forEach((tab, i) => tab.setAttribute('aria-selected', i === guideTab));
   const text = $('guide-body');
-  text.innerHTML = [moveList, combos, controlList][guideTab](phase === 'moves' ? player : side());
+  text.innerHTML = [moveList, combos, controlList][guideTab](
+    phase === 'moves' ? [player, enemy][guideSide] : side(),
+  );
   text.scrollTop = 0;
 }
 function closeGuide() {
@@ -362,24 +513,24 @@ function closeGuide() {
   phase = 'select';
   controls.reset();
 }
-function help(inGame = false, tab = 0) {
-  const id = inGame ? player : side(),
+function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
+  guideSide = i;
+  const id = inGame ? [player, enemy][i] : side(),
     pet = pets[id];
-  const cpu = !inGame && target;
   const guide = $('overlay');
   phase = inGame ? 'moves' : 'help';
   controls.menu = true;
-  down.clear();
+  controls.reset();
   guide.hidden = false;
   guide.className = phase;
-  guide.innerHTML = `<section class="guide" role="dialog" aria-label="${pet.name} moves and controls" style="--c:var(${cpu ? '--b' : '--a'})">
+  guide.innerHTML = `<section class="guide" role="dialog" aria-label="${pet.name} moves and controls" style="--c:var(${i ? '--b' : '--a'})">
     <aside>
       <div class="guide-photo" style="${photo(id)}"></div>
       <div class="guide-hero">
-        <div class="tag"><i>${cpu ? 'CPU' : 'P1'}</i>${pet.style}</div>
+        <div class="tag"><i>${tag(i)}</i>${pet.style}</div>
         <h2>${pet.name}</h2>
         <div class="guide-finish">${heart}<div><small>Finisher</small><strong>${pet.finisher}</strong></div></div>
-        <p>Win by points or empty their health bar. Each gold segment is worth 25 points of meter.</p>
+        <p>Each gold segment gives 25 meter. Catch an apple for health or a golden fish for extra power.</p>
       </div>
     </aside>
     <div class="guide-content">
@@ -403,65 +554,83 @@ function help(inGame = false, tab = 0) {
 }
 function backToMenu() {
   world?.clear();
+  if (run) {
+    enemy = run.enemy;
+    stage = run.stage;
+    run = null;
+  }
+  exhibition = 0;
   match = null;
   controls.menu = true;
   controls.reset();
-  down.clear();
   $('overlay').hidden = $('hud').hidden = $('world').hidden = true;
   $('menu').hidden = false;
   phase = 'select';
-  target = 0;
+  target = tower() ? 0 : primary();
+  column = null;
   audio.setMode('select');
+  hints();
   paint();
 }
 function pause() {
   if (!['play', 'intro', 'moves'].includes(phase)) return;
   audio.setMode('pause');
-  dialog('paused', `<small>${stages[stage].name}</small><h2>Paused</h2>`, [
-    ['Resume', resume],
-    ['Controls', () => help(true)],
+  const actions = [
+    [disconnected() ? 'Reconnect controller' : 'Resume', resume],
+    ...(mode === 'local'
+      ? [
+          ['P1 controls', () => help(true, 0, 0)],
+          ['P2 controls', () => help(true, 0, 1)],
+        ]
+      : [['Controls', () => help(true)]]),
+    ...(!watching() ? [['Controllers', () => settings(true)]] : []),
     [
       `Ringside voice  ${audio.commentary ? 'ON' : 'OFF'}`,
       () => {
         toggleVoice();
-        const btn = $('overlay').querySelector('.choices button:nth-child(3)');
+        const btn = $('overlay').querySelector('.choices .active');
         btn.textContent = `Ringside voice  ${audio.commentary ? 'ON' : 'OFF'}`;
       },
     ],
     ['Restart', start],
-    ['Roster', backToMenu],
-  ]);
+    [run ? 'Leave tournament' : 'Roster', backToMenu],
+  ];
+  dialog('paused', `<small>${stages[stage].name} / ${modeNames[mode]}</small><h2>Paused</h2>`, actions);
 }
 function resume() {
+  if (disconnected()) return settings(true);
   phase = opening > 0 ? 'intro' : 'play';
   controls.menu = false;
   previous = performance.now();
+  battleHints();
   $('overlay').hidden = true;
   audio.setMode('fight');
 }
-function press(a) {
+function press(a, i = 0) {
   audio.unlock();
+  if (phase === 'settings') return panel.press(a);
+  if (phase === 'result') stopAuto();
   if (phase === 'select') {
-    let n = order.indexOf(side());
-    const stride = { left: -1, right: 1, up: -cols, down: cols }[a];
-    if (stride) return selectPet(order[(n + stride + order.length) % order.length]);
+    if (['left', 'right', 'up', 'down'].includes(a)) return navigate(a);
+    if (a === 'settings') return settings();
     if (a === 'target') toggle(1 - target);
-    if (a === 'difficulty') chooseDifficulty();
+    if (a === 'difficulty') return chooseDifficulty();
     if (a === 'stageNext' || a === 'stagePrev') changeStage(a === 'stageNext' ? 1 : -1);
     if (a === 'random') {
-      const choices = order.filter((id) => ![enemy, player].includes(id));
+      const choices = order.filter((id) => id !== side());
       selectPet(choices[Math.floor(Math.random() * choices.length)]);
     }
     if (a === 'help' || a === 'back') help();
-    if (a === 'pause') chooseDifficulty();
-    if (a === 'confirm') start();
+    if (a === 'pause') return chooseDifficulty();
+    if (a === 'confirm') launch();
   } else if (phase === 'play' || phase === 'intro') {
     if (a === 'pause' || a === 'help') {
       pause();
       if (a === 'help') help(true);
       return;
     }
-    if (phase === 'play' || opening < 0.19) match.cmd(a, 0, held('modifier'), held('down'));
+    if (!cpu(i) && (phase === 'play' || opening < 0.19))
+      match.cmd(a, i, held('modifier', i), held('down', i));
   } else if (phase === 'help' || phase === 'moves') {
     if (['back', 'pause', 'help', 'confirm'].includes(a)) return closeGuide();
     if (a === 'left' || a === 'stagePrev') switchGuide(guideTab - 1);
@@ -470,7 +639,7 @@ function press(a) {
   } else if (!['finish', 'loading'].includes(phase)) {
     if (a === 'left' || a === 'up') highlight(cursor - 1);
     if (a === 'right' || a === 'down') highlight(cursor + 1);
-    if (a === 'confirm') choosing[cursor]?.[1]();
+    if (a === 'confirm') return choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
       if (phase === 'paused') resume();
       else backToMenu();
@@ -484,20 +653,30 @@ function flash(label, time = 0.65) {
 }
 function event(type, p, d) {
   world.event(type, p, d);
-  if (type === 'hit') {
+  if (type === 'pickup') {
+    sound(d.kind === 'heal' ? 'heart' : 'combo', p.id);
+    flash(
+      tag(p.side) +
+        '  ' +
+        (d.kind === 'heal'
+          ? '+' + Math.ceil(d.amount) + ' HP'
+          : 'Power +' + Math.round(100 * (d.amount - 1)) + '%'),
+      0.92,
+    );
+  } else if (type === 'hit') {
     sound(d.power > 11 ? 'heavy' : 'hit', p.id);
     if (d.by.combo === 3) sound('combo', p.id);
   } else if (type === 'special') {
     sound({ honk: 'quiet', loud: 'loud' }[d] || d, p.id);
     const custom = Object.values(moves[p.id]).find((entry) => entry.name === d);
-    flash({ honk: 'Tiny Honk', loud: 'Mega Honk' }[d] || custom?.label || p.pet.move);
+    flash({ honk: 'Whisper Honk', loud: 'Honk' }[d] || custom?.label || p.pet.move);
   } else if (type === 'pop') {
     const { name, n } = p.move;
     sound('release', name === 'bubble' ? 221 : name === 'chorus' ? 315 + n * 61 : 487 - n * 47);
   } else if (type === 'swipe' && (d === 'flurry' || d === 'breaker')) {
     sound(d, p.id);
     flash(d, 0.43);
-  } else if (type === 'empty' && !p.side) flash('Need ' + d + ' meter', 0.46);
+  } else if (type === 'empty' && !cpu(p.side)) flash('Need ' + d + ' meter', 0.46);
   else if (type === 'evade') {
     sound('evade', p.id);
     flash('Evade!', 0.43);
@@ -513,7 +692,6 @@ function event(type, p, d) {
     banner('');
     phase = 'finish';
     end = 0;
-    down.clear();
     controls.reset();
     audio.setMode('win');
     sound('finish');
@@ -527,22 +705,27 @@ function banner(msg) {
   $('banner').textContent = msg;
 }
 function hud() {
-  if (held('modifier') !== enhanced) battleHints();
+  if (held('modifier') !== enhanced || groundedLow() !== crouching) battleHints();
   $('clock').textContent = String(Math.ceil(match.remaining)).padStart(2, '0');
   match.players.forEach((p, i) => {
     const bar = $('bars').children[i];
     bar.querySelector('.gauge div').style.width = p.hp + '%';
     bar.querySelector('.energy div').style.width = p.meter + '%';
     bar.querySelector('.energy').classList.toggle('ready', p.meter >= 99.99);
-    let label = !i && enhanced ? moves[p.id].ultimate.label : p.pet.move;
+    const enhanced = held('modifier', i);
+    const low = groundedLow(i) && !enhanced && moves[p.id].lowSpecial;
+    let label = enhanced ? moves[p.id].ultimate.label : p.pet.move;
     if (p.traitTime > 0) label = p.traitLabel;
     else if (p.flip) label = p.flip > 0 ? 'Front flip' : 'Backflip';
     else if (p.guard) label = p.id === 8 ? 'Loaf guard' : 'Guard';
-    else if (p.duck) label = 'Duck';
-    else if (p.charge) label = p.charge >= 0.31 && p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
+    else if (p.charge) label = p.charge >= 0.31 && p.meter >= 50 ? 'Honk' : 'Whisper Honk';
+    else if (low) label = low.label;
+    else if (p.duck && !enhanced) label = 'Duck';
     else if (p.purr) label = 'Purring +';
-    else if (p.pet.kind === 'nova' && (i || !enhanced) && p.meter < 100)
-      label = p.meter >= 50 ? 'Mega Honk' : 'Tiny Honk';
+    else if (p.pet.kind === 'nova' && !enhanced && p.meter < 100)
+      label = p.meter >= 50 ? 'Honk' : 'Whisper Honk';
+    if (p.powerTime > 0) label = 'Power +25%  ' + Math.ceil(p.powerTime) + 's';
+    bar.classList.toggle('boost', p.powerTime > 0);
     const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
     const power = bar.querySelector('.power');
     const text =
@@ -557,30 +740,44 @@ function hud() {
 }
 async function start() {
   if (phase === 'loading') return;
+  if (disconnected()) {
+    if (phase === 'paused') return settings(true);
+    if (run) return settings(true, () => showTower());
+    backToMenu();
+    return settings();
+  }
+  exhibition = 0;
   $('overlay').className = 'loading';
   $('overlay').textContent = stages[stage].name;
   $('overlay').hidden = false;
   phase = 'loading';
   controls.menu = false;
   controls.reset();
-  down.clear();
   audio.unlock();
   audio.setMode('fight');
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   try {
     world ??= new World($('world'));
-    match = new Match(player, enemy, level, event);
+    const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
+    match = new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
     $('world').hidden = false;
     await world.start(match, stage);
     $('bars').innerHTML = match.players
       .map(
         (p, i) =>
-          `<div class="fighter"><div class="avatar" style="${photo(p.id)}"></div><div><h2><i>${i ? 'CPU' : 'P1'}</i>${p.pet.name}</h2><div class="gauge"><div></div></div><div class="energy"><div></div></div><div class="power"></div></div></div>`,
+          `<div class="fighter"><div class="avatar" style="${photo(p.id)}"></div><div><h2><i>${tag(i)}</i>${p.pet.name}</h2><div class="gauge"><div></div></div><div class="energy"><div></div></div><div class="power"></div></div></div>`,
       )
       .join('');
     $('hud').hidden = false;
     $('hud').className = '';
+    $('round').textContent = run
+      ? floor === run.floors.length - 1
+        ? 'Final'
+        : 'Floor ' + (floor + 1) + ' / ' + run.floors.length
+      : '';
+    $('buttons').classList.toggle('local', mode === 'local');
     $('menu').hidden = $('overlay').hidden = true;
+    battleHints();
     hud();
     banner('Ready');
     flash('', 0);
@@ -590,6 +787,7 @@ async function start() {
     acc = 0;
     elapsed = 0;
     sound('ready');
+    if (disconnected() || document.hidden) pause();
     previous = performance.now();
   } catch (err) {
     console.error(err);
@@ -600,26 +798,130 @@ async function start() {
     );
   }
 }
+
+function launch() {
+  if (disconnected()) return settings();
+  if (!tower()) return start();
+  floor = 0;
+  run = { floors: tournament(pets, stages, player), stage, enemy };
+  showTower();
+}
+function showTower() {
+  const current = run.floors[floor];
+  enemy = current.enemy;
+  stage = current.stage;
+  const final = floor === run.floors.length - 1;
+  const list = run.floors
+    .map(
+      (entry, i) => `<div class="floor ${i < floor ? 'cleared' : i === floor ? 'active' : ''}">
+    <b>${i < floor ? '✓' : String(i + 1).padStart(2, '0')}</b>
+    <div class="face" style="${photo(entry.enemy)}"></div>
+    <span>${pets[entry.enemy].name}</span>
+    <em>${stages[entry.stage].name}</em>
+  </div>`,
+    )
+    .reverse()
+    .join('');
+  dialog(
+    'ladder',
+    `<small>${pets[player].name} / Tournament</small>
+    <h2>${final ? 'Final fight' : 'Floor ' + (floor + 1) + ' of ' + run.floors.length}</h2>
+    <div class="ladder-list">${list}</div>`,
+    [
+      ['Fight ' + pets[enemy].name, start],
+      ['Leave tournament', backToMenu],
+    ],
+  );
+}
 function nextArena() {
   const choices = order.filter((id) => id !== enemy && id !== player);
-  enemy = choices[Math.floor(Math.random() * choices.length)];
+  const rival = choices[Math.floor(Math.random() * choices.length)];
+  if (primary() === 1) player = rival;
+  else enemy = rival;
+  if (watching()) {
+    const available = order.filter((id) => id !== enemy && id !== player);
+    player = available[Math.floor(Math.random() * available.length)];
+  }
   stage = (stage + 1) % stages.length;
   start();
+}
+function stopAuto() {
+  if (!exhibition) return;
+  exhibition = 0;
+  const line = $('auto-next');
+  if (line) line.textContent = 'Auto-play paused';
 }
 function result() {
   const w = match.players[match.winner],
     win = !w.side;
   sound('victory', w.id);
   $('call').textContent = '';
-  dialog(
-    'result',
-    `<section><small>${win ? 'Victory' : 'CPU wins'} &nbsp; / &nbsp; ${stages[stage].name} &nbsp; / &nbsp; Best combo ${match.best}</small><h2>${w.pet.name} <em>wins!</em></h2></section>`,
-    [
+  let actions,
+    heading = tag(w.side) + ' / ' + stages[stage].name + ' / Best combo ' + match.bestBySide[w.side];
+  let victory = `${w.pet.name} <em>wins!</em>`;
+  if (run) {
+    const final = floor === run.floors.length - 1;
+    heading =
+      'Tournament / ' + (final ? 'Final fight' : 'Floor ' + (floor + 1)) + ' / ' + stages[stage].name;
+    if (!win)
+      actions = [
+        ['Retry floor', start],
+        ['Leave tournament', backToMenu],
+      ];
+    else if (final) {
+      victory = `${w.pet.name} <em>takes the tower!</em>`;
+      actions = [
+        ['Fighter select', backToMenu],
+        [
+          'Climb again',
+          () => {
+            floor = 0;
+            showTower();
+          },
+        ],
+      ];
+    } else {
+      actions = [
+        [
+          'Next floor',
+          () => {
+            floor++;
+            showTower();
+          },
+        ],
+        ['Leave tournament', backToMenu],
+      ];
+    }
+  } else if (watching()) {
+    heading =
+      tag(w.side) + ' / ' + stages[stage].name + ' / <span id="auto-next">Next fight in 5s</span>';
+    actions = [
+      ['Next fight', nextArena],
+      ['Rematch', start],
+      ['Fighter select', backToMenu],
+    ];
+    exhibition = 5;
+  } else {
+    actions = [
       ['Rematch', start],
       ['Change fighters', backToMenu],
-      ['Next arena', nextArena],
-    ],
-  );
+      [
+        mode === 'local' ? 'Next arena' : 'New rival',
+        mode === 'local'
+          ? () => {
+              stage = (stage + 1) % stages.length;
+              start();
+            }
+          : nextArena,
+      ],
+    ];
+  }
+  dialog('result', `<section><small>${heading}</small><h2>${victory}</h2></section>`, actions);
+  if (watching()) {
+    const row = $('overlay').querySelector('.choices');
+    row.addEventListener('pointermove', stopAuto, { once: true });
+    row.addEventListener('pointerdown', stopAuto, { once: true });
+  }
 }
 function advance(dt) {
   if (signal > 0 && (signal -= dt) <= 0) $('call').textContent = '';
@@ -634,15 +936,10 @@ function advance(dt) {
     elapsed += dt;
     if (elapsed > 0.42) banner('');
     acc += dt;
-    const input = {
-      axis: +held('right') - held('left'),
-      down: held('down'),
-      guard: held('guard'),
-      modifier: held('modifier'),
-      special: held('special'),
-    };
+    const input = controls.state(0),
+      second = controls.state(1);
     while (acc >= STEP && phase === 'play') {
-      match.step(input);
+      match.step(input, STEP, second);
       acc -= STEP;
     }
     hud();
@@ -654,7 +951,17 @@ function advance(dt) {
     if (before < 2.14 && end >= 2.14) sound('heart', wi);
     if (before < 3.35 && end >= 3.35) sound('snore');
     if (end >= 5.16) result();
-  } else if (phase === 'result') end += dt;
+  } else if (phase === 'result') {
+    end += dt;
+    if (exhibition > 0) {
+      exhibition -= dt;
+      if (exhibition <= 0) {
+        exhibition = 0;
+        return nextArena();
+      }
+      $('auto-next').textContent = 'Next fight in ' + Math.ceil(exhibition) + 's';
+    }
+  }
   world.render(dt, Math.max(0, opening), end, audio.answerPhase());
 }
 function frame(now) {
@@ -669,7 +976,8 @@ $('cpu').onclick = () => toggle(1);
 $('prev').onclick = () => changeStage(-1);
 $('next').onclick = $('location').onclick = () => changeStage(1);
 $('help').onclick = () => help();
-$('fight').onclick = start;
+$('fight').onclick = launch;
+$('mode').onclick = () => settings();
 $('difficulty').onclick = chooseDifficulty;
 $('pause').onclick = pause;
 $('commentary').onclick = toggleVoice;
@@ -713,19 +1021,9 @@ for (const side of [
     button.textContent = label;
     button.dataset.action = a;
     button.setAttribute('aria-label', { up: 'Jump', down: 'Duck', modifier: 'Enhance' }[a] ?? a);
-    button.onpointerdown = (e) => {
-      e.preventDefault();
-      button.setPointerCapture(e.pointerId);
-      button.classList.add('pressed');
-      down.add(a);
-      press(a);
-    };
-    button.onlostpointercapture = () => {
-      down.delete(a);
-      button.classList.remove('pressed');
-    };
   }
 }
+controls.attachTouch($('touch'));
 coarse.addEventListener('change', hints);
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {

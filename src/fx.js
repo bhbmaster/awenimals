@@ -12,6 +12,7 @@ const TAU = 2 * PI,
   ROSE = '#ff939d',
   FOAM = '#d9ffff';
 const kits = new Map(moves.flatMap((kit) => Object.values(kit).map((v) => [v.name, v])));
+const prism = ['#ff86c9', '#ffb35f', '#fff099', '#70f4c8', '#78cfff', '#c695ff'];
 const beats = (name) => kits.get(name)?.gap ?? (name === 'flurry' ? 0.115 : 0.133);
 const startsLow = (name) => name === 'sweep' || name === 'slam' || kits.get(name)?.low;
 const unit = (n) => max(0, min(1, n));
@@ -241,7 +242,7 @@ export class Effects {
       const r = heavy ? 0.84 : 0.54;
       const accent = name === 'nova' ? '#ab62ff' : c;
       x += d * 0.36;
-      y += startsLow(name) ? 0.39 : ['upper', 'breaker', 'snap', 'peek', 'flap'].includes(name) ? 1.24 : 0.97;
+      y += startsLow(name) ? 0.39 : ['upper', 'breaker', 'snap', 'peek', 'flap', 'offer'].includes(name) ? 1.24 : 0.97;
       const z = 0.52;
       this.disc(x, y, z, r * 0.47, accent, a * 0.65);
       if (['bubble', 'pop', 'chorus'].includes(name)) {
@@ -411,12 +412,19 @@ export class Effects {
     if (!a) return;
     const v = out((t + 0.1) / 0.17);
     if (m.name === 'peek') {
-      for (let i = -1; i <= 1; i++)
-        this.ribbon((s) => [
-          x + d * (0.48 + v * s * (1.21 - abs(i) * 0.18)),
-          y + 1.33 + i * (0.06 + 0.06 * s) + 0.11 * sin(s * PI),
-          0.27 - 0.07 * i,
-        ], 0.018, i === 0 ? WHITE : pet.color, a);
+      // A pair of gulls bank above the long reach, out of the eye line.
+      const f = m.age / m.dur;
+      for (let i = 0; i < 2; i++) {
+        const cx = x + d * (0.57 + 1.9 * f - 0.38 * i);
+        const cy = y + 1.94 + 0.41 * f + 0.14 * i;
+        const rise = 0.14 * cos(9 * f + i);
+        for (const s of [-1, 1])
+          this.ribbon((q) => [
+            cx + s * 0.18 * q, cy + rise * q + 0.05 * sin(PI * q), -0.23 - 0.2 * i + s * q * 0.1,
+          ], 0.042, i ? pet.color : WHITE, a, false, 8);
+      }
+      this.arc(x + d * (0.41 + v * 0.84), y + 1.2, 0.18, 0.24 * d, 0.42, 0.18,
+        -1.21, 2.42, 0.025, pet.color, a);
     } else if (m.name === 'tilt') {
       for (const side of [-1, 1])
         this.arc(x + d * (0.48 + 0.57 * v), y + 1.26, 0.21, 0.31, 0.35, 0.13,
@@ -425,6 +433,79 @@ export class Effects {
       const dx = x + d * (0.37 + v * 0.46);
       this.shard(dx, y + 1.16, 0.48, -0.095 * d, 0.93 * v, 0.021, ROSE, a);
       this.glint(dx + d * 0.32, y + 1.13, 0.48, 0.084, ROSE, a);
+    }
+  }
+  watch(p, m) {
+    const { x, y, dir: d, pet } = p;
+    const t = m.age - m.start;
+    if (m.name === 'silent') {
+      // A quiet, flat pressure front. The leading edge follows the low hit.
+      const a = pulse(t, 0.14, 0.33);
+      const f = out((t + 0.089) / 0.175);
+      const span = kits.get(m.name).stats[2] * f;
+      for (let i = 0; i < 2; i++)
+        this.arc(x + 0.35 * d, y + 0.14, 0, d * span * (1 - 0.2 * i), 0.13, 0.51 + f,
+          -1.5, 3, 0.032, i ? pet.color : ICE, 0.86 * a);
+      return;
+    }
+    const a = pulse(t, m.start, 0.22);
+    const radius = m.boost ? 0.53 + 0.57 * out((0.1 + t) / 0.18) : 0.83 - 0.39 * unit(m.age / m.start);
+    for (const s of [-1, 1]) {
+      const cx = x + d * (0.52 + (m.boost ? radius * 0.69 : 0));
+      this.arc(cx, y + 1.25, 0, radius * d, s * radius * 0.45, 0.37,
+        0.17, PI - 0.34, 0.029, m.boost ? GOLD : pet.color, a);
+    }
+  }
+  rainbow(p, m) {
+    const { x, y, dir: d } = p;
+    const spin = m.name === 'prism';
+    const a = unit(m.age / 0.1) * unit((m.dur - m.age) / 0.23);
+    // Fixed hues on a moving helix avoid cycling the brightness of the scene.
+    prism.forEach((c, i) => {
+      this.ribbon((v) => {
+        const h = TAU * i / prism.length + m.age * 9 - v * 4.3;
+        const r = 0.41 + 0.29 * v;
+        return spin
+          ? [x + d * r * cos(h), y + 0.59 - 0.45 * v, r * sin(h)]
+          : [x + d * (0.48 - 2.31 * v), y + 0.71 + r * sin(h), r * cos(h)];
+      }, 0.052, c, a * 0.83, false, 18);
+    });
+  }
+
+  dance(p, other, m) {
+    const { x, y, dir: d, pet } = p;
+    const { name, age, start } = m;
+    const spec = kits.get(name);
+    const count = spec?.hits ?? 3;
+    for (let i = 0; i < count; i++) {
+      const t = age - start - i * (spec?.gap ?? 0.2);
+      const a = pulse(t, 0.105, 0.19);
+      if (!a) continue;
+      const v = unit((t + 0.1) / 0.26);
+      const side = i % 2 ? 1 : -1;
+      const c = side === 1 ? AQUA : pet.color;
+      if (name === 'dance') {
+        // A floor ripple lifts into a vertical wave as it reaches the rival.
+        const travel = min(3.32, abs(x - other.x)) * out(v);
+        this.arc(x + d * travel, y + 0.07, 0, 0.79 * d, 0.061, 0.64, 0, TAU, 0.041, c, a);
+        for (let j = 0; j < 4; j++) {
+          const h = (0.35 + 0.78 * sin((j + 1) * PI / 5)) * out(v);
+          this.shard(x + d * (travel + (j - 1.5) * 0.19), y + 0.11 + h / 2, 0.26,
+            PI * 0.5, h, 0.032, c, 0.74 * a);
+        }
+      } else if (name === 'shuffle') {
+        this.wake(p, y + 0.12, 1.28, 0.17, c, a);
+        this.arc(x, y + 0.09, 0, d * (0.74 + 0.55 * v), 0.081, 0.62, v * 2.8, 4.18, 0.034, c, a);
+      } else {
+        const kick = name === 'disco';
+        const cy = y + (kick ? 0.68 : 1.12);
+        this.arc(x + 0.36 * d, cy, 0.21, d * 0.69, side * (kick ? 0.65 : 0.41),
+          0.34, v * 2.18 - 1.86, 1.95, 0.039, c, a);
+        if (kick) {
+          this.spray(x, cy, -d, v, 1.46, 0.67, i % 2 ? GOLD : c, 6, true);
+          this.wake(p, y + 0.2, 1.18, 0.46, c, a * 0.67);
+        }
+      }
     }
   }
   emmy(p, m) {
@@ -712,7 +793,19 @@ export class Effects {
   micky(p, m) {
     const { x, y, dir: d } = p, t = m.age - m.start;
     const a = pulse(t, m.start, 0.31);
-    if (m.name === 'bonk') {
+    if (m.name === 'fort') {
+      const open = out(t / 0.23);
+      const r = 0.86 + 1.19 * open;
+      for (let i = 0; i < 3; i++)
+        this.arc(x, y + 0.043, 0.11 - i * 0.21, r * (1 - 0.11 * i), 1.18 - 0.08 * i,
+          0.27, 0, PI, 0.034, i === 0 && m.boost ? WHITE : GOLD, a * (1 - i * 0.22));
+      this.arc(x, y + 0.058, 0, r, 0.082, 0.58, 0, TAU, 0.034, GOLD, a);
+    } else if (m.name === 'ram') {
+      this.wake(p, y + 0.19, 1.31, 0.035, GOLD, a);
+      this.arc(x + d * 0.45, y + 0.56, 0.1, d * 0.56, 0.58, 0.31,
+        -1.37, 2.74, 0.065, GOLD, a);
+      this.spray(x - 0.31 * d, 0.054, -d, m.age / 0.39, 1.19, 0.26, GOLD, 6, true);
+    } else if (m.name === 'bonk') {
       for (let i = -1; i <= 1; i++)
         this.shard(x + d * (0.96 + a * 0.26), y + 1.23 + i * 0.14, 0.46, 0.47 * d * i,
           0.14 + 0.051 * a, 0.014, GOLD, a);
@@ -724,6 +817,65 @@ export class Effects {
           0.34, -0.31, 2.23 - 0.86 * i, 0.039 - 0.016 * i, GOLD, a);
       this.wake(p, y + 0.129, 1.32, -0.03, GOLD, a * 0.73);
       this.spray(x - d * 0.27, y + 0.04, -d, m.age / m.dur, 1.48, 0.24, GOLD, 9, true);
+    }
+  }
+
+  enzo(p, other, m) {
+    const { x, y, dir: d, pet } = p;
+    const t = m.age - m.start;
+    if (m.name === 'offer') {
+      // The outside edge of the forepaw traces two short crescents.
+      const lift = unit((t + m.start) / 0.19);
+      const a = pulse(t, 0.09, 0.16);
+      for (let i = 0; i < 2; i++)
+        this.arc(x + 0.53 * d, y + 0.94, 0.33, d * (0.78 - i * 0.09), 0.64, 0.19,
+          -2.08 + lift * 1.62, 1.48, i ? 0.019 : 0.039, i ? WHITE : GOLD, a);
+      return;
+    }
+    if (m.name === 'plead') {
+      const a = pulse(t, m.start, 0.35);
+      const shine = unit(m.age / m.start);
+      // Two soft glints either side of the tilted face leave the eyes clear.
+      for (const s of [-1, 1]) {
+        const px = x + d * (0.61 + 0.31 * s), py = y + 1.68 - s * 0.11;
+        this.glint(px, py, 0.52, 0.065 * shine, GOLD, a);
+        this.shard(px, py, 0.53, 1.26, 0.21, 0.012, WHITE, a);
+      }
+      return;
+    }
+    if (m.name === 'woof') {
+      // One deep wave, with a thin trailing edge and a ground reflection.
+      const a = pulse(t, 0.1, 0.31);
+      if (!a) return;
+      const v = out((t + 0.086) / 0.17);
+      const span = min(3.25, max(0.55, abs(x - other.x) - 0.61));
+      const wave = x + d * (0.65 + span * v);
+      const r = 0.14 + 0.68 * v;
+      this.arc(wave, y + 1.18, 0, d * r * 0.47, r, 0.51, 0, TAU, 0.056, pet.color, a);
+      this.arc(wave - d * 0.13, y + 1.18, 0, d * r * 0.39, r * 0.91, 0.43,
+        -1.52, 3.04, 0.022, WHITE, a);
+      this.arc(wave, y + 0.04, 0, 0.64 * d, 0.042, 0.49, -1.9, 3.8, 0.025, GOLD, a * v);
+      return;
+    }
+    const spec = kits.get(m.name);
+    for (let i = 0; i < spec.hits; i++) {
+      const beat = t - i * spec.gap;
+      const a = pulse(beat, 0.115, 0.14);
+      if (!a) continue;
+      this.wake(p, y + 0.42, 1.48, 0.27, i === 1 ? GOLD : pet.color, a * 0.8);
+      this.spray(x - 0.37 * d, 0.035, -d, (beat + 0.11) / 0.26, 1.4, 0.38, GOLD, 7, true);
+    }
+  }
+
+  bestFriend(p, other) {
+    // Follow the pull after Puppy Eyes cancels into a heavy. Small golden
+    // sparks travel back toward Enzo for as long as the pull lasts.
+    const a = unit(p.traitTime * 11);
+    const span = other.x - p.x;
+    for (let i = 0; i < 3; i++) {
+      const v = (p.traitTime * 3 + i / 3) % 1;
+      const height = 0.59 + 0.17 * sin(PI * v) + i * 0.08;
+      this.shard(p.x + span * v, height, 0.43, 0.12, 0.16, 0.018, GOLD, sin(PI * v) * a);
     }
   }
 
@@ -751,6 +903,7 @@ export class Effects {
 
   fighter(p, other) {
     const m = p.move;
+    if (p.pet.id === 'enzo' && p.traitTime > 0) this.bestFriend(p, other);
     if (p.charge) {
       const q = unit(p.charge / 0.31);
       for (let i = 0; i < 3; i++) {
@@ -767,6 +920,10 @@ export class Effects {
         return this.voice(p, other, m);
       case 'peek': case 'tilt': case 'glare':
         return this.look(p, m);
+      case 'observe': case 'silent':
+        return this.watch(p, m);
+      case 'prism': case 'mirage':
+        return this.rainbow(p, m);
       case 'blitz': case 'skip': case 'spring': case 'rebound':
         return this.emmy(p, m);
       case 'rewind':
@@ -785,8 +942,12 @@ export class Effects {
         return this.moo(p, m);
       case 'flap': case 'slide': case 'avalanche': case 'slam':
         return this.pesto(p, m);
-      case 'bonk': case 'tank':
+      case 'bonk': case 'tank': case 'ram': case 'fort':
         return this.micky(p, m);
+      case 'offer': case 'plead': case 'woof': case 'zoomies':
+        return this.enzo(p, other, m);
+      case 'groove': case 'shuffle': case 'dance': case 'disco':
+        return this.dance(p, other, m);
       default:
         return this.strike(p, m);
     }

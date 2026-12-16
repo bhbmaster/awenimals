@@ -83,7 +83,7 @@ kbd {
 #menu {
   --cap: clamp(52px, 8.22vh, 96px);
   --base: clamp(43px, 6.8vh, 80px);
-  --mid: min(37vw, 59vh);
+  --mid: min(39.5vw, 62vh);
   --ink: var(--dark);
   --slot: calc(100vh - var(--cap) - var(--base));
   --space: min(1.46vw, 2.42vh);
@@ -363,7 +363,7 @@ kbd {
 }
 #roster {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   background: var(--ink);
   gap: var(--rule);
@@ -371,18 +371,21 @@ kbd {
   min-height: 0;
 }
 #roster.expanded {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: 32%;
   overflow: auto;
 }
 .tile {
   position: relative;
+  grid-column: span 3;
   min-width: 0;
   min-height: 0;
   color: var(--paper);
   background: #100f10;
-  font: normal min(3.96cqw, 2.28vh)/1 Tall;
+  font: normal min(3.7cqw, 2.23vh)/1 Tall;
   letter-spacing: 0.016em;
+}
+.tile.wide {
+  grid-column: span 4;
 }
 .tile:hover,
 .tile:focus-visible {
@@ -399,8 +402,8 @@ kbd {
   position: absolute;
   left: 50%;
   aspect-ratio: 1;
-  width: min(100cqw, 98cqh);
-  top: 2%;
+  width: min(100cqw, 95cqh);
+  top: 1%;
   transform: translateX(-50%);
 }
 .cell b {
@@ -410,6 +413,7 @@ kbd {
   right: 0;
   display: block;
   font-weight: normal;
+  white-space: nowrap;
   background: #262a30;
   padding: 0.245em 0.1em;
 }
@@ -471,7 +475,7 @@ kbd {
   justify-content: center;
   align-items: flex-start;
   padding-left: 3%;
-  background: linear-gradient(to right, var(--dark) 0 48%, transparent 48%);
+  background: linear-gradient(to right, var(--dark) 0 54%, transparent 54%);
   font: normal min(5.65cqw, 3.05vh)/1.04 Tall;
 }
 #location:before {
@@ -532,9 +536,11 @@ kbd {
     gap: min(1.21vh, 1.12vw);
     grid-template-rows: 0.76fr 0.77fr 5.45fr 1fr 0.99fr;
   }
-  .sides,
-  .tile {
+  .sides {
     font-size: clamp(10px, 4.41cqw, 16px);
+  }
+  .tile {
+    font-size: clamp(10px, 3.72cqw, 16px);
   }
   .tile > i {
     font-size: 0.94em;
@@ -663,7 +669,7 @@ kbd {
     font-size: clamp(13px, 2.12vh, 21px);
   }
   .tile {
-    font-size: min(4.24cqw, 1.99vh);
+    font-size: min(3.88cqw, 1.99vh);
   }
 
   .cell b {

@@ -10,7 +10,7 @@ const program = await build({
   target: 'es2021',
   legalComments: 'none',
 });
-const css = ['game', 'hud', 'panels'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
+const css = ['game', 'hud', 'panels', 'modes'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n');
 let html = read('src/index.html', 'utf8');
 const fontNames = {
   anton: 'Title',

@@ -1,0 +1,305 @@
+// Actions and labels share one ordering across the guide, HUD and input devices.
+const actions = ['left', 'right', 'up', 'down', 'guard', 'modifier', 'light', 'heavy', 'skill', 'special'];
+const letters = (...codes) =>
+  Object.fromEntries(codes.map((code, i) => [code.length === 1 ? 'Key' + code : code, actions[i]]));
+const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+const wasd = ['A', 'D', 'W', 'S'];
+const normal = {
+  ...letters(...wasd, 'Space', 'ShiftLeft', 'J', 'K', 'I', 'L'),
+  ...letters(...arrows),
+  ShiftRight: 'modifier',
+};
+const split = [
+  letters(...wasd, 'Space', 'ShiftLeft', 'F', 'G', 'R', 'T'),
+  letters(...arrows, 'Enter', 'ShiftRight', 'J', 'K', 'I', 'L'),
+];
+const menuKeys = {
+  ...letters(...arrows),
+  ...letters(...wasd),
+  Enter: 'confirm',
+  NumpadEnter: 'confirm',
+  Space: 'confirm',
+  Escape: 'back',
+  KeyM: 'settings',
+  KeyC: 'help',
+  KeyR: 'random',
+  KeyF: 'difficulty',
+  Tab: 'target',
+  KeyQ: 'stagePrev',
+  KeyE: 'stageNext',
+};
+
+export const layouts = {
+  keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc'],
+  keyboard1: ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc'],
+  keyboard2: ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc'],
+  Xbox: ['Stick', 'A', '↓', 'LB', 'LT', 'X', 'Y', 'RB', 'B', 'Menu'],
+  PlayStation: ['Stick', '×', '↓', 'L1', 'L2', '□', '△', 'R1', '○', 'Options'],
+  touch: ['← →', '↑', '↓', 'Guard', 'Shift', 'Light', 'Heavy', 'Skill', 'Special', 'Ⅱ'],
+};
+
+// Standard Gamepad API indices, independent of manufacturer and player number.
+const nav = { 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const menuPad = {
+  ...nav,
+  0: 'confirm',
+  1: 'back',
+  2: 'random',
+  3: 'target',
+  4: 'stagePrev',
+  5: 'stageNext',
+  8: 'settings',
+};
+const matchPad = {
+  ...nav,
+  0: 'up',
+  1: 'special',
+  2: 'light',
+  3: 'heavy',
+  4: 'guard',
+  5: 'skill',
+  6: 'modifier',
+};
+
+function controllerName(id) {
+  if (/x[ -]?box|xinput|045e/i.test(id)) return 'Xbox';
+  if (/playstation|dual ?(shock|sense)|\bps[345]\b|054c|sony|^wireless controller$/i.test(id))
+    return 'PlayStation';
+  return 'Gamepad';
+}
+
+function connectedPads() {
+  try {
+    return navigator.getGamepads?.() ?? [];
+  } catch {
+    // A browser permission policy can block pads without blocking the keyboard.
+    return [];
+  }
+}
+
+function readPad(pad, previous) {
+  const buttons = new Set();
+  for (let i = 0; i < 16; i++) {
+    const button = pad.buttons?.[i];
+    const threshold = i === 6 && previous?.buttons.has(i) ? 0.3 : 0.5;
+    if (button?.pressed || button?.value > threshold) buttons.add(i);
+  }
+  // Separate press and release thresholds avoid repeated inputs near the dead zone.
+  const stick = (direction, amount) => {
+    if (amount > (previous?.buttons.has(direction) ? 0.33 : 0.55)) buttons.add(direction);
+  };
+  const [x, y] = pad.axes ?? [];
+  stick('left', -x);
+  stick('right', x);
+  stick('up', -y);
+  stick('down', y);
+  const blocked = previous?.blocked ?? new Set();
+  for (const button of blocked) if (!buttons.has(button)) blocked.delete(button);
+  return { id: pad.id, name: previous?.name ?? controllerName(pad.id), buttons, blocked };
+}
+
+export class Inputs {
+  #menu = true;
+  #focused = true;
+  #keys = new Map();
+  #touches = new Map();
+  #pads = new Map();
+  #actions = [new Set(), new Set()];
+  // Until a selection is made the keyboard and first pad both work for P1.
+  #assignment = null;
+
+  constructor(press, connected = () => {}) {
+    this.press = press;
+    this.connected = connected;
+    window.addEventListener('keydown', (event) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.isComposing ||
+        event.target?.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName)
+      )
+        return;
+      const { code } = event;
+      const [side, action] = this.#key(code);
+      if (!action) return;
+      // Cancel repeats too, so Enter and Space never click a focused button twice.
+      event.preventDefault();
+      if (!this.#focused || event.repeat || this.#keys.has(code)) return;
+      this.#keys.set(code, [side, action]);
+      this.#update();
+    });
+    window.addEventListener('keyup', (event) => {
+      if (!this.#keys.delete(event.code)) return;
+      event.preventDefault();
+      this.#update();
+    });
+    window.addEventListener('blur', () => {
+      this.#focused = false;
+      this.reset();
+    });
+    window.addEventListener('focus', () => {
+      this.#focused = true;
+    });
+  }
+
+  get menu() {
+    return this.#menu;
+  }
+
+  set menu(value) {
+    if (this.#menu === value) return;
+    this.#menu = value;
+    this.reset();
+  }
+
+  get sharedKeyboard() {
+    return this.#assignment?.[0] === 'keyboard' && this.#assignment[1] === 'keyboard';
+  }
+
+  options() {
+    return [
+      { id: 'keyboard', label: 'Keyboard' },
+      ...Array.from(this.#pads, ([id, pad]) => ({ id, label: pad.name + ' ' + (Number(id.slice(3)) + 1) })),
+      { id: 'cpu', label: 'CPU' },
+    ];
+  }
+
+  assign(p1, p2) {
+    const next = [p1, p2];
+    if (next.some((id) => id !== 'keyboard' && id !== 'cpu' && !this.#pads.has(id))) return false;
+    if (p1 === p2 && this.#pads.has(p1)) return false;
+    this.#assignment = next;
+    this.reset();
+    return true;
+  }
+
+  #source(side) {
+    if (this.#assignment) return this.#assignment[side];
+    return side === 1 ? 'cpu' : (this.#pads.keys().next().value ?? 'keyboard');
+  }
+
+  device(side = 0) {
+    const id = this.#source(side);
+    if (id === 'cpu') return 'CPU';
+    if (id === 'keyboard') return this.sharedKeyboard && side === 1 ? 'keyboard2' : 'keyboard';
+    return this.#pads.get(id)?.name ?? 'Gamepad';
+  }
+
+  layout(side = 0) {
+    if (this.sharedKeyboard) return side === 0 ? layouts.keyboard1 : layouts.keyboard2;
+    const device = this.device(side);
+    return device === 'Gamepad' ? layouts.Xbox : (layouts[device] ?? layouts.keyboard);
+  }
+
+  #key(code) {
+    if (this.menu) return [0, menuKeys[code]];
+    const side = this.#assignment?.indexOf('keyboard') ?? 0;
+    if (code === 'Escape' || code === 'KeyC')
+      return [Math.max(0, side), code === 'Escape' ? 'pause' : 'help'];
+    if (this.sharedKeyboard) return split[0][code] ? [0, split[0][code]] : [1, split[1][code]];
+    return side < 0 ? [] : [side, normal[code]];
+  }
+
+  held(action, side = 0) {
+    return this.#actions[side].has(action);
+  }
+
+  state(side = 0) {
+    const held = (action) => this.held(action, side);
+    return {
+      axis: +held('right') - held('left'),
+      down: held('down'),
+      guard: held('guard'),
+      modifier: held('modifier'),
+      special: held('special'),
+    };
+  }
+
+  attachTouch(root) {
+    for (const button of root.querySelectorAll('[data-action]')) {
+      button.onpointerdown = (event) => {
+        event.preventDefault();
+        if (!this.#focused || this.menu || this.#touches.has(event.pointerId)) return;
+        const side = this.#source(0) !== 'cpu' ? 0 : this.#source(1) !== 'cpu' ? 1 : -1;
+        if (side === -1) return;
+        button.setPointerCapture(event.pointerId);
+        button.classList.add('pressed');
+        this.#touches.set(event.pointerId, { button, side });
+        this.#update();
+      };
+      const release = (event) => {
+        if (this.#touches.get(event.pointerId)?.button !== button) return;
+        this.#touches.delete(event.pointerId);
+        if (![...this.#touches.values()].some((t) => t.button === button)) button.classList.remove('pressed');
+        this.#update();
+      };
+      button.onpointerup = button.onpointercancel = button.onlostpointercapture = release;
+    }
+  }
+
+  reset() {
+    this.#keys.clear();
+    for (const { button } of this.#touches.values()) button.classList.remove('pressed');
+    this.#touches.clear();
+    this.#actions = [new Set(), new Set()];
+    // A held confirm must be released before it can become a jump.
+    for (const pad of this.#pads.values()) pad.blocked = new Set(pad.buttons);
+  }
+
+  #update() {
+    const previous = this.#actions;
+    const active = [new Set(), new Set()];
+    for (const [side, action] of this.#keys.values()) active[side].add(action);
+    const watching = !this.menu && this.#assignment?.every((id) => id === 'cpu');
+    for (const [id, pad] of this.#pads) {
+      if (watching) {
+        if (pad.buttons.has(9) && !pad.blocked.has(9)) active[0].add('pause');
+        continue;
+      }
+      const side = this.menu ? 0 : (this.#assignment?.indexOf(id) ?? (id === this.#source(0) ? 0 : -1));
+      if (side < 0) continue;
+      const layout = this.menu ? menuPad : matchPad;
+      for (const button of pad.buttons) {
+        if (pad.blocked.has(button)) continue;
+        const action = typeof button === 'string' ? button : layout[button];
+        if (action) active[side].add(action);
+      }
+    }
+    for (const { side, button } of this.#touches.values()) active[side].add(button.dataset.action);
+    // Publish both sets before callbacks so simultaneous modifiers work. A
+    // callback can change menus and cancel the remaining edges on either side.
+    this.#actions = active;
+    for (const side of [0, 1]) {
+      for (const action of active[side]) {
+        if (this.#actions !== active) return;
+        if (!previous[side].has(action)) this.press(action, side);
+      }
+    }
+  }
+
+  poll() {
+    const next = new Map();
+    for (const pad of connectedPads()) {
+      if (!pad || pad.connected === false || !Number.isInteger(pad.index) || pad.index < 0 || pad.index > 3)
+        continue;
+      const id = 'pad' + pad.index;
+      const old = this.#pads.get(id);
+      next.set(id, readPad(pad, old?.id === pad.id ? old : null));
+    }
+    const changed =
+      next.size !== this.#pads.size || [...next].some(([id, pad]) => this.#pads.get(id)?.id !== pad.id);
+    if (!changed && !next.size) return;
+    const lost = changed
+      ? [0, 1].filter((side) => {
+          const id = this.#source(side);
+          return this.#pads.has(id) && next.get(id)?.id !== this.#pads.get(id).id;
+        })
+      : [];
+    this.#pads = next;
+    if (changed) this.connected(next.values().next().value?.name ?? '', lost);
+    if (!this.#focused) this.reset();
+    else this.#update();
+  }
+}

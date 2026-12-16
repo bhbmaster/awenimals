@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyOCAyNCIgYXJpYS1oaWRkZW49InRydWUiPjxwYXRoIGZpbGw9IiNmZmNmMzIiIGQ9Ik0wIDBoNHYzaDN2M2gxNFYzaDNWMGg0djE4aC0zdjNoLTR2M0g3di0zSDN2LTNIMHptNSAxMHY0aDR2LTR6bTE0IDB2NGg0di00em0tNyA1djNoNHYtM3oiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg==">
-<meta name="description" content="Jump, dash, and cuddle your way across five 3D arenas with Micky and eight other pets. A free single-player fighting game.">
+<meta name="description" content="Fight as Micky, Enzo, Kitty Cat and eight more pets across six 3D arenas. Play solo, climb the tournament tower, play local versus or watch CPU matches.">
 <meta property="og:title" content="Meme Versus">
-<meta property="og:description" content="Nine pets. Five arenas. Cuddle your rival to sleep.">
+<meta property="og:description" content="Eleven pets. Six arenas. Cuddle your rival to sleep.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://raw.githubusercontent.com/bhbmaster/meme-versus/main/preview/roster.jpg">
 <title>Meme Versus • Pet Fighting Game</title>
@@ -18,7 +18,7 @@
 <div id="heroes"></div>
 <header>
 <div class="logo"><svg viewBox="0 0 28 24" aria-hidden="true"><path fill="currentColor" d="M0 0h4v3h3v3h14V3h3V0h4v18h-3v3h-4v3H7v-3H3v-3H0zm5 10v4h4v-4zm14 0v4h4v-4zm-7 5v3h4v-3z" fill-rule="evenodd"/></svg>MEME<span>VERSUS</span></div>
-<nav><button id="difficulty" title="Change CPU difficulty"></button><button id="help"></button><button id="commentary" aria-label="Ringside voice"></button><button id="sound" aria-label="Toggle sound"></button><button id="full" aria-label="Toggle fullscreen"></button></nav>
+<nav><button id="mode" title="Match setup (M)"></button><button id="difficulty" title="Change CPU difficulty"></button><button id="help"></button><button id="commentary" aria-label="Ringside voice"></button><button id="sound" aria-label="Toggle sound"></button><button id="full" aria-label="Toggle fullscreen"></button></nav>
 </header>
 <div id="pick">
 <h1>Fighter select</h1>
@@ -26,7 +26,7 @@
 <div id="roster"></div>
 
 <div id="arena"><button id="prev" aria-label="Previous arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="M11 1 2 9l9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button><button id="location"></button><button id="next" aria-label="Next arena"><svg viewBox="0 0 12 18" aria-hidden="true"><path d="m1 1 9 8-9 8" stroke="currentColor" fill="none" stroke-width="3"/></svg></button></div>
-<button class="go" id="fight">Fight <svg viewBox="0 0 36 24" aria-hidden="true"><path d="M0 10h27l-7-7 3-3 12 12-12 12-3-3 7-7H0z" fill="currentColor"/></svg></button>
+<button class="go" id="fight"><span>Fight</span> <svg viewBox="0 0 36 24" aria-hidden="true"><path d="M0 10h27l-7-7 3-3 12 12-12 12-3-3 7-7H0z" fill="currentColor"/></svg></button>
 </div>
 <footer id="hints"></footer>
 </div>
@@ -37,7 +37,7 @@
 <button id="pause" aria-label="Pause">Ⅱ</button>
 <div id="call"></div><div id="combos"><aside></aside><aside></aside></div>
 <div id="banner"></div>
-<div id="buttons"></div>
+<div id="buttons"></div><div id="round"></div>
 <div id="touch"></div>
 </div>
 <div id="overlay" hidden></div>

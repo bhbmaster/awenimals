@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { spring } from './spring.js';
+import { treasure } from './treasure.js';
 
 export const stages = [
   { name: 'Neon Heights', subtitle: 'After hours on the skyline', color: '#49dcff' },
@@ -10,6 +11,7 @@ export const stages = [
   { name: 'Couch Kingdom', subtitle: 'The warmest spot in the house', color: '#ffcb73' },
   { name: 'Moonlit Cove', subtitle: 'High tide on the treasure coast', color: '#77efe9' },
   { name: 'Spring', subtitle: 'Saratoga Springs', color: '#b7de87' },
+  { name: 'Treasure Island', subtitle: 'San Francisco Bay', color: '#ffa382' },
 ];
 
 const PI = Math.PI,
@@ -1583,7 +1585,7 @@ export function makeArena(index) {
   const group = new THREE.Group();
   group.name = stages[index].name;
   const s = studio(group, 1337 + index);
-  const [color, fog] = [neon, shrine, home, cove, spring][index](s);
+  const [color, fog] = [neon, shrine, home, cove, spring, treasure][index](s);
   const update = s.finish();
   if (fog)
     group.traverse((o) => {

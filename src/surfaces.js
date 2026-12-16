@@ -17,6 +17,8 @@ const backPigment = [
   '#755555',
   '#513526',
   '#755e4b',
+  '#c5874f',
+  '#4d3829',
 ];
 // Guard length, lift from the skin, scale of the undercoat and relative density.
 // The long, soft breast of a Shiba and a penguin chick's down need different
@@ -31,6 +33,8 @@ const coats = [
   [0, 0, 1, 0],
   [0.061, 0.49, 0.71, 1.14],
   [0.041, 0.334, 0.94, 1],
+  [0.058, 0.342, 0.851, 1.17],
+  [0.032, 0.284, 1, 1],
 ];
 const bibPigment = [
   '#ecdbc5',
@@ -42,6 +46,8 @@ const bibPigment = [
   '#694945',
   '#402a21',
   '#eee3da',
+  '#f1c896',
+  '#f4ede3',
 ];
 
 // Estimate short-range contact shadows in the bind pose. Each vertex owns one third
@@ -93,8 +99,7 @@ function contacts(meshes) {
         b.fromBufferAttribute(normal, i)
           .applyNormalMatrix(nmat)
           .toArray(norm, 3 * j);
-        const key =
-          Math.floor(a.x * inv) + 128 * Math.floor(a.y * inv) + 16384 * Math.floor(a.z * inv);
+        const key = Math.floor(a.x * inv) + 128 * Math.floor(a.y * inv) + 16384 * Math.floor(a.z * inv);
         cell[j] = key;
         next[j] = grid.get(key) ?? -1;
         grid.set(key, j);
@@ -327,8 +332,7 @@ function guardHairs(o, id, rand, mobile) {
     const tail = joint === 'tail' || tails?.[g.attributes.skinIndex.getX(A)];
     const ruff = head && !ear ? 1 - T.MathUtils.smoothstep(a.y, -0.06, 0.19) : 0;
     const count = Math.floor(
-      point.crossVectors(b, c).length() * 0.5 * density * (1 + ruff * 2.53 + (tail ? 0.48 : 0)) +
-        rand(),
+      point.crossVectors(b, c).length() * 0.5 * density * (1 + ruff * 2.53 + (tail ? 0.48 : 0)) + rand(),
     );
     for (let j = 0; j < count; j++) {
       let u = rand(),
@@ -361,13 +365,19 @@ function guardHairs(o, id, rand, mobile) {
       const lock = Math.sin(79 * x + 54 * y - 63 * z + ripple * 2.7);
       const mantle = T.MathUtils.smoothstep(y, 0.12, 0.76);
       const bib = mantle * T.MathUtils.smoothstep(z, 0.22, 0.74);
+      const golden = id === 9;
+      const fringe = golden && skin ? (1 - mantle) * Math.max(0, -nw.z) : 0;
       const region = ear
-        ? 0.43
+        ? golden
+          ? 0.956
+          : 0.43
         : head
           ? 0.59 + 0.81 * ruff
           : tail
-            ? 0.94
-            : 0.45 + 0.38 * mantle + 0.39 * bib;
+            ? golden
+              ? 1.86
+              : 0.94
+            : 0.45 + 0.38 * mantle + (golden ? 0.88 : 0.39) * bib + fringe;
       const l = length * region * (0.61 + 0.73 * rand() + 0.22 * ripple + 0.09 * lock);
       const width = (0.00118 + 0.00185 * rand()) * (mobile ? 1.26 : 1);
       shaft.set(
@@ -375,20 +385,21 @@ function guardHairs(o, id, rand, mobile) {
         (rand() - 0.5) * 0.26,
         (rand() - 0.5) * 0.29 + 0.12 * lock,
       );
-      if (ear) shaft.y += 0.75;
+      if (ear) shaft.y += golden ? -0.91 : 0.75;
       else if (head) {
         shaft.x += x * 1.43;
         shaft.y += y - 0.235 - 0.41 * ruff;
         shaft.z -= 0.61;
       } else if (tail) {
-        shaft.y += 0.68;
+        shaft.y += golden ? -0.86 : 0.68;
         shaft.z -= 0.34;
       } else if (skin) {
         // Lay the coat back along the ribs, then down toward the paws.
         const flank = T.MathUtils.smoothstep(y, 0.37, 1.13) * (1 - 0.86 * bib);
         shaft.x += x * (0.29 + 0.54 * bib);
         shaft.y -= 0.74 - 0.51 * flank;
-        shaft.z -= 0.87 * flank;
+        shaft.z -= (id === 10 ? 0.09 : 0.87) * flank;
+        if (golden) shaft.y -= 0.29 + 0.26 * ripple;
       }
       shaft
         .addScaledVector(nw, lift * (0.69 + 0.48 * rand()) - shaft.dot(nw))
@@ -414,9 +425,7 @@ function guardHairs(o, id, rand, mobile) {
   if (st.length) geo.setAttribute('uv', new T.Float32BufferAttribute(st, 2));
   if (morphs.length) {
     geo.morphTargetsRelative = true;
-    geo.morphAttributes.position = morphs.map(
-      ({ delta }) => new T.Float32BufferAttribute(delta, 3),
-    );
+    geo.morphAttributes.position = morphs.map(({ delta }) => new T.Float32BufferAttribute(delta, 3));
   }
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -660,8 +669,7 @@ function style(mat, kind, id) {
       shader.uniforms.petBib = { value: new T.Color(bibPigment[id] ?? '#ddc3b4') };
       shader.uniforms.petHide = { value: id === 6 ? 1 : 0 };
       shader.fragmentShader =
-        'uniform vec3 petNape,petBase,petRadii,petBib; uniform float petHide;\n' +
-        shader.fragmentShader;
+        'uniform vec3 petNape,petBase,petRadii,petBib; uniform float petHide;\n' + shader.fragmentShader;
     }
     if (coat) {
       shader.uniforms.petCoatScale = { value: coats[id]?.[2] ?? 1 };

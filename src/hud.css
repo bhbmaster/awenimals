@@ -403,6 +403,7 @@
   font-size: 0.86em;
 }
 #buttons.enhanced span:nth-child(n + 5):nth-child(-n + 9),
+#buttons.crouching > span:last-child,
 #buttons.crouching span:nth-child(n + 6):nth-child(-n + 9) {
   color: var(--gold);
 }
@@ -565,6 +566,10 @@
     normal calc(var(--pad) * 0.27)/1 Tall,
     sans-serif;
   text-shadow: 0 1px #111;
+}
+#touch button.element {
+  color: var(--gold);
+  border-color: var(--gold);
 }
 #touch button.long {
   font-size: max(9px, calc(var(--pad) * 0.211));

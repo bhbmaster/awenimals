@@ -1,10 +1,10 @@
 import { Match, STEP, moveHits } from './combat.js';
-import { moves } from './moves.js';
+import { elementFor, moves } from './moves.js';
 import { lessonsFor } from './lessons.js';
 
 const practice = { cpu: [false, false], food: false };
 const enhanced = { skill: 'tech', special: 'ultimate', light: 'flurry', heavy: 'breaker', range: 'powerRange' };
-const crouching = { light: 'sweep', heavy: 'upper', skill: 'lowSkill', special: 'lowSpecial' };
+const crouching = { light: 'sweep', heavy: 'upper', skill: 'lowSkill', special: 'lowSpecial', range: 'element' };
 
 // Track what actually came out of the input buffer. Kitty Cat can launch
 // with a standing heavy in the middle of Dance Break, for example.
@@ -14,6 +14,7 @@ function actionKey(p, { action, modifier, down }) {
     const kit = moves[p.id];
     if (p.move.name === 'sweep' || p.move.name === 'upper') return p.move.name;
     if (p.move.name === kit.lowSkill?.name) return 'lowSkill';
+    if (p.move.name === elementFor(p.id).name) return 'element';
     if (p.move.name === kit.lowSpecial?.name) return 'lowSpecial';
   }
   return action;
@@ -44,7 +45,8 @@ export class TrainingMatch extends Match {
   constructor(p1, p2, level, emit, drill) {
     super(p1, p2, level, emit, practice);
     this.lessons = lessonsFor(p1);
-    this.lessonIndex = Math.max(0, this.lessons.findIndex(l => l.id === drill?.toLowerCase()));
+    const requested = drill?.toLowerCase();
+    this.lessonIndex = Math.max(0, this.lessons.findIndex(l => l.id === requested || l.aliases?.includes(requested)));
     this.completed = new Set();
     this.begin();
   }
@@ -124,7 +126,11 @@ export class TrainingMatch extends Match {
     if (p.side || p.charge) return true;
     if (input.action === 'up' && p.vy === vy) return true; // exhausted air jump
     const key = actionKey(p, input);
-    const history = key === 'up' && input.modifier && p.flip ? 'flip' : input.facing < 0 ? key + ':left' : key;
+    // Credit either elemental input while showing the buttons actually used.
+    let history = key;
+    if (key === 'element' && input.action === 'special') history = 'lowSpecial';
+    else if (key === 'up' && input.modifier && p.flip) history = 'flip';
+    else if (input.facing < 0) history += ':left';
     this.record(p, key, history);
     // Observe needs a real incoming hit. Only this drill lets the dummy jab.
     if (this.lesson.id === 'low-skill' && key === 'lowSkill' && moves[p.id].lowSkill.requiresCounter)

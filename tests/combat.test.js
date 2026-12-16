@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, MAX_GAP, specials, moveData, moveCost } from '../src/combat.js';
-import { moves } from '../src/moves.js';
+import { elementFor, moves } from '../src/moves.js';
+import { arsenal, beam } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 import { toHP } from '../src/health.js';
 
@@ -519,29 +520,47 @@ test('High Five passes over a crouch but Woof reaches a ducking pet', () => {
   assert.ok(b.vx > 0);
 });
 
-test('crouching techniques are optional and enhanced inputs take priority', () => {
+test('down + range always casts the element, with down + special available on unused slots', () => {
+  // Preserve familiar crouching specials, even when a new element uses a
+  // similar pose. A held modifier still gives an ultimate or Micky’s beam.
+  const original = { winstony: 'silent', emmy: 'mirage', micky: 'fort' };
   for (const [i, pet] of pets.entries()) {
-    for (const action of ['skill', 'special']) {
-      const skill = action === 'skill';
-      const low = skill ? moves[i].lowSkill : moves[i].lowSpecial;
-      const normal = skill ? moves[i].skill.name : pet.kind;
-      const enhanced = skill ? moves[i].tech.name : moves[i].ultimate.name;
+    const kit = moves[i], element = elementFor(i).name;
+    const range = arsenal[i].range.name;
+    const special = pet.id === 'winstony' ? 'honk' : pet.kind;
+    const powerRange = pet.id === 'micky' ? beam.name : kit.ultimate.name;
+    for (const [action, low, normal, enhanced] of [
+      ['skill', kit.lowSkill?.name ?? kit.skill.name, kit.skill.name, kit.tech.name],
+      ['special', original[pet.id] ?? element, special, kit.ultimate.name],
+      ['range', element, range, powerRange],
+    ]) {
       for (const shift of [false, true]) {
         const { match, a, tick } = duel(pet.id);
         match.cmd(action, 0, shift, true);
         tick(STEP);
-        assert.equal(a.move.name, shift ? enhanced : (low?.name ?? normal), pet.id);
+        assert.equal(a.move?.name, shift ? enhanced : low, pet.id + ' down + ' + action);
       }
-      if (low) {
-        const { match, a, tick } = duel(pet.id);
-        match.cmd('up');
-        tick(0.1);
-        match.cmd(action, 0, false, true);
-        tick(0.05);
-        const airMove = normal === 'nova' ? 'honk' : normal;
-        assert.equal(a.move.name, airMove);
-      }
+      // Down can remain held as a jump starts. An airborne input must
+      // still choose the regular move, including Winstony's tapped honk.
+      const { match, a, tick } = duel(pet.id);
+      match.cmd('up');
+      tick(0.1);
+      match.cmd(action, 0, false, true);
+      tick(0.05);
+      assert.equal(a.move?.name, normal, pet.id + ' airborne ' + action);
     }
+  }
+});
+
+test('either elemental input can cancel Head Tilt on contact', () => {
+  for (const action of ['special', 'range']) {
+    const { match, a, tick, seen } = duel('bender');
+    match.cmd('skill');
+    match.cmd(action, 0, false, true);
+    tick(0.32); // Head Tilt would still be recovering without the cancel.
+    assert.equal(a.move?.name, 'lightning');
+    tick(0.35);
+    assert.deepEqual(seen('hit').map(e => e.move), ['tilt', 'lightning']);
   }
 });
 

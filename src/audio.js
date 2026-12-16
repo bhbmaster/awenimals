@@ -2,7 +2,8 @@
 import { songs, scoreStep } from './score.js';
 import { pets } from './pets.js';
 import { arsenal, beam } from './arsenal.js';
-import { moves } from './moves.js';
+import { moves, elementFor } from './moves.js';
+import { elementCues } from './element-audio.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const commentaryKey = 'awenimals.commentary';
 // The speaker answers a honk, or calls for Winston to chirp back on Long Look.
@@ -906,6 +907,14 @@ export class Soundtrack {
         else if (move.cost >= 50) this._voice(t, pet, 1, 0.39);
       }
       return motionCue(n, pet, move, id === 'launch');
+    }
+    if (Object.prototype.hasOwnProperty.call(elementCues, id)) {
+      // Only the simulation clock slows during a demo. Anchor both impacts
+      // and Dust Recall's return to that clock without pitching voices down.
+      const { stats, gap = 0 } = move ?? elementFor(variant);
+      const hit = stats[0] * windupScale;
+      this._voice(t, id === 'gale' ? 'honk' : pet, 1.06, 0.37, hit);
+      return elementCues[id](n, hit, { gap: gap * windupScale, stun: stats[4] * windupScale });
     }
     const chime = (notes, spacing, vol, delay = 0) =>
       notes.forEach((note, i) => {

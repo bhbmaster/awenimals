@@ -4,7 +4,7 @@ import { Group, Scene } from 'three';
 import { attachPunchPlush } from '../src/punchPlush.js';
 import { Match, MAX_GAP, STEP } from '../src/combat.js';
 import { Effects } from '../src/fx.js';
-import { moves } from '../src/moves.js';
+import { moves, elementFor } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 import { arts } from '../src/arts.js';
 import { arsenal, beam } from '../src/arsenal.js';
@@ -250,17 +250,16 @@ test('Punch carries the same plush from a walking pose into a two-handed cuddle'
 
 test('elemental windups need contact, then follow the struck pet through hit stop', () => {
   const scene = new Scene(), fx = new Effects(scene);
-  const ids = ['bender', 'badger', 'pesto'].map(id => pets.findIndex(p => p.id === id));
   const options = { cpu: [false, false], food: false };
-  for (const id of ids) for (const side of [0, 1]) for (const reduced of [false, true]) {
+  for (const id of pets.keys()) for (const side of [0, 1]) for (const reduced of [false, true]) {
     fx.motion = { matches: reduced };
-    const { name, stats } = moves[id].lowSpecial;
+    const { name, stats } = elementFor(id);
     const game = new Match(id, id, 0, fx.onEvent.bind(fx), options);
     const p = game.players[side], b = game.players[1 - side];
     p.x = -p.dir;
     b.x = p.dir;
     p.meter = 100;
-    game.cmd('special', side, false, true);
+    game.cmd('range', side, false, true);
     while (game.time < stats[0] * .5) game.step();
     fx.update(STEP, game);
     assert.equal(p.move.name, name);
@@ -300,14 +299,13 @@ test('elemental windups need contact, then follow the struck pet through hit sto
 
 test('a guarded or out-of-range elemental strike leaves no effect on the defender', () => {
   const scene = new Scene(), fx = new Effects(scene);
-  for (const pet of ['bender', 'badger', 'pesto']) for (const guard of [true, false]) {
-    const id = pets.findIndex(p => p.id === pet);
+  for (const [id,{ id: pet }] of pets.entries()) for (const guard of [true, false]) {
     const game = new Match(id, id, 0, fx.onEvent.bind(fx), { cpu: [false, false], food: false });
     const [p, b] = game.players;
     p.x = guard ? -1 : -MAX_GAP / 2;
     b.x = -p.x;
     p.meter = 100;
-    game.cmd('special', 0, false, true);
+    game.cmd('range', 0, false, true);
     for (let i = 0; i < 1 / STEP; i++) {
       game.step({}, STEP, { guard });
       if (i % 5) continue;

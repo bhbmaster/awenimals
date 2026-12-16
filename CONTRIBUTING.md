@@ -108,7 +108,9 @@ New pets get a **Spark** shot using the `heavy` pose. To customize your pet’s 
 - Give the shared actions `upper`, `air` and `dive` display names. Tune the uppercut’s reach and lift with `upperReach` and `upperLift`. Use `airDrive` for forward movement on a jumping light and `diveSpeed` for downward speed on a jumping heavy.
 - Pick three effect colors, set `flip` and choose a `range` shot. Give the shot a unique internal name, a pose on your rig and a flight pattern (`straight`, `wave` or `bounce`). Test its height against a duck and a jump. Enzo’s **Fetch Ball** bounces low, while Winstony’s **Star Honk** flies high enough to duck under.
 
-Winstony, Emmy and Micky show how to add crouching moves. The optional fourth and fifth arguments to `kit()` define `lowSkill` (**S+I**, free) and `lowSpecial` (**S+L**, 50 meter). For a special alone, pass `null` for the skill, as in Bender’s Lightning Strike. Try the [elemental drills](README.md#crouching-moves) to compare a tall hit, a freeze and a low hit. Holding down selects these moves on the ground. Enhanced inputs take priority, and airborne inputs use the usual move. The `low: true` property separately controls whether a strike can catch a timed duck.
+Every custom kit needs an [elemental strike](README.md#elemental-strikes) (**S+O**, 50 meter). Add your pet’s ID to `elements` in [src/moves.js](src/moves.js) and choose a `clip` on its rig. Try `?m=training&p1=clover&drill=element` with your pet’s ID. The `low: true` property controls whether a strike catches a timed duck, independently of the button combination.
+
+**S+L** also fires the elemental strike unless your kit defines a separate crouching special. See Micky’s fourth and fifth arguments to `kit()` for `lowSkill` (**S+I**, free) and `lowSpecial` (**S+L**, 50 meter). Bender, Pesto and Honey Badger already define their elemental strike in `lowSpecial`, so `elementFor()` reuses it. Keep each strike in one place to avoid duplicate drills.
 
 ### Give your pet eight directional attacks
 

@@ -210,6 +210,7 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 | Skill | I | RB | R1 |
 | Special | L | B | Circle |
 | Range | O | RT | R2 |
+| [Elemental strike](#elemental-strikes) | S+O | Down + RT | Down + R2 |
 | Crouching skill | S+I | Down + RB | Down + R1 |
 | Crouching special | S+L | Down + B | Down + Circle |
 | Enhance an attack | Hold Shift | Hold LT | Hold L2 |
@@ -372,19 +373,34 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 
 **Flips.** Emmy, Bender, Pop Cat, Kitty Cat and Punch can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
 
+### Elemental strikes
+
+Every pet can spend **50 meter** on an elemental strike. On the ground, hold **Down** and tap **Range**. Use **S+O** on keyboard, **↓ + RT** on Xbox, **↓ + R2** on PlayStation or **↓ + Range** on touch. Release **Shift**, **LT** or **L2** first, since enhanced moves take priority.
+
+Pick a move to practice it in Training. To share a drill, add `&drill=element` to any Training link with a `p1` pet.
+
+| Pet | Training drill | What to try |
+| --- | --- | --- |
+| Winstony | [Cloud Honk](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&drill=element) | Jump after the gust lifts your rival to start an air combo. |
+| Emmy | [Northern Lights](https://bhbmaster.github.io/awenimals/?m=training&p1=emmy&drill=element) | Flip through two arcs of light. The second hit launches your rival. |
+| Bender | [Lightning Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&drill=element) | Catch a jumping rival with a bolt that briefly stuns them. |
+| Kabosu | [Sun Dog](https://bhbmaster.github.io/awenimals/?m=training&p1=kabosu&drill=element) | Rush forward under a golden halo to intercept a jump. |
+| Grumpy Cat | [Rain Check](https://bhbmaster.github.io/awenimals/?m=training&p1=grumpy&drill=element) | Call down rain from midrange and dash in. |
+| Pop Cat | [Bubble Burst](https://bhbmaster.github.io/awenimals/?m=training&p1=oatmeal&drill=element) | The first bubble holds your rival close. The second sends them flying. |
+| Moo Deng | [Mud Skipper](https://bhbmaster.github.io/awenimals/?m=training&p1=moo&drill=element) | Skid through a puddle to splash a ducking rival. |
+| Pesto | [Freeze Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=pesto&drill=element) | Freeze a nearby rival and step in for a follow-up. |
+| Micky | [Loaf Quake](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=element) | Armor through a light hit as you raise a ridge of stone. |
+| Enzo | [Golden Tide](https://bhbmaster.github.io/awenimals/?m=training&p1=enzo&drill=element) | Push a rival back with a wave to make room for Fetch Ball. |
+| Kitty Cat | [Purrcussion](https://bhbmaster.github.io/awenimals/?m=training&p1=kitty&drill=element) | Bounce your rival off the beat and chase with a jump. |
+| Rumi | [Static Cling](https://bhbmaster.github.io/awenimals/?m=training&p1=rumi&drill=element) | Charge your curls to pull a rival close. |
+| Barkleigh | [Briar Fetch](https://bhbmaster.github.io/awenimals/?m=training&p1=barkleigh&drill=element) | Tangle their paws in vines and step in for a close hit. |
+| Honey Badger | [Fire Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=badger&drill=element) | Send flames along the ground to catch a ducking rival. A jump clears them. |
+| Harambe | [Dust Recall](https://bhbmaster.github.io/awenimals/?m=training&p1=harambe&drill=element) | Clap to scatter your rival into dust. They reform in place during a 0.78s stun. |
+| Punch | [Plush Blossom](https://bhbmaster.github.io/awenimals/?m=training&p1=punch&drill=element) | Squeeze the plush to catch a jumper in a spray of petals. |
+
 ### Crouching moves
 
-On the ground, hold **Down** and tap **Special** for a crouching special. Use **S+L** on keyboard, **Down + B** on Xbox or **Down + Circle** on PlayStation. On touch screens, hold **↓** to see the move names. Release **Shift**, **LT** or **L2** first, since enhanced moves take priority.
-
-**Elemental strikes** cost 50 meter each. Pick a move below to practice it in Training.
-
-| Pet | Training drill | When to use it |
-| --- | --- | --- |
-| Bender | [Lightning Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&drill=low-special) | Catch a jumping rival with a bolt that briefly stuns them. |
-| Pesto | [Freeze Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=pesto&drill=low-special) | Freeze a nearby rival and step in for a follow-up. |
-| Honey Badger | [Fire Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=badger&drill=low-special) | Send flames along the ground to catch a ducking rival. They can jump over the flames. |
-
-Winstony, Emmy and Micky also have a free crouching skill. Hold **Down** and tap **Skill** to use it. Pets without a crouching variant keep their usual move and cost.
+**Down + Special** also triggers the elemental strike for everyone except Winstony, Emmy and Micky. Those three have their own crouching specials and a free **Down + Skill** move. On touch screens, hold **↓** to see the move names.
 
 | Pet | S+I · free | S+L · 50 |
 | --- | --- | --- |

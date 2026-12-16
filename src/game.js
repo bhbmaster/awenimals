@@ -16,7 +16,7 @@ import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } fro
 import { Match, STEP } from './combat.js';
 import { TrainingMatch } from './training.js';
 import { drillPicker, trainingUI } from './training-ui.js';
-import { moves } from './moves.js';
+import { moves, elementFor } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
 const $ = (id) => document.getElementById(id);
@@ -296,11 +296,12 @@ function battleHints() {
   crouching = groundedLow(seat);
   const id = seat ? enemy : player;
   const kit = moves[id];
-  const ranged = enhanced ? (pets[id].id === 'micky' ? beam.label : kit.ultimate.label) : 'Range';
+  const ranged = enhanced ? (pets[id].id === 'micky' ? beam.label : kit.ultimate.label)
+    : crouching ? elementFor(id).label : 'Range';
   const strikes = enhanced
     ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
     : crouching
-      ? ['Sweep', 'Uppercut', kit.lowSkill?.label || 'Skill', kit.lowSpecial?.label || 'Special']
+      ? ['Sweep', 'Uppercut', kit.lowSkill?.label || 'Skill', kit.lowSpecial?.label || ranged]
       : ['Light', 'Heavy', 'Skill', 'Special'];
   const labels = ['Move', 'Jump', 'Duck', 'Guard', 'Enhance', ...strikes, 'Pause', ranged];
   const codes = layout();
@@ -309,8 +310,10 @@ function battleHints() {
   $('hud').classList.toggle('controller', touchSeat() < 0);
   $('touch').querySelector('[data-action="flip"]').hidden = !arsenal[id].flip;
   const range = $('touch').querySelector('[data-action="range"]');
+  // Keep the key named in the drill visible while the other thumb holds Down.
   range.textContent = enhanced ? (pets[id].id === 'micky' ? 'Beam' : 'Super') : 'Range';
-  range.setAttribute('aria-label', ranged);
+  range.setAttribute('aria-label', crouching && !enhanced ? 'Range · ' + ranged : ranged);
+  range.classList.toggle('element', crouching && !enhanced);
   ['light', 'heavy', 'skill', 'special'].forEach((action, i) => {
     const button = $('touch').querySelector('[data-action="' + action + '"]');
     button.textContent = strikes[i];
@@ -567,7 +570,8 @@ function moveList(id) {
     [[range], arsenal[id].range, 'Ranged'],
     [[mod, range], p.id === 'micky' && beam, 'Beam'],
     [[duck, skill], kit.lowSkill, 'Crouch skill'],
-    [[duck, special], kit.lowSpecial, 'Crouch special'],
+    [[duck, special], kit.element && kit.lowSpecial, 'Crouch special'],
+    [[duck, range], elementFor(id), 'Element'],
     [[mod, skill], kit.tech, 'Enhanced'],
     [[mod, special], kit.ultimate, 'Ultimate'],
   ].filter(([, move]) => move);
@@ -662,7 +666,8 @@ function controlList(id) {
     ['Sweep', 2, 5],
     ['Uppercut', 2, 6],
     [kit.lowSkill?.label, 2, 7],
-    [kit.lowSpecial?.label, 2, 8],
+    [elementFor(id).label, 2, 10],
+    [kit.element && kit.lowSpecial ? kit.lowSpecial.label : 'Element (alt)', 2, 8],
     ['Enhanced skill', 4, 7],
     ['Ultimate', 4, 8],
     [pets[id].id === 'micky' ? beam.label : 'Ultimate (alt)', 4, 10],
@@ -684,7 +689,7 @@ function controlList(id) {
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 const guidePages = [
-  ['Basics', (id) => training() ? basics(player, layout(0), mode) : basics(id, layout(), mode)],
+  ['Basics', (id) => basics(id, training() ? layout(0) : layout(), mode)],
   ['Modes', () => modeGuide(mode)],
   ['Controls', controlList],
   ['Moves', moveList],
@@ -1175,7 +1180,7 @@ function hud() {
     }
     bar.querySelector('.energy').classList.toggle('ready', p.meter >= 99.99);
     const enhanced = held('modifier', i);
-    const low = groundedLow(i) && !enhanced && moves[p.id].lowSpecial;
+    const low = groundedLow(i) && !enhanced && (moves[p.id].lowSpecial ?? moves[p.id].element);
     let label = enhanced ? moves[p.id].ultimate.label : p.pet.move;
     if (p.traitTime > 0) label = p.traitLabel;
     else if (p.flip) label = p.flip > 0 ? 'Front flip' : 'Backflip';

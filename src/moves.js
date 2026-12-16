@@ -122,7 +122,7 @@ export const moves = [
       'lightning',
       'Lightning Strike',
       'Call down a bolt to catch a jumping rival and briefly stun them.',
-      [0.22, 0.64, 3.35, 11, 0.52, 1.2, 0],
+      [0.25, 0.67, 3.2, 11, 0.52, 1.2, 0],
       { clip: 'question', tall: true },
     ),
   ),
@@ -462,6 +462,45 @@ export const moves = [
     ),
   ),
 ];
+
+// Down + Range is common to every fighter. The three original strikes
+// already live in lowSpecial, so register each attack only once. Clips are
+// the names of poses in the fighter's own Blender animation timeline.
+const elements = {
+  winstony: move('gale', 'Cloud Honk', 'Honk into a rising gust. Jump after the launch for an air combo.',
+    [.21, .68, 3.17, 11, .48, 1.25, 6.05], { clip: 'loud', tall: true }),
+  emmy: move('aurora', 'Northern Lights', 'Flip through a ribbon of light. The second arc launches your rival.',
+    [.16, .68, 1.96, 8, .29, .45, .62],
+    { clip: 'flip', tall: true, drive: 4.8, hop: 3.85, hits: 2, gap: .18, endPush: 2.2, endLift: 5.95 }),
+  kabosu: move('solar', 'Sun Dog', 'Rush under a golden halo. Catch a jump or bounce a rival out of the corner.',
+    [.235, .7, 1.89, 14, .36, 5.35, 3.4], { clip: 'leap', tall: true, drive: 5.8, hop: 2.1 }),
+  grumpy: move('gloom', 'Rain Check', 'Call a rain cloud over a rival at mid range. Follow the downpour with a dash.',
+    [.32, .76, 3.68, 11, .59, .68, 0], { clip: 'glare', tall: true }),
+  oatmeal: move('foam', 'Bubble Burst', 'Pop two bubbles in a row. The first holds them close and the second sends them flying.',
+    [.155, .69, 3.24, 7, .27, .25, 0],
+    { clip: 'pop', hits: 2, gap: .155, endPush: 4.2, endLift: 3.7 }),
+  moo: move('mud', 'Mud Skipper', 'Skid low through a puddle and splash a crouching rival. A jump clears the spray.',
+    [.215, .63, 2.02, 14, .37, 4.4, 2.25], { clip: 'skid', drive: 6.2, low: true, duck: true }),
+  micky: move('basalt', 'Loaf Quake', 'Settle into a loaf and raise a ridge of stone. Armor absorbs a light hit during startup.',
+    [.305, .79, 2.81, 14, .42, 2.55, 4.75], { clip: 'fort', low: true, armor: .255 }),
+  enzo: move('tide', 'Golden Tide', 'Bark up a rolling wave to push a crowding rival back to long range.',
+    [.26, .75, 3.45, 12, .37, 7.55, 2.6], { clip: 'woof' }),
+  kitty: move('rhythm', 'Purrcussion', 'Drop the beat under their paws. Jump after the bounce to keep dancing.',
+    [.205, .64, 2.72, 12, .5, 1.7, 6.4], { clip: 'dance', low: true }),
+  rumi: move('static', 'Static Cling', 'Charge your curls and pull a rival into hugging distance.',
+    [.25, .71, 3.08, 10, .55, -8.8, 0], { clip: 'tug', basePushOnly: true }),
+  barkleigh: move('bramble', 'Briar Fetch', 'Snag their paws with a tangle of vines. Step in for a close attack.',
+    [.205, .62, 3.02, 11, .62, 0, 0], { clip: 'yap', low: true }),
+  harambe: move('scatter', 'Dust Recall', 'Clap once to scatter a rival into dust. They reform in place before they can move again.',
+    [.285, .865, 2.98, 9, .78, 0, 0], { clip: 'tremor' }),
+  punch: move('bloom', 'Plush Blossom', 'Squeeze the plush to send petals upward. Catch a jumper and drift forward.',
+    [.19, .67, 2.23, 12, .43, 2.7, 5.4], { clip: 'plush', tall: true, drive: 3.75, hop: 2.73 }),
+};
+for (const [id, kit] of moves.entries()) {
+  const strike = elements[pets[id].id];
+  if (strike) kit.element = { ...strike, cost: 50 };
+}
+export const elementFor = id => moves[id].element ?? moves[id].lowSpecial;
 
 // A contributor can append a pet with an existing kind and immediately play
 // with that fighter's full kit. Add a custom kit above to give it new moves.

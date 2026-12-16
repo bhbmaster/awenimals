@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beam } from '../src/arsenal.js';
-import { STEP } from '../src/combat.js';
+import { STEP, moveCost } from '../src/combat.js';
+import { elementFor, moves } from '../src/moves.js';
 import { motions, Motions } from '../src/motions.js';
 import { pets } from '../src/pets.js';
 import { TrainingMatch } from '../src/training.js';
@@ -167,6 +168,27 @@ test('every additional demo connects against every dummy without crediting the p
         assert.equal(game.completed.size, 0, label);
         assert.equal(game.progress, 0, label);
       }
+    }
+  }
+});
+
+test('each pet has one elemental drill and old crouching links still open the right move', () => {
+  for (const [i, pet] of pets.entries()) {
+    const game = new TrainingMatch(i, i, 1, undefined, 'element');
+    const element = elementFor(i);
+    const legacy = ['bender', 'pesto', 'badger'].includes(pet.id);
+    const separate = ['winstony', 'emmy', 'micky'].includes(pet.id);
+    assert.equal(game.lesson.id, 'element', pet.name);
+    assert.equal(game.lesson.name, element.label);
+    assert.equal(moveCost(element.name), 50);
+    assert.deepEqual(game.lesson.keys, ['element']);
+    assert.equal(game.lesson.alternative, separate ? undefined : 'lowSpecial');
+    assert.equal(game.lessons.filter(l => l.name === element.label).length, 1);
+    assert.equal(game.lessons.some(l => l.id === 'low-special'), separate);
+    if (legacy || separate) {
+      const old = new TrainingMatch(i, i, 1, undefined, 'LOW-SPECIAL');
+      assert.equal(old.lesson.id, legacy ? 'element' : 'low-special', pet.name);
+      assert.equal(old.lesson.name, moves[i].lowSpecial.label);
     }
   }
 });

@@ -6,7 +6,7 @@ import { CLASH_WINDOW } from '../src/clashes.js';
 import { HEAL, POWER_SECONDS } from '../src/food.js';
 import { layouts } from '../src/inputs.js';
 import { kinds, modeNames } from '../src/modes.js';
-import { moves } from '../src/moves.js';
+import { elementFor, moves } from '../src/moves.js';
 import { arsenal } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 
@@ -19,6 +19,23 @@ test('Basics shows the selected pet’s real attacks on every input layout', () 
         assert.ok(html.includes(text), text);
       for (const index of [2, 3, 4, 5, 6, 8, 10])
         assert.ok(html.includes('<kbd>' + keys[index] + '</kbd>'), keys[index]);
+    }
+  }
+});
+
+test('Basics and Training distinguish elemental strikes from dedicated crouching specials', () => {
+  const specials = { winstony: 'Silent Honk', emmy: 'Rainbow Mirage', micky: 'Pillow Fort' };
+  for (const [i, pet] of pets.entries()) {
+    const element = elementFor(i);
+    const low = specials[pet.id];
+    for (const keys of Object.values(layouts)) {
+      const down = `hold <kbd>${keys[2]}</kbd> and tap`;
+      const options = `<kbd>${keys[10]}</kbd>` + (low ? '' : ` or <kbd>${keys[8]}</kbd>`);
+      for (const mode of ['solo', 'training']) {
+        const html = basics(i, keys, mode);
+        assert.ok(html.includes(`${down} ${options} for <b>${element.label}</b> (50 meter). ${element.hint}`), pet.name);
+        if (low) assert.ok(html.includes(`<kbd>${keys[8]}</kbd> for <b>${low}</b>`), pet.name);
+      }
     }
   }
 });

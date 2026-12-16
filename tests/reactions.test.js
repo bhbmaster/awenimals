@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Object3D } from 'three';
 import { impact, react } from '../src/reactions.js';
+import { Match, STEP } from '../src/combat.js';
+import { elementFor } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 import { toHP } from '../src/health.js';
+
+const elements = pets.map((_, id) => elementFor(id).name);
 
 function actor(id = 'bender') {
   const j = { head: new Object3D() };
@@ -31,7 +35,7 @@ test('a real contact replaces the previous impulse and a paused hit repeats the 
   for (const { id } of pets) {
     const rig = actor(id);
     assert.ok(sample(rig, 0).every(x => x === 0));
-    for (const name of ['jab', 'upper', 'sweep', 'fire', 'lightning', 'freeze']) {
+    for (const name of ['jab', 'upper', 'sweep', ...elements]) {
       impact(rig, hit(name));
       const pose = sample(rig, .08);
       assert.ok(pose.every(Number.isFinite), id + ' ' + name);
@@ -39,6 +43,53 @@ test('a real contact replaces the previous impulse and a paused hit repeats the 
       assert.ok(sample(rig, .08, react, { stun: 0 }).every(x => x === 0));
     }
   }
+});
+
+test('each element moves the defender differently at equal power and stun', () => {
+  const rig = actor();
+  const poses = new Set();
+  // A community pet can borrow an existing kit. Compare each move once.
+  for (const name of new Set(elements)) {
+    impact(rig, hit(name));
+    const sequence = [.08, .16, .28].flatMap(t => sample(rig, t));
+    const signature = sequence.map(x => x.toFixed(3)).join(',');
+    assert.ok(!poses.has(signature), name + ' repeats another reaction');
+    poses.add(signature);
+  }
+});
+
+test('both impacts of the flip and bubbles turn the rival in opposite directions', () => {
+  for (const name of ['aurora', 'foam']) {
+    const rig = actor();
+    const turns = [];
+    const game = new Match(elements.indexOf(name), 2, 0, (type, target, detail) => {
+      if (type !== 'hit') return;
+      impact(rig, detail);
+      sample(rig, .08, react, { stun: target.stun - .08 });
+      turns.push(name === 'aurora' ? rig.model.rotation.y : rig.j.head.rotation.y);
+    }, { cpu: [false, false], food: false });
+    game.players[0].x = -.8;
+    game.players[1].x = .8;
+    game.cmd('range', 0, false, true);
+    for (let tick = 0; tick < 1 / STEP; tick++) game.step();
+    assert.equal(turns.length, 2, name);
+    assert.ok(turns[0] * turns[1] < 0, name);
+  }
+});
+
+test('a gust tips the muzzle up, rain bows it and dust returns it to rest', () => {
+  const rig = actor('rumi');
+  for (const [name, sign] of [['gale', -1], ['gloom', 1]]) {
+    impact(rig, hit(name));
+    sample(rig, .17);
+    assert.equal(Math.sign(rig.j.head.rotation.x), sign);
+  }
+  impact(rig, hit('scatter'));
+  sample(rig, .18, react, { stun: .6 });
+  assert.ok(rig.j.head.rotation.x > 0);
+  sample(rig, .62, react, { stun: .16 });
+  assert.ok(rig.j.head.rotation.x < 0);
+  assert.ok(sample(rig, .78, react, { stun: 0 }).every(x => x === 0));
 });
 
 test('launches lift the chin, sweeps tuck it and heavier contacts rock the body farther', () => {
@@ -85,8 +136,10 @@ test('reduced motion leaves the Blender pose alone, including after a preference
   });
   const { react: draw } = await import('../src/reactions.js?motion');
   const rig = actor();
-  impact(rig, hit('fire'));
-  assert.ok(sample(rig, .1, draw).every(x => x === 0));
+  for (const name of elements) {
+    impact(rig, hit(name));
+    assert.ok(sample(rig, .1, draw).every(x => x === 0), name);
+  }
   media.matches = false;
   assert.ok(sample(rig, .1, draw).some(x => x !== 0));
 });

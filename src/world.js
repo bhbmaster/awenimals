@@ -9,8 +9,9 @@ import { Weather } from './weather.js';
 import { Scenery } from './scenery.js';
 import { Focus } from './focus.js';
 import { Dust } from './dust.js';
+import { Scatter } from './scatter.js';
 import { Collapse } from './collapse.js';
-import { moves } from './moves.js';
+import { elementFor } from './moves.js';
 import { impact, react } from './reactions.js';
 import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
@@ -440,9 +441,9 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
       ? 0.14 * ease(0, 0.35, move.age) + 0.26 * ease(-0.26, 0, release)
       : 0.4 + 0.09 * sat(release / 0.35) + 0.51 * ease(0.35, move.dur - move.start, release);
   }
-  const low = moves[id].lowSpecial;
+  const element = elementFor(id);
   const clip = casting ? beam.pose : n === style.range.name ? style.range.pose :
-    low?.clip && low.name === n ? low.clip : action;
+    element?.clip && element.name === n ? element.clip : action;
   r.play(clip, phase, dt, waking ? 0.53 : transition);
   const travel = catFlip && p.flipDuration > 0 ? sat(p.flipAge / p.flipDuration) : null;
   const tuck = somersault(r, p, dt, travel, kitty);
@@ -1104,8 +1105,13 @@ export class World {
       scene.add(r.model);
     }
     this.render(0, transition ? 0 : 1.5, -1, 0, -1, transition);
+    // Prepare the reversible coat shader before the first clap. Only a
+    // fight involving Harambe needs this extra pass.
+    if (this.rigs.some(r => r.pet.id === 'harambe'))
+      this.scatter = new Scatter(scene, this.rigs, this.quality.id, this.lights);
   }
   nextRound(match) {
+    this.scatter?.reset();
     this.match = match;
     this.introPush = 0.36;
     this.cx = this.jolt = this.headLift = 0;
@@ -1126,6 +1132,13 @@ export class World {
     this.scenery.onEvent(type, p, detail);
     if (type === 'hit') {
       impact(this.rigs[p.side], detail);
+      // A blocked clap or armor with no stun must never hide a fighter who
+      // can still act. An interruption immediately restores the old pose.
+      this.scatter?.reset();
+      if (detail.name === 'scatter' && p.stun > 0) {
+        this.scatter ??= new Scatter(this.scene, this.rigs, this.quality.id, this.lights);
+        this.scatter.start(p.side);
+      }
       this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     }
     if (type === 'parry') this.jolt = 0.027;
@@ -1210,6 +1223,7 @@ export class World {
     // The photographed arenas already have atmospheric depth.
     const blur = [0.22, 0.17, 0.2, 0.2, 0.2][this.stageIndex - 4] ?? 0.57;
     if (transition) {
+      this.scatter?.reset();
       this.interlude(transition, t, dt);
       scene.updateMatrixWorld();
       if (transition.kind === 'dust') {
@@ -1281,6 +1295,8 @@ export class World {
     this.headLift = max(target - aim, this.headLift * exp(-dt * 8));
     this.aim = aim + this.headLift;
     cam.lookAt(this.cx, this.aim, 0);
+    // A finishing clap should also reassemble the rival before the hug.
+    this.scatter?.update(dt, match.players, max(0, rest, end));
     this.lights.update(rigs);
     this.fx.update(dt, match, rigs);
     this.snacks.update(dt, match);
@@ -1294,7 +1310,7 @@ export class World {
     this.show = this.props = null;
     // A partially loaded arena can also be dismissed. Helpers hold scene
     // references even after releasing their WebGL resources.
-    for (const key of ['dust', 'collapse', 'love', 'fx', 'snacks', 'focus', 'weather', 'scenery', 'lights', 'stage']) {
+    for (const key of ['scatter', 'dust', 'collapse', 'love', 'fx', 'snacks', 'focus', 'weather', 'scenery', 'lights', 'stage']) {
       this[key]?.dispose();
       this[key] = null;
     }

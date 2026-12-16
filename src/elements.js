@@ -1,3 +1,7 @@
+import { skyCast, skyHit } from './sky-fx.js';
+import { riverCast, riverHit } from './river-fx.js';
+import { earthCast, earthHit } from './earth-fx.js';
+
 // These casts use the same two dynamic buffers as a normal swipe. Only a
 // confirmed hit gets a reaction, so a jump or block never traps a pet in ice.
 const { sin, cos, PI, min, max } = Math;
@@ -6,7 +10,66 @@ const ICE = 0xbfffff, FROST = 0x359cfa, GOLD = 0xffe06d, EMBER = 0xff5722;
 const unit = x => min(1, max(0, x));
 const out = x => 1 - (1 - unit(x)) ** 3;
 
-export const elemental = name => name === 'lightning' || name === 'fire' || name === 'freeze';
+// Attach one windup and one confirmed hit effect per element family. No
+// persistent emitters or timers survive a round reset.
+const painters = new Map();
+function register(names, cast, hit) {
+  for (const name of names) painters.set(name, {cast, hit});
+}
+register(['gale','aurora','solar','gloom'], skyCast, skyHit);
+register(['foam','mud','tide','static'], riverCast, riverHit);
+register(['basalt','bramble','bloom','scatter'], earthCast, earthHit);
+register(['rhythm'], beatCast, beatHit);
+register(['lightning','fire','freeze'], originalCast, originalHit);
+export const elemental = name => painters.has(name);
+export function drawElementCast(fx, p, other, spec) {
+  painters.get(p.move.name).cast(fx, p, other, spec);
+}
+export function drawElementHit(fx, burst, rig) {
+  painters.get(burst.detail.name).hit(fx, burst, rig);
+}
+
+// Kitty's beat rolls along a floor of equalizer bars. As the bass hits,
+// the same colors fan out around the stunned pet in a pair of vinyl rings.
+const beatColors = [0xff4a95,0xffba56,0x79ffe3,0x89aeff,0xe979ff];
+function beatCast(fx, p, other, spec) {
+  const {age,start} = p.move;
+  const t = unit(age / start);
+  const a = unit(t * 4) * unit(1 - (age - start) / .22);
+  if (a <= 0) return;
+  const span = min(spec.stats[2], max(.7, (other.x - p.x) * p.dir));
+  const lead = fx.motion?.matches ? 1 : t;
+  for (let i = 0; i < 15; i++) {
+    const u = i / 14;
+    const alpha = a * unit(1 + (lead - u) * 7);
+    const x = p.x + p.dir * u * span;
+    const h = .14 + (.06 + .38 * (.5 + .5 * sin(2.2*i + lead*6))) * (1 + u);
+    const c = beatColors[Math.floor(i / 3)];
+    fx.ribbon(v => [x, .045 + h*v, .33], span*.047, c, alpha, true, 2);
+    fx.disc(x, .05, .33, .21, c, alpha*.58);
+  }
+}
+
+function beatHit(fx, b, rig) {
+  const x = rig?.x ?? b.p.x, y = rig?.y ?? b.p.y;
+  const t = fx.motion?.matches ? .47 : unit(b.t / b.life);
+  const a = unit((b.life - b.t) / .31);
+  for (const offset of [0,.2]) {
+    const radius = .24 + out(t - offset) * 1.24;
+    fx.arc(x, .05, 0, radius, 0, radius*.66, 0, TAU, .05,
+      offset ? beatColors[2] : beatColors[0], a);
+  }
+  for (let i = 0; i < 6; i++) {
+    const angle = i*TAU/6 + t*2, z = sin(angle)*.58;
+    const px = x + cos(angle)*(.8+.5*t), py = y + .24 + t*(1.2+.28*sin(5*i));
+    const color = beatColors[i % 5];
+    // The head, stem, and swept flag of a small rising eighth note.
+    fx.disc(px, py, z, .085, color, a, false);
+    fx.disc(px, py, z, .22, color, a*.7);
+    fx.ribbon(u => [px+.065,py+.31*u,z], .038, color, a, true, 2);
+    fx.ribbon(u => [px+.05+.16*u,py+.31-.13*u*u,z], .085, color, a, false, 6);
+  }
+}
 
 function sparkle(fx, x, y, z, r, color, a) {
   fx.disc(x, y, z, r * 1.7, color, a);
@@ -53,7 +116,7 @@ function crystal(fx, x, y, z, lean, h, w, a) {
   fx.light.tri(tip, l, ridge, WHITE, a, 0, .6 * a);
 }
 
-export function drawElementCast(fx, p, other, spec) {
+function originalCast(fx, p, other, spec) {
   const { x, y, dir: d, move: m } = p;
   const { name, age, start } = m;
   const reduced = fx.motion?.matches;
@@ -161,7 +224,7 @@ function shell(fx, x, y, size, t, a, reduced, release) {
   }
 }
 
-export function drawElementHit(fx, b, rig) {
+function originalHit(fx, b, rig) {
   const { p, t, life, detail } = b;
   const reduced = fx.motion?.matches;
   const size = rig?.size ?? p.pet.size;

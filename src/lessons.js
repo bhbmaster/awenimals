@@ -1,7 +1,7 @@
 import { arsenal, beam } from './arsenal.js';
 import { arts } from './arts.js';
 import { motions } from './motions.js';
-import { moves } from './moves.js';
+import { elementFor, moves } from './moves.js';
 import { pets } from './pets.js';
 
 // Lesson IDs belong to share links. Move labels can change without breaking
@@ -32,7 +32,16 @@ export function lessonsFor(id) {
   move('range', style.range.label, 'range');
   if (pet.id === 'micky') move('beam', beam.label, 'powerRange');
   if (kit.lowSkill) move('low-skill', kit.lowSkill.label, 'lowSkill');
-  if (kit.lowSpecial) move('low-special', kit.lowSpecial.label, 'lowSpecial');
+  // Bender, Pesto and Honey Badger already had elemental attacks linked
+  // from the old crouching-special drills. Give each move one progress mark.
+  const element = elementFor(id);
+  const legacy = kit.lowSpecial === element;
+  if (kit.lowSpecial && !legacy) move('low-special', kit.lowSpecial.label, 'lowSpecial');
+  lessons.push({
+    id: 'element', name: element.label, keys: ['element'], group: 'Move',
+    ...(legacy && { aliases: ['low-special'] }),
+    ...((legacy || !kit.lowSpecial) && { alternative: 'lowSpecial' }),
+  });
   move('tech', kit.tech.label, 'tech');
   move('ultimate', kit.ultimate.label, 'ultimate');
 

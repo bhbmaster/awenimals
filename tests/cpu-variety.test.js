@@ -23,7 +23,13 @@ test('CPUs intercept a close jump with an uppercut and wait for contact before c
   }
 });
 
-test('CPU vs CPU uses the full roster of attacks without falling into repeat loops', () => {
+for (const [level, difficulty] of ['Easy', 'Normal', 'Hard'].entries()) {
+  test(difficulty + ' CPUs use the full roster of attacks without falling into repeat loops', () => {
+    checkMoves(level);
+  });
+}
+
+function checkMoves(level) {
   // Rotate both seats through all matchups. Count emitted attacks, not intentions
   // that failed due to recovery, hit stun, or a missing meter cost.
   let seed = 156353;
@@ -31,10 +37,12 @@ test('CPU vs CPU uses the full roster of attacks without falling into repeat loo
   const played = pets.map(() => new Set());
   let repeats = 0;
   let total = 0;
-  for (const i of pets.keys()) {
+  // Meter is shared with the new elements. A single round robin can miss
+  // a rare motion, so sample three and require every attack on each difficulty.
+  for (let pass = 0; pass < 3; pass++) for (const i of pets.keys()) {
     for (const j of pets.keys()) {
       const last = [null, null];
-      const game = new Match(i, j, 1, (type, p, name) => {
+      const game = new Match(i, j, level, (type, p, name) => {
         if (type === 'empty') assert.fail(p.pet.name + ' tried an unaffordable move');
         if (type !== 'special' && type !== 'swipe') return;
         played[p.id].add(name);
@@ -56,4 +64,4 @@ test('CPU vs CPU uses the full roster of attacks without falling into repeat loo
     for (const name of required) assert.ok(played[id].has(name), pet.id + ' never used ' + name);
   }
   assert.ok(repeats / total < 0.07, repeats + ' repeated attacks out of ' + total);
-});
+}

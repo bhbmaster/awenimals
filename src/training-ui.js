@@ -25,6 +25,7 @@ function labels(keys) {
     upper: chord(down, heavy),
     lowSkill: chord(down, skill),
     lowSpecial: chord(down, special),
+    element: chord(down, range),
     flip: keys === layouts.touch ? 'Flip' : chord(mod, up),
   };
   // The pet may have crossed sides since an input was accepted.
@@ -63,6 +64,7 @@ export function drillPicker(overlay, match, keys) {
     }
     const inputs = document.createElement('span');
     inputs.textContent = lesson.keys.map(action => bindings[action]).join(' › ');
+    if (lesson.alternative) inputs.textContent += ' / ' + bindings[lesson.alternative];
     button.append(inputs);
     group.append(button);
   });

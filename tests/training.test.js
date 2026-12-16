@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROUND_SECONDS, STEP } from '../src/combat.js';
 import { pets } from '../src/pets.js';
+import { Motions } from '../src/motions.js';
+import { elementFor, moves } from '../src/moves.js';
 import { TrainingMatch } from '../src/training.js';
 
 const id = (name) => pets.findIndex((p) => p.id === name);
@@ -238,5 +240,47 @@ test('Repeat, Reset, Demo and selecting a drill all cancel a scheduled advance',
     assert.equal(game.lesson, lesson, action);
     assert.equal(game.advanceAt, Infinity);
     assert.deepEqual([...game.completed], ['upper']);
+  }
+});
+
+test('grounded elemental inputs earn the same credit while history shows the chord used', () => {
+  for (const [i, pet] of pets.entries()) {
+    for (const action of ['range', 'special']) {
+      const separate = action === 'special' && ['winstony', 'emmy', 'micky'].includes(pet.id);
+      const attack = separate ? moves[i].lowSpecial : elementFor(i);
+      const game = new TrainingMatch(i, i, 1, undefined, 'element');
+      const input = new Motions();
+      input.press('down', 0, 1, 0);
+      const cmd = input.press(action, 0, 1, 0.05, true);
+      game.cmd(cmd.action, 0, cmd.modifier, cmd.down);
+      game.step({ down: true });
+      assert.equal(game.players[0].move.name, attack.name, pet.name);
+      assert.deepEqual(game.recent, [action === 'range' ? 'element' : 'lowSpecial']);
+      advance(game, 1.5);
+      assert.equal(game.success, !separate, pet.name);
+      assert.equal(game.completed.has('element'), !separate, pet.name);
+      if (separate) {
+        game.selectLesson(game.lessons.findIndex(l => l.id === 'low-special'));
+        game.cmd('special', 0, false, true);
+        advance(game, 1.5);
+        assert.ok(game.completed.has('low-special'), pet.name);
+      }
+    }
+  }
+});
+
+test('neutral, enhanced and airborne shots do not count as grounded elemental strikes', () => {
+  for (const [i, pet] of pets.entries()) {
+    for (const kind of ['neutral', 'enhanced', 'air']) {
+      const game = new TrainingMatch(i, i, 1, undefined, 'element');
+      if (kind === 'air') {
+        game.cmd('up');
+        advance(game, 0.1);
+      }
+      game.cmd('range', 0, kind === 'enhanced', kind !== 'neutral');
+      advance(game, 2);
+      assert.equal(game.completed.size, 0, pet.name + ' ' + kind);
+      assert.equal(game.recent.at(-1), kind === 'enhanced' ? 'powerRange' : 'range');
+    }
   }
 });

@@ -924,7 +924,7 @@ export class Effects {
       }
     }
     if (!m) return;
-    if (elemental(m.name)) return drawElementCast(this, p, other, moves[p.id].lowSpecial);
+    if (elemental(m.name)) return drawElementCast(this, p, other, kits.get(m.name));
     const art = artByName.get(m.name);
     if (art) return drawArt(this, p, other, art);
     if (isToy(m.name) || m.name === 'yap' || m.name === 'stampede') return;

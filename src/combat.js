@@ -1,6 +1,6 @@
 // Fixed-step match simulation. The renderer, sound and input never decide hits.
 import { pets } from './pets.js';
-import { moves } from './moves.js';
+import { moves, elementFor } from './moves.js';
 import { arsenal, beam } from './arsenal.js';
 import { arts } from './arts.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
@@ -259,8 +259,12 @@ export class Match {
   }
   attack(p, { action, modifier, down, art }, axis = 0) {
     const m = p.move;
-    if (p.charge || p.stun || (m && !canCancel(m, action, art))) return false;
     const air = p.y > 0.03 || p.vy > 0.2;
+    // Both chords use the special cancel window. A held direction in the
+    // air still yields the usual shot, and Enhance keeps its original role.
+    const grounded = !modifier && down && !air;
+    const elemental = grounded && action === 'range';
+    if (p.charge || p.stun || (m && !canCancel(m, elemental ? 'special' : action, art))) return false;
     if (action === 'up') {
       if (air && !p.airHop) return true;
       if (air) p.airHop = false;
@@ -278,7 +282,7 @@ export class Match {
       return true;
     }
     const kit = moves[p.id];
-    const low = !modifier && down && !air ? (action === 'skill' ? kit.lowSkill : kit.lowSpecial) : null;
+    const low = grounded ? (action === 'skill' ? kit.lowSkill : kit.lowSpecial ?? kit.element) : null;
     let name;
     if (art) {
       name = art.name;
@@ -296,6 +300,8 @@ export class Match {
         const onBeat = p.pet.id === 'kitty' && p.traitTime > 0;
         name = down || onBeat || (p.link && p.chain === 2) ? 'upper' : 'heavy';
       }
+    } else if (elemental) {
+      name = elementFor(p.id).name;
     } else if (action === 'range') {
       // The ordinary shot is also useful from a jump. Micky plants his paws for the beam.
       if (modifier && p.pet.id === 'micky' && air) return false;
@@ -415,7 +421,9 @@ export class Match {
       b.dash = 0;
       b.flip = 0;
     }
-    const continuing = b.hitAgo < 0.67 && p.combo > 0;
+    // A long stun can outlast the usual link window. Until the defender
+    // can act, keep damage scaling and the seven-hit escape in force.
+    const continuing = (b.hitAgo < 0.67 || b.stun > 0) && p.combo > 0;
     p.combo = continuing ? p.combo + 1 : 1;
     // Round power first so light strings retain their original minimums
     // and a larger health bar never fills either fighter’s meter faster.
@@ -449,7 +457,9 @@ export class Match {
       b.stun = stun;
       // Normal hits scale from 1× to 2.2× push over the full health bar.
       const lost = (b.maxHp - b.hp) / b.maxHp;
-      b.vx = facing * push * (m.basePushOnly ? 1 : 1 + 1.2 * lost);
+      // Pulls should close the same distance at low HP instead of
+      // launching the defender past the caster.
+      b.vx = facing * push * (m.basePushOnly || spec?.basePushOnly ? 1 : 1 + 1.2 * lost);
       b.vy = name === 'upper' ? arsenal[p.id].upperLift ?? lift : lift || (b.y > 0.1 ? 1.4 : 0);
       if (m.n === spec?.hits - 1) {
         if (spec.endPush) b.vx = facing * spec.endPush;
@@ -525,6 +535,7 @@ export class Match {
       a.want = 0;
       a.follow = 0;
       const kit = moves[a.id];
+      const element = elementFor(a.id);
       const style = arsenal[a.id];
       const danger = b.move || b.charge || this.shots.some((s) => s.p === b);
       const roomBehind = EDGE + a.x * a.dir;
@@ -635,8 +646,14 @@ export class Match {
       } else if (spaced && a.meter >= style.range.cost && ready(style.range.name)) {
         this.cmd('range', a.side);
       } else if (
-        !a.y && !save && kit.lowSpecial && !kit.lowSpecial.fortify && a.meter >= kit.lowSpecial.cost &&
-        ready(kit.lowSpecial.name) && r() < (b.duck ? 0.36 : 0.11)
+        !a.y && !save && a.meter >= element.cost && ready(element.name) &&
+        r() < (b.duck && element.low ? .38 : b.y > .45 && element.tall ? .46 : .18)
+      ) {
+        this.cmd('range', a.side, false, true);
+        chase(element.name);
+      } else if (
+        !a.y && !save && kit.element && kit.lowSpecial && !kit.lowSpecial.fortify &&
+        a.meter >= kit.lowSpecial.cost && ready(kit.lowSpecial.name) && r() < (b.duck ? 0.36 : 0.11)
       ) {
         this.cmd('special', a.side, false, true);
         chase(kit.lowSpecial.name);

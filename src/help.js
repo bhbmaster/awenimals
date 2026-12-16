@@ -8,7 +8,7 @@ import { layouts } from './inputs.js';
 import { trainingShortcuts } from './training-ui.js';
 import { arsenal, beam } from './arsenal.js';
 import { CLASH_MOVES, CLASH_WINDOW } from './clashes.js';
-import { moves } from './moves.js';
+import { elementFor, moves } from './moves.js';
 import { pets } from './pets.js';
 
 const apple = `<svg aria-hidden="true" viewBox="0 0 32 32">
@@ -63,13 +63,18 @@ function trainingGuide(id, keys) {
 
 export function basics(id, keys, mode) {
   const [, , down, guard, enhance, light, heavy, , special, , range] = keys;
-  // A pet can have a crouching special without a separate crouching skill.
+  // Some kits share one strike across both buttons. Only list a second
+  // attack when Down + Special actually selects a different move.
+  const element = elementFor(id);
   const low = moves[id].lowSpecial;
+  const separate = low && low !== element;
   const attacks = `<section><strong>Up close &amp; at range</strong>
       <p>Tap <kbd>${light}</kbd> three times. Uppercut with <kbd>${down}</kbd> + <kbd>${heavy}</kbd>. Step back and fire <b>${arsenal[id].range.label}</b> with <kbd>${range}</kbd> for ${arsenal[id].range.cost} meter.</p></section>
     <section><strong>Spend your meter</strong>
-      <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p>
-      ${low ? `<p>On the ground, hold <kbd>${down}</kbd> and tap <kbd>${special}</kbd> for <b>${low.label}</b> (${low.cost} meter). ${low.hint}</p>` : ''}</section>`;
+      <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p></section>
+    <section><strong>Elemental strike</strong>
+      <p>On the ground, hold <kbd>${down}</kbd> and tap <kbd>${range}</kbd>${separate ? '' : ` or <kbd>${special}</kbd>`} for <b>${element.label}</b> (${element.cost} meter). ${element.hint}</p>
+      ${separate ? `<p>Hold <kbd>${down}</kbd> and tap <kbd>${special}</kbd> for <b>${low.label}</b> (${low.cost} meter). ${low.hint}</p>` : ''}</section>`;
   if (mode === 'training') return `<div class="rulebook">${trainingGuide(id, keys)}${attacks}</div>`;
   return `<div class="rulebook">
     <div class="score-example" aria-label="Round start">

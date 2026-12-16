@@ -2,7 +2,7 @@
 // field to clip the live coat, clip its shadow and launch grains of dust.
 import * as T from 'three';
 
-const erosion = /* glsl */ `
+export const erosion = /* glsl */ `
   uniform vec2 dustTime;
   float breakup(vec3 p) {
     // Tilt the noise cells away from the camera axes. This avoids a
@@ -20,7 +20,7 @@ const erosion = /* glsl */ `
   }
 `;
 
-function erode(shader, clock, shadow) {
+function erode(shader, clock, shadow, origin) {
   shader.uniforms.dustTime = clock;
   const varying = 'varying vec3 dustSite;\n';
   // Body vertices have already been skinned here. The overhead shadow
@@ -30,13 +30,20 @@ function erode(shader, clock, shadow) {
     : shader.vertexShader.replace('#include <project_vertex>', `
         dustSite = (modelMatrix*vec4(transformed,1.)).xyz;
         #include <project_vertex>`));
-  const cut = 'float remaining = breakup(dustSite)-dustTime.x; if (remaining < 0.) discard;';
+  // A combat scatter must travel with its target during knockback. The
+  // full-scene transition keeps its wave fixed in arena coordinates.
+  if (origin) {
+    shader.uniforms.dustOrigin = origin;
+    shader.fragmentShader = 'uniform vec3 dustOrigin;\n' + shader.fragmentShader;
+  }
+  const site = origin ? 'dustSite-dustOrigin' : 'dustSite';
+  const cut = `float remaining = breakup(${site})-dustTime.x; if (remaining < 0.) discard;`;
   shader.fragmentShader = varying + erosion + (shadow
     ? shader.fragmentShader.replace('void main() {', 'void main() {' + cut)
     : shader.fragmentShader.replace('#include <opaque_fragment>', `
         ${cut}
         float rim = 1.-smoothstep(.0,.045,remaining);
-        outgoingLight += dustTime.y*rim*vec3(1.36,.48,.078);
+        outgoingLight += dustTime.y*rim*${origin ? 'vec3(.12,.76,1.6)' : 'vec3(1.36,.48,.078)'};
         #include <opaque_fragment>`));
 }
 
@@ -82,7 +89,7 @@ const drift = /* glsl */ `
   }
 `;
 
-const flake = /* glsl */ `
+export const flake = /* glsl */ `
   varying vec4 shade;
   varying vec4 spin;
   void main() {
@@ -101,15 +108,22 @@ const flake = /* glsl */ `
   }
 `;
 
-// Sample the animated meshes just once, after the pets have stood up.
+// Allocate one cloud per effect. A flurry of consecutive combat hits
+// rewrites the same GPU buffers instead of creating new geometries.
+export function grainGeometry(count) {
+  const geometry = new T.BufferGeometry();
+  for (const key of ['position','pigment','seed'])
+    geometry.setAttribute(key, new T.BufferAttribute(new Float32Array(3*count),3));
+  return geometry;
+}
+
 // getVertexPosition applies Blender bone weights and live morph targets.
 // A coat already covers the same surface as its guard hairs, so sampling
 // the latter again would bias the cloud toward the hairiest pets.
-function grains(rigs, quality, clock, height) {
-  const count = quality === 'low' ? 3400 : quality === 'medium' ? 7600 : 13200;
-  const sites = new Float32Array(3*count*rigs.length);
-  const seeds = new Float32Array(sites.length);
-  const colors = new Float32Array(sites.length);
+export function sampleGrains(geometry, rigs, origin) {
+  const { position, pigment, seed } = geometry.attributes;
+  const count = position.count/rigs.length;
+  const sites = position.array, colors = pigment.array, seeds = seed.array;
   let state = 197141;
   const random = () => (state = (Math.imul(1664525,state)+1013904223)>>>0) / 4294967296;
   const site = new T.Vector3();
@@ -131,18 +145,23 @@ function grains(rigs, quality, clock, height) {
         first += parts[index++].geometry.attributes.position.count;
       const mesh = parts[index];
       const color = mesh.geometry.attributes.color;
-      mesh.getVertexPosition(at-first,site).applyMatrix4(mesh.matrixWorld).toArray(sites, used);
+      mesh.getVertexPosition(at-first,site).applyMatrix4(mesh.matrixWorld);
+      if (origin) site.sub(origin);
+      site.toArray(sites, used);
       for (let j = 0; j < 3; j++) {
         colors[used] = color?.getComponent(at-first,j) ?? .55;
         seeds[used++] = random();
       }
     }
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position',new T.BufferAttribute(sites,3));
-  geometry.setAttribute('pigment',new T.BufferAttribute(colors,3));
-  geometry.setAttribute('seed',new T.BufferAttribute(seeds,3));
+  position.needsUpdate = pigment.needsUpdate = seed.needsUpdate = true;
   geometry.setDrawRange(0, used/3);
+}
+
+function grains(rigs, quality, clock, height) {
+  const count = quality === 'low' ? 3400 : quality === 'medium' ? 7600 : 13200;
+  const geometry = grainGeometry(count*rigs.length);
+  sampleGrains(geometry, rigs);
   const material = new T.ShaderMaterial({
     uniforms: { dustTime: clock, viewHeight: height },
     vertexShader: drift, fragmentShader: flake,
@@ -155,7 +174,7 @@ function grains(rigs, quality, clock, height) {
   return points;
 }
 
-export class Dust {
+export class DustField {
   constructor(scene, rigs, quality = 'max', lights) {
     this.scene = scene;
     this.rigs = rigs;
@@ -165,8 +184,12 @@ export class Dust {
     this.clock = { value: new T.Vector2() };
     this.height = { value: 720 };
     this.materials = new Map();
-    for (const { model } of rigs) model.traverse(mesh => {
+  }
+
+  coat(model) {
+    model.traverse(mesh => {
       if (!mesh.isMesh) return;
+      this.casters?.add(mesh);
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material])
         this.attach(m, false);
     });
@@ -177,12 +200,34 @@ export class Dust {
     const { onBeforeCompile, customProgramCacheKey } = material;
     const key = material.customProgramCacheKey();
     this.materials.set(material, { onBeforeCompile, customProgramCacheKey });
-    material.customProgramCacheKey = () => key+'-drifting-dust';
+    const clock = shadow && this.maskClock ? this.maskClock : this.clock;
+    material.customProgramCacheKey = () => key+(this.origin ? '-scatter' : '-drifting-dust');
     material.onBeforeCompile = (shader, renderer) => {
       onBeforeCompile.call(material, shader, renderer);
-      erode(shader, this.clock, shadow);
+      erode(shader, clock, shadow, this.origin);
     };
     material.needsUpdate = true;
+  }
+
+  detach() {
+    for (const [material, restore] of this.materials) {
+      Object.assign(material, restore);
+      material.needsUpdate = true;
+    }
+    this.materials.clear();
+  }
+
+  dispose() {
+    this.points?.removeFromParent();
+    this.points?.geometry.dispose();
+    this.points?.material.dispose();
+  }
+}
+
+export class Dust extends DustField {
+  constructor(scene, rigs, quality, lights) {
+    super(scene, rigs, quality, lights);
+    for (const { model } of rigs) this.coat(model);
   }
 
   update(u) {
@@ -204,14 +249,8 @@ export class Dust {
   }
 
   dispose() {
-    for (const [material, restore] of this.materials) {
-      Object.assign(material, restore);
-      material.needsUpdate = true;
-    }
-    this.materials.clear();
+    this.detach();
     for (const shadow of this.lights?.shadows ?? []) shadow.scale.setScalar(1);
-    this.points?.removeFromParent();
-    this.points?.geometry.dispose();
-    this.points?.material.dispose();
+    super.dispose();
   }
 }

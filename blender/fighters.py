@@ -323,6 +323,17 @@ ears = [
 ]
 
 
+# Nose center and radii in the same atlas space as the eye and lip controls.
+# The browser uses these landmarks to light the nose without changing the portrait mesh.
+NOSES = {
+    1: (318, 350, 39, 29),
+    3: (414, 377, 42, 35),
+    9: (311, 365, 53, 42),
+    11: (315, 384, 38, 30),
+    12: (313, 395, 62, 46),
+}
+
+
 def build(k):
     global mats, orig, geo, uvcoords
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -701,6 +712,8 @@ def build(k):
     # The lip landmarks are local pixels in the face atlas before packing.
     skull = bpy.data.objects["head-face"]
     skull["lips"] = [lipX, lipY, mouthWidth]
+    if k in NOSES:
+        skull["nose"] = list(NOSES[k])
     skull.shape_key_add(name="Basis")
     jaw = skull.shape_key_add(name="JawOpen")
     for item, uv in zip(jaw.data, uvcoords[head]):

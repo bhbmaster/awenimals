@@ -6,6 +6,28 @@
 
 Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
+## Updated animal models and lighting
+
+[Compare all 16 pets at Max](https://bhbmaster.github.io/awenimals/realism/compare/) with a separate slider for each animal. Drag the divider, or focus a slider and use the arrow keys. Choose a pet’s name for a larger view. For cats and dogs, select **Previous preview** to isolate the changes in this update.
+
+- [Barkleigh’s original face on her slimmer body](https://bhbmaster.github.io/awenimals/realism/compare/?pet=barkleigh&from=previous) keeps the earlier eyes, muzzle and ears. Enzo, Rumi, Kabosu and Emmy also have their original faces.
+- [Micky’s shorter coat](https://bhbmaster.github.io/awenimals/realism/compare/?pet=micky&from=previous) shows the change on his chest and cheeks. All six cats have 80% shorter guard hairs, with the same strand density and a little lift for a soft outline. Choose **Previous preview** to see the long coat on the left and short coat on the right.
+- [Compare full matchups](https://bhbmaster.github.io/awenimals/realism/compare/matches.html) to see both pets with the arena and score display. Use **Watch** in the gallery to start the selected matchup in Screensaver mode at Max.
+
+The individual views use matching crops from 2688 × 1512 in-game frames. The full matchups show 1440 × 810 frames. Both use Max graphics.
+
+| Screensaver | What to look for |
+| --- | --- |
+| [Barkleigh and Rumi at Spring · Max](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max) | Look for the light on Barkleigh’s short coat beside Rumi’s curls. |
+| [Enzo and Kabosu on Treasure Island · Medium](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=enzo&p2=kabosu&arena=treasure-island&graphics=medium) | Watch how the ears and chest move as the dogs run. |
+| [Micky and Winstony at Spring · Low](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=winstony&arena=spring&graphics=low) | Check the paw placement and weight shifts on a lighter graphics setting. |
+
+The updated animals are live at [the regular game address](https://bhbmaster.github.io/awenimals/). Add `&graphics=max`, `&graphics=medium` or `&graphics=low` to a matchup URL to choose the starting quality. Existing links under `/awenimals/realism/` still work.
+
+The Blender edits use the pets’ photos as the primary reference. The [Golden Retriever Club](https://grca.org/about-grca/akc-breed-standard/) and [National Shiba Club](https://www.shibas.org/newstand/judge.html) provide additional landmarks for chest depth, leg length and proportions. Dog model scale is separate from combat size, so the visual changes preserve attack reach and match balance.
+
+The coat shader uses [directional strand highlights](https://shaderwrangler.com/publications/hairsketch/) and approximates light scattering at the tips, informed by [UC San Diego’s fur research](https://today.ucsd.edu/story/fur_real_scientists_improve_computer_rendering_of_animal_fur). Max reuses the arena shadow projection to cast soft shadows across the pets with [filtered depth comparisons](https://developer.nvidia.com/gpugems/gpugems/part-ii-lighting-and-shadows/chapter-11-shadow-map-antialiasing). Medium and Low draw fewer strands and simpler shadows. Changing quality during a match reuses the coat geometry.
+
 ![Micky and Kabosu on the fighter selection screen](preview/roster.jpg)
 
 **For Micky.** The biggest cat had the smallest, sweetest meow. Even a big dog couldn’t shake him out of his loaf. Pick Micky, hold guard, and listen for his long purr when he wins.
@@ -87,6 +109,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 
 - **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
 - **Arena** (`arena`) accepts a name or number in order from 1 to 8. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert` or `zoo`. Omit it for a random arena in a direct match.
+- **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
 
@@ -354,6 +377,8 @@ open dist/index.html
 
 **Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
+**GitHub Pages.** The `main` branch holds the source code. The `gh-pages` branch serves the playable website. To release a build, copy the contents of `dist/web/` to the root of `gh-pages`. Keep `.nojekyll`, the `realism/` preview and its comparison gallery in place. Older tabs may still need previously published assets.
+
 ## Add a pet
 
 The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas.
@@ -402,10 +427,13 @@ Thank you to the families, creators and keepers who shared these animals with th
 
 Copyright (c) 2026 bhbmaster (Kostia). The Awenimals source code and documentation are available under the [MIT License](LICENSE). Keep the copyright and permission notices with copies or substantial portions of the software.
 
-Third-party assets and separately licensed files keep their own terms.
+The game bundles two libraries with their own MIT notices. You can read both in **Credits → License notices**, even offline.
 
-- Three.js ships under its [own MIT license](THREE-LICENSE.txt).
-- Arjun Barrett’s fflate library ships under the [MIT license](FFLATE-LICENSE.txt).
+- **Three.js** draws the 3D animals, arenas and effects in your browser. [Read the Three.js MIT license](third-party/threejs-MIT.txt).
+- **fflate** by Arjun Barrett unpacks the compressed animal models if your browser can’t decompress them. [Read the fflate MIT license](third-party/fflate-MIT.txt).
+
+Fonts, audio and reference material have separate terms.
+
 - [Anton](fonts/anton-LICENSE.txt), [Barlow](fonts/barlow-LICENSE.txt), [Barlow Condensed](fonts/barlow-condensed-LICENSE.txt) and [IBM Plex Mono](fonts/ibm-plex-mono-LICENSE.txt) use the SIL Open Font License.
 - The [animal recordings and rendered voice clips](audio/README.md) carry a CC0 1.0 dedication.
 - The [reference links](PETS.md) credit the original creators. Their photos, videos and songs are outside the project license.

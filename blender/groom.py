@@ -66,6 +66,8 @@ def groom(body, portrait):
     if body.hip:
         return
     sleek = body.k == 12
+    short = body.k in (0, 1, 12)
+    pet = body.k <= 5 or 8 <= body.k <= 12
     tree = hair_nodes(sleek)
     rng = np.random.default_rng(4311 + body.k)
     for face in (False, True):
@@ -91,6 +93,9 @@ def groom(body, portrait):
                 0,
                 1,
             )
+        elif pet:
+            # The soles stay clean even if the long fur on the wrists moves.
+            weights *= np.clip((points[:, :, 2].mean(1) - 0.035) * 30, 0, 1)
         count = 14300 if face else 47000 if body.emmy else 112000 if body.bird else 87500
         picked = rng.choice(len(tri), count, p=weights / weights.sum())
         corners = tri[picked]
@@ -101,7 +106,11 @@ def groom(body, portrait):
 
         origin = sample(v[corners])
         normal = unit(sample(vectors(mesh.vertices, "normal")[corners]))
+        # Bind coordinates in Blender are (x, -forward, height). These are
+        # the same spatially coherent guides as the browser's lighter ribbons.
         x, y, z = origin.T
+        wave = np.sin(43 * x - 19 * y - 15 * z) * np.sin(20 * z - 17 * y)
+        lock = np.sin(79 * x + 54 * z + 63 * y + wave * 2.7)
         if face:
             indices = vectors(mesh.loop_triangles, "loops", 3, np.int32)[picked]
             uv = sample(vectors(mesh.uv_layers.active.data, "uv", 2)[indices])
@@ -121,7 +130,13 @@ def groom(body, portrait):
             col = sample(vectors(mesh.color_attributes["Color"].data, "color", 4)[corners])[:, :3]
             flow = np.clip((z - 0.4) * 2.1, 0, 1)
             vec = np.stack((x * 0.37, flow * 0.93, -1 + flow * 0.61), axis=1)
-            vec[y > 0.84] = [0.11, 0.38, 0.79]
+            nearest = corners[np.arange(count), ratios.argmax(1)]
+            weights = np.zeros((len(mesh.vertices), len(src.vertex_groups)), dtype=np.float32)
+            for vertex in mesh.vertices:
+                for influence in vertex.groups:
+                    weights[vertex.index, influence.group] = influence.weight
+            if not pet:
+                vec[y > 0.84] = [0.11, 0.38, 0.79]
             length = [
                 0.022,
                 0.019,
@@ -140,12 +155,33 @@ def groom(body, portrait):
                 0.052,
                 0.048,
             ][body.k]
+            if pet:
+                # Use the true guide bones, so a tail curled over the back
+                # never switches to the coat flow of the rib cage beneath it.
+                guides = np.zeros((len(src.vertex_groups), 3), dtype=np.float32)
+                if len(body.tail) >= 2:
+                    centers = np.array([body.origin[bone] for bone in body.tail])
+                    tangent = unit(np.gradient(centers, axis=0))
+                    for bone, direction in zip(body.tail, tangent):
+                        guides[src.vertex_groups[bone].index] = direction[[0, 2, 1]] * [1, -1, 1]
+                guide = guides[weights.argmax(1)[nearest]]
+                tail = np.any(guide != 0, axis=1)
+                vec[tail] = guide[tail]
+                length *= (0.32 + 0.68 * np.clip((z - 0.04) / 0.14, 0, 1))[:, None]
+                if body.k in (9, 11):
+                    under = np.clip((0.6 - normal[:, 2]) / 1.35, 0, 1)
+                    vec[tail, 2] -= 0.47 + 1.04 * under[tail]
             if body.k == 9:
-                # Downward feathering at the tail, breast and cuffs.
-                fringe = np.clip((y - 0.86) * 3.9, 0, 1)
-                vec[:, 2] -= fringe * 2
-                vec[:, 1] += 0.32 * np.sin(x * 42 + z * 13)
-                length = length * (1 + 0.63 * fringe[:, None] + 0.45 * flow[:, None])
+                # Feathering falls behind the forelegs, over the shoulders and
+                # under the plume. Keep the upper edge of the tail smooth.
+                mantle = np.clip((z - 0.12) / 0.64, 0, 1)
+                bib = np.clip((-y - 0.22) / 0.52, 0, 1) * mantle
+                cuff = np.clip(normal[:, 1] / 0.89, 0, 1) * (1 - mantle) * np.clip((z - 0.12) * 4, 0, 1)
+                region = 0.45 + 0.38 * mantle + 0.88 * bib + 1.17 * cuff
+                length *= np.where(tail, 0.74 + 1.55 * under, region)[:, None]
+                vec[~tail, 1] *= (1 - 0.86 * bib[~tail])
+                vec[~tail, 2] -= 0.18 + 0.22 * wave[~tail]
+                vec[:, 1] += 0.46 * cuff
             if body.k == 13:
                 # Short raised brush carries the pale mantle to its very tip.
                 brush = np.clip((y - 0.88) * 4.7, 0, 1)
@@ -162,28 +198,30 @@ def groom(body, portrait):
                 vec[:, 1] *= 0.36
                 length *= np.where(bare, 0.008, 1.0)[:, None]
         # Flow combed toward the tail on the back and toward the toes on the legs.
-        if sleek:
+        if short:
             # Barkleigh's guard hairs lie flat. Comb the dark saddle back,
             # then down over the flanks into her tan socks and cream feet.
             if face:
                 length = 0.011
             else:
                 saddle = np.clip((z - 0.43) * 1.91, 0, 1)
-                vec[:, 1] = 0.12 + 1.05 * saddle
-                vec[:, 2] = -1 + 0.83 * saddle
+                if not body.emmy:
+                    vec[~tail, 1] = 0.12 + 1.05 * saddle[~tail]
+                    vec[~tail, 2] = -1 + 0.83 * saddle[~tail]
                 length *= (0.52 + 0.48 * saddle[:, None])
-        spread = rng.normal(size=origin.shape) * (0.078 if sleek else 0.31 if body.bird else 0.145)
-        tangent = unit(vec - normal * (normal * vec).sum(1, keepdims=True) + spread)
-        length *= rng.uniform(0.45, 1.28, (count, 1))
-        lift = rng.uniform(0.18, 0.4, (count, 1)) if sleek else rng.uniform(0.37, 0.96, (count, 1))
-        tip = origin + length * unit(tangent + normal * lift)
-        mid = origin + length * 0.53 * unit(tangent + normal * (0.43 + lift))
-        roots = origin - normal * (0.0008 if sleek else 0.0019)
+        vec += rng.normal(size=origin.shape) * (0.078 if short else 0.31 if body.bird else 0.145)
+        tangent = unit(vec - normal * (normal * vec).sum(1, keepdims=True))
+        side = unit(np.cross(normal, tangent))
+        length *= rng.uniform(0.64, 1.22, (count, 1)) + (0.22 * wave + 0.12 * lock)[:, None]
+        lift = rng.uniform(0.18, 0.4, (count, 1)) if short else rng.uniform(0.37, 0.96, (count, 1))
+        if pet:
+            lift *= 0.69
+            tangent = unit(tangent + side * lock[:, None] * (0.06 if short else 0.18))
+        roots = origin - normal * (0.0006 if short else 0.0014)
         if body.k == 11:
             # Poodle curls aligned into little locks. Keep clear of the eyes
             # and part the breast curls around the harness webbing.
-            side = unit(np.cross(normal, tangent))
-            lock = (np.sin(49 * x + 23 * z) + np.cos(31 * y - 15 * x))[:, None]
+            phase = (0.82 * lock + 0.52 * wave)[:, None]
             if face:
                 length *= 1.45
             else:
@@ -195,11 +233,16 @@ def groom(body, portrait):
                 length *= np.where(z > 0.46, 0.42 + 0.58 * under, 1.0)[:, None]
             curl = [roots]
             for u in (0.22, 0.46, 0.72, 1.0):
-                twist = 5.2 * u + lock
+                twist = 5.2 * u + phase
                 fan = side * np.sin(twist) + tangent * np.cos(twist)
                 curl.append(origin + length * u * (normal * 0.57 + tangent * 0.38 + fan * 0.31))
             strand, taper = curl, [1, 0.94, 0.81, 0.55, 0.06]
         else:
+            shaft = length * unit(tangent + normal * lift)
+            tip = origin + shaft
+            mid = origin + 0.51 * shaft + length * 0.107 * normal
+            if body.k == 9:
+                mid += length * side * (0.098 * lock + 0.057 * wave)[:, None]
             strand, taper = [roots, mid, tip], [1, 0.74, 0.056]
         n = len(strand)
         groomMesh = bpy.data.meshes.new("Cheek down" if face else "Guard coat")
@@ -225,11 +268,6 @@ def groom(body, portrait):
         hairs.parent = src
         if not face:
             # Quantize weights into batches and assign all strand points together.
-            nearest = corners[np.arange(count), ratios.argmax(1)]
-            weights = np.zeros((len(mesh.vertices), len(src.vertex_groups)), dtype=np.float32)
-            for vertex in mesh.vertices:
-                for influence in vertex.groups:
-                    weights[vertex.index, influence.group] = influence.weight
             for group in src.vertex_groups:
                 g = hairs.vertex_groups.new(name=group.name)
                 batch = np.rint(weights[nearest, group.index] * 40).astype(int)

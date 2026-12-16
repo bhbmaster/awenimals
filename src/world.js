@@ -3,7 +3,7 @@ import { resolution, presets } from './graphics.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeArena, stages } from './arenas.js';
-import { dress } from './surfaces.js';
+import { dress, setCoatQuality } from './surfaces.js';
 import { Lighting } from './lighting.js';
 import { Focus } from './focus.js';
 import { Effects } from './fx.js';
@@ -163,9 +163,16 @@ async function loadPet(p, unpack, coatReady) {
   meshes['head-face'].geometry.computeBoundingSphere();
   expression(meshes['head-face'], id, blink, mouth);
   const play = rigPlayer(meshes, animations[0]);
-  root.scale.setScalar(pet.size);
+  // Scale the visual rig only. Collision, reach, food pickup and balance
+  // still use the roster profile. Strides use the actual displayed size.
+  const size = pet.size * (pet.modelScale ?? 1);
+  root.scale.setScalar(size);
+  // The dogs' leaner bodies use a smaller rig. Keep the original portrait,
+  // ears, and jaw together at their native size around the neck joint.
+  if (pet.modelScale) meshes.head.scale.multiplyScalar(1 / pet.modelScale);
   const rig = {
     pet,
+    size,
     model: root,
     j: meshes,
     mats,
@@ -363,7 +370,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
     struck = done ? 0 : sat(p.flash * 7);
   const speed = p.dash
     ? 3.95
-    : abs(p.walk) / (p.pet.size * (strides[p.pet.id] ?? 1.18));
+    : abs(p.walk) / (r.size * (strides[p.pet.id] ?? 1.18));
   r.step = (1 + r.step + dt * speed * (p.walk * d >= 0 ? 1 : -1)) % 1;
   const action = done
     ? won
@@ -557,7 +564,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   const front = angle * (1 - inward * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;
-  model.scale.x = d * p.pet.size;
+  model.scale.x = d * r.size;
   const pivot =
     n === 'skid'
       ? 0.58 * sin(2 * PI * u)
@@ -581,7 +588,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   model.rotation.set(tilt, yaw, 0, 'YXZ');
   let px =
     p.x -
-    side * (em ? 0.05 : pen || kitty || punch ? 0.065 : hip ? 0.345 : harambe ? 0.21 : 0.343) * p.pet.size +
+    side * (em ? 0.05 : pen || kitty || punch ? 0.065 : hip ? 0.345 : harambe ? 0.21 : 0.343) * r.size +
     side * (attack * 0.117 - wind * 0.071);
   let py = p.y;
   if (art) {
@@ -608,7 +615,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   }
   if (n === 'vacuum') py += 0.072 * sin(PI * u);
   if (done) {
-    const pad = rumi && won ? 0.404 : (cuddleSpace[p.pet.id] ?? 0.619);
+    const pad = (rumi && won ? 0.404 : (cuddleSpace[p.pet.id] ?? 0.619)) * (p.pet.modelScale ?? 1);
     const arrive = ease(0.12, 1.48, end);
     px = blend(px, -d * (pad + (won ? 0.015 : 0)), arrive) + nod * d * 0.42;
     py = blend(p.y, 0, ease(0, 0.49, end)) + (won ? sin(PI * ease(0.61, 1.54, end)) * 0.42 : 0);
@@ -630,7 +637,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   if (tilt) {
     // The exported origin is between the feet. Translate around the abdomen
     // instead of orbiting around that origin. Keep the floor shadow under p.
-    const radius = p.pet.size * (kitty ? 0.94 : 0.84);
+    const radius = r.size * (kitty ? 0.94 : 0.84);
     const offset = radius * sin(tilt);
     model.position.x -= offset * sin(yaw);
     model.position.y += radius * (1 - cos(tilt));
@@ -853,7 +860,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
 // All clip requests use a private copy of the player. Combat remains frozen.
 function actor(rig, player, side) {
   return {
-    rig, side, size: player.pet.size,
+    rig, side, size: rig.size,
     start: rig.model.position.clone(),
     rotation: rig.model.quaternion.clone(),
     head: rig.j.head.quaternion.clone(),
@@ -1020,6 +1027,7 @@ export class World {
   setQuality(quality) {
     if (quality === this.quality) return;
     this.quality = quality;
+    for (const r of this.rigs ?? []) setCoatQuality(r.model, quality.id);
     this.lights?.setQuality(quality.id);
     this.focus?.setQuality(quality.id);
     this.w = 0;
@@ -1064,7 +1072,10 @@ export class World {
     const second = a.id === b.id ? first : modelData(files, b.pet.id);
     this.rigs = await Promise.all([loadPet(a, first, coat), loadPet(b, second, coat)]);
     if (match.players[0].id === match.players[1].id) markMirror(this.rigs[1].model, match.players[1].id);
-    for (const r of this.rigs) scene.add(r.model);
+    for (const r of this.rigs) {
+      setCoatQuality(r.model, this.quality.id);
+      scene.add(r.model);
+    }
     this.render(0, transition ? 0 : 1.5, -1, 0, -1, transition);
   }
   nextRound(match) {

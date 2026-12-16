@@ -22,8 +22,13 @@ const fragmentShader = `
     vec2 uv=screenUV;
     float depth=texture2D(distanceMap,uv).r;
     vec4 p=fromClip*vec4(uv*2.-1.,depth*2.-1.,1.);
+    // Focus on the fighting lane at z=0. The thin-lens circle of confusion
+    // scales with distance from that plane divided by distance from the lens.
+    // Keep a sharp strip for the paws, then let nearer grass fall out of
+    // focus faster than the bank behind them as the camera moves in.
     float behind=-p.z/max(.00001,p.w);
-    float radius=1.-exp(-max(0.,behind-.64)*.232);
+    float fromLens=max(.1,cameraPosition.z+behind);
+    float radius=min(1.,1.32*max(0.,abs(behind)-.68)/fromLens);
     vec3 image=texture2D(plate,uv).rgb;
     if(radius>.028){
       // Vogel disk with a small bias toward bright points of light.
@@ -41,6 +46,12 @@ const fragmentShader = `
       }
       image=sum/weight;
     }
+    // Slightly reduce chroma and bright contrast on the distant plate only.
+    // Work in linear light before the sRGB conversion, keeping black levels.
+    float farField=smoothstep(1.5,12.,behind);
+    float luma=dot(image,vec3(.2126,.7152,.0722));
+    image=mix(image,vec3(luma),.085*farField);
+    image*=1.-.09*farField*luma;
     gl_FragColor=vec4(image,1.);
     #include <colorspace_fragment>
   }`;
@@ -80,7 +91,7 @@ export class Focus {
     this.blit = new T.Mesh(
       new T.PlaneGeometry(2, 2),
       new T.ShaderMaterial({
-        defines: { LENS_TAPS: quality === 'medium' ? 5 : 16 },
+        defines: { LENS_TAPS: quality === 'medium' ? 5 : 12 },
         uniforms: this.uniforms,
         vertexShader,
         fragmentShader,
@@ -110,7 +121,10 @@ export class Focus {
       ? Math.min(0.68, 960 / w, 540 / h)
       : Math.min(0.86, 1360 / w, 840 / h);
     target.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
-    const radius = 0.0094 * Math.min(amount, 1);
+    // Cap the radius in source texels to prevent discrete tap patterns at
+    // large display sizes or during the end-of-match camera push.
+    const cap = this.quality === 'medium' ? 2.2 : 4.4;
+    const radius = Math.min(0.011 * Math.min(amount, 1), cap / target.height);
     uniforms.aperture.value.set((radius * h) / w, radius);
     const bg = scene.background,
       auto = renderer.autoClear;

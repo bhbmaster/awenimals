@@ -67,8 +67,8 @@ const voices = Object.fromEntries(
 const licenses = [
   'LICENSE',
   'audio/LICENSE.txt',
-  'THREE-LICENSE.txt',
-  'FFLATE-LICENSE.txt',
+  'third-party/threejs-MIT.txt',
+  'third-party/fflate-MIT.txt',
   ...readdirSync('fonts')
     .filter((f) => f.endsWith('.txt'))
     .map((f) => 'fonts/' + f),

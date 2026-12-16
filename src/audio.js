@@ -2,7 +2,7 @@
 import { songs, scoreStep } from './score.js';
 import { pets } from './pets.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-const commentaryKey = 'meme-versus.commentary';
+const commentaryKey = 'awenimals.commentary';
 // The speaker answers a honk, or calls for Winston to chirp back on Long Look.
 const replies = {
   quiet: [0.34, 'ask', 'heard'],
@@ -53,7 +53,10 @@ export class Soundtrack {
     this.answerEnd = 0;
     this.replyIndex = {};
     try {
-      this.commentary = globalThis.localStorage?.getItem(commentaryKey) !== 'false';
+      // The previous Pages URL used the same origin. Respect the player's old choice.
+      const storage = globalThis.localStorage;
+      const saved = storage?.getItem(commentaryKey) ?? storage?.getItem('meme-versus.commentary');
+      this.commentary = saved !== 'false';
     } catch {
       // Some browsers block storage for local files.
     }

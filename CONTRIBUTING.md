@@ -1,4 +1,4 @@
-# Add your pet to Meme Versus
+# Add your pet to Awenimals
 
 Start with one habit people recognize. In this example Clover, a small dog, spins in a circle before leaping onto the couch. That becomes a spinning pounce and a victory cuddle. Keep every finish gentle enough for both pets to wake up ready for a rematch.
 
@@ -88,7 +88,7 @@ Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the ori
 },
 ```
 
-- `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder. See [Enzo](https://bhbmaster.github.io/meme-versus/?pet=enzo) and [Kitty Cat](https://bhbmaster.github.io/meme-versus/?pet=kitty) for examples of individual portraits.
+- `id` matches the GLB filename without its extension. `portrait` includes the WebP extension and omits the folder. See [Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo) and [Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty) for examples of individual portraits.
 - `eyes` controls blinking and sleep. Enter each eye center in viewer order, left x, left y, right x, right y, then one eye’s horizontal and vertical radii. Measure from the top left on a 627 × 627 grid. For a larger square, multiply every measurement by 627 divided by the image width.
 - `move` is the displayed name of the signature move. `kind` chooses its behavior. Reusing a built-in kind gives the new pet that fighter’s skill, enhanced moves and any crouching moves through [src/moves.js](src/moves.js). Match the kind to the rig you adapted. Clover uses Kabosu’s `leap`, so the corresponding clips are already present.
 - Optional `physics` values multiply jump speed, air steering, gravity, weight and dash speed. Start each at 1. Heavier pets travel less on impact. Optional `tactics` control the CPU’s willingness to guard, jump or retreat.

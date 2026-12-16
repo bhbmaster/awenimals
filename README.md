@@ -1,6 +1,8 @@
-# Meme Versus
+# Awenimals
 
-**[Play in your browser](https://bhbmaster.github.io/meme-versus/)** · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md)
+[<img src="brand/awenimals.webp" width="520" alt="Awenimals">](https://bhbmaster.github.io/awenimals/)
+
+**[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md)
 
 Eleven pets, six arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
@@ -14,7 +16,7 @@ Eleven pets, six arenas and one rule for the winner. Cuddle your rival until the
 
 Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through Neon Heights, Sakura Steps, Couch Kingdom, Moonlit Cove, Spring and Treasure Island.
 
-Start with [Enzo against Micky](https://bhbmaster.github.io/meme-versus/?pet=enzo) to try Puppy Eyes, or [Kitty Cat against Enzo](https://bhbmaster.github.io/meme-versus/?pet=kitty) for a six-hit dance combo. Both links select **Treasure Island** at dusk, with the Bay Bridge and downtown San Francisco across the water.
+Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo) to try Puppy Eyes, or [Kitty Cat against Enzo](https://bhbmaster.github.io/awenimals/?pet=kitty) for a six-hit dance combo. Both links select **Treasure Island** at dusk, with the Bay Bridge and downtown San Francisco across the water.
 
 ![Enzo faces Micky at Treasure Island with San Francisco across the bay](preview/treasure.jpg)
 

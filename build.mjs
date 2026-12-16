@@ -77,6 +77,8 @@ const licenses = [
 const preload = 'window.files=' + JSON.stringify({ images, models, voices }) + ';';
 const js = preload + '\n' + program.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 html = html
+  .replace('__ICON__', () => 'data:image/svg+xml;base64,' + read('brand/kitten.svg').toString('base64'))
+  .replace('__LOGO__', () => 'data:image/webp;base64,' + read('brand/awenimals.webp').toString('base64'))
   .replace('/*STYLES*/', () => fonts + css)
   .replace('/*GAME*/', () => js)
   .replace('<!--LICENSES-->', () => '<script type="text/plain" id="licenses">' + licenses + '</script>');

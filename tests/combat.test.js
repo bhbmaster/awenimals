@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, MAX_GAP, specials, moveData, moveCost } from '../src/combat.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
+import { toHP } from '../src/health.js';
 
 // Keep real hit detection, timing, input buffering and hit-stop. Give the second
 // fighter scripted controls so the assertions do not depend on AI randomness.
@@ -76,7 +77,7 @@ test('Chest Echo returns 25 meter on the fourth clean pulse, never after a block
 });
 
 test('Comfort Hug heals Punch only on contact and never beyond full health', () => {
-  for (const [lost, guard, healed] of [[15, false, 6], [3, false, 3], [15, true, 0]]) {
+  for (const [lost, guard, healed] of [[60, false, 27], [3, false, 3], [60, true, 0]]) {
     const { match, a, other, tick, seen } = duel('punch');
     a.hp -= lost;
     other.guard = guard;
@@ -210,7 +211,7 @@ test('Moo Deng takes reduced damage while rushing through a jab', () => {
     seen('hit').map((e) => e.move),
     ['jab', 'rush'],
   );
-  const fullDamage = Math.round(moveData.jab[3] * b.pet.power);
+  const fullDamage = toHP(Math.round(moveData.jab[3] * b.pet.power));
   assert.ok(a.hp < MAX_HP && a.hp > MAX_HP - fullDamage);
   assert.ok(b.y > 0);
 });
@@ -238,7 +239,7 @@ test('a projectile landing after Bender’s shock wave does not clear Pop Cat’
   assert.ok(a.stun > 0 && b.stun > 0);
 });
 
-test('Micky’s High Note catches a late approach once and restores eight HP over two seconds', () => {
+test('Micky’s High Note catches a late approach once and restores 36 HP over two seconds', () => {
   const { match, a, b, tick, seen, other } = duel('micky', 'bender', 4.5);
   a.hp = 71;
   match.cmd('special');
@@ -250,12 +251,13 @@ test('Micky’s High Note catches a late approach once and restores eight HP ove
   assert.equal(a.purr, 8);
   assert.equal(a.hp, 71);
   tick(1.1); // Includes the short impact freeze.
-  assert.equal(a.hp, 75);
+  assert.equal(a.hp, 71 + 18);
   assert.equal(a.purr, 4);
   tick(1.3);
-  assert.equal(a.hp, 79);
+  assert.equal(a.hp, 71 + 36);
   assert.equal(a.purr, 0);
   assert.equal(seen('heal').length, 8);
+  assert.deepEqual(seen('heal').map(e => e.move), [5, 4, 5, 4, 5, 4, 5, 4]);
   assert.equal(seen('hit').length, 1);
 });
 
@@ -274,13 +276,13 @@ test('Micky gets no healing from a blocked or missed meow', () => {
 
 test('Micky’s recovery works on either side and stops at the health cap', () => {
   const { match, b, tick, seen } = duel('kabosu', 'micky');
-  b.hp = MAX_HP - 2;
+  b.hp = MAX_HP - 6;
   match.cmd('special', 1);
   tick(3);
   assert.equal(b.hp, MAX_HP);
   assert.deepEqual(
-    seen('heal').map((e) => e.side),
-    [1, 1],
+    seen('heal').map((e) => [e.side, e.move]),
+    [[1, 5], [1, 1]],
   );
   assert.equal(b.purr, 0);
 });
@@ -342,15 +344,31 @@ test('a double-tap dashes and both fighters stay inside the arena', () => {
   assert.ok(b.x - a.x > 7.7 && b.x - a.x <= MAX_GAP + 1e-6);
 });
 
-test('each round starts at 225 HP and 135 seconds with the usual 100 meter', () => {
+test('each round starts at 1,000 HP and 90 seconds with the usual 100 meter', () => {
   for (const [i] of pets.entries()) {
     const match = new Match(i, i, 1);
-    assert.equal(match.remaining, 135);
+    assert.equal(match.remaining, 90);
     for (const p of match.players) {
-      assert.equal(p.hp, 225);
+      assert.equal(p.hp, 1000);
       assert.equal(p.maxHp, p.hp);
       assert.equal(p.meter, 100);
     }
+  }
+});
+
+test('whole-HP hits keep the old share of health and meter gains for every fighter', () => {
+  for (const { id } of pets) {
+    const { match, a, b, seen } = duel(id);
+    a.meter = b.meter = 0;
+    match.start(a, 'jab');
+    assert.equal(match.hit(a, b, a.move), true);
+    const power = Math.round(moveData.jab[3] * a.pet.power);
+    const damage = b.maxHp - b.hp;
+    assert.ok(Number.isInteger(damage));
+    assert.ok(Math.abs(damage / b.maxHp - power / 225) <= 0.5 / b.maxHp);
+    assert.equal(seen('hit')[0].damage, damage);
+    assert.equal(a.meter, power * 1.36);
+    assert.equal(b.meter, power * 0.51);
   }
 });
 
@@ -358,7 +376,7 @@ test('normal knockback depends on the fraction of health lost after impact', () 
   for (const [fraction, multiplier] of [[0.75, 1.3], [0.5, 1.6], [0, 2.2]]) {
     const { match, a, b } = duel();
     const [, , , damage, , push] = moveData.heavy;
-    b.hp = b.maxHp * fraction + Math.round(damage * a.pet.power);
+    b.hp = b.maxHp * fraction + toHP(Math.round(damage * a.pet.power));
     match.start(a, 'heavy');
     assert.equal(match.hit(a, b, a.move), true);
     assert.equal(b.hp, b.maxHp * fraction);
@@ -602,7 +620,7 @@ test('Loaf Ram plows through a jab and Pillow Fort anchors and powers up', () =>
   const ram = brace('skill', true);
   const fort = brace('special', true);
   assert.ok(ram.incoming > fort.incoming && ram.outgoing > 0);
-  assert.equal(fort.incoming, 3);
+  assert.equal(fort.incoming, 13);
   assert.ok(fort.outgoing > brace('special', false).outgoing);
 });
 

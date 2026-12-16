@@ -8,6 +8,10 @@ import { Lighting } from './lighting.js';
 import { Weather } from './weather.js';
 import { Scenery } from './scenery.js';
 import { Focus } from './focus.js';
+import { Dust } from './dust.js';
+import { Collapse } from './collapse.js';
+import { moves } from './moves.js';
+import { impact, react } from './reactions.js';
 import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
 import { Love } from './love.js';
@@ -410,7 +414,9 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
         : 0.4 + (0.6 * (move.age - move.start)) / (move.dur - move.start);
     transition = min(0.064, move.start * 0.7);
   } else if (action === 'hit') {
-    phase = 0.4 + 0.6 * sat(p.hitAgo / 0.36);
+    // Hold the first braced frame under the ice, then play the thaw.
+    const age = r.reaction?.name === 'freeze' ? max(0, p.hitAgo - .38) : p.hitAgo;
+    phase = 0.4 + 0.6 * sat(age / 0.36);
     transition = 0.043;
   } else if (action === 'flip' || action === 'backflip') {
     phase = sat(p.flipAge / p.flipDuration);
@@ -434,7 +440,9 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
       ? 0.14 * ease(0, 0.35, move.age) + 0.26 * ease(-0.26, 0, release)
       : 0.4 + 0.09 * sat(release / 0.35) + 0.51 * ease(0.35, move.dur - move.start, release);
   }
-  const clip = casting ? beam.pose : n === style.range.name ? style.range.pose : action;
+  const low = moves[id].lowSpecial;
+  const clip = casting ? beam.pose : n === style.range.name ? style.range.pose :
+    low?.clip && low.name === n ? low.clip : action;
   r.play(clip, phase, dt, waking ? 0.53 : transition);
   const travel = catFlip && p.flipDuration > 0 ? sat(p.flipAge / p.flipDuration) : null;
   const tuck = somersault(r, p, dt, travel, kitty);
@@ -855,6 +863,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
       ? 0
       : glow + struck * 0.133 + (p.parry > 0 ? 0.18 : p.purr > 0 ? 0.047 + 0.021 * sin(14 * t) : 0);
   }
+  if (!done) react(r, p);
 }
 
 // A saver interlude starts at the actual end of the embrace. Save the two
@@ -989,6 +998,16 @@ function exitPose(a, kind, u, halfWidth, t, dt) {
     p.duck = squash > 0.14;
     lean = side * (0.11 * sin(PI * first) - 0.22 * launch);
     pitch = 0.245 * pulse(time, 0.14, 0.26, 0.32, 0.4) - 0.22 * sin(PI * first) - 0.32 * launch;
+  } else if (kind === 'blackhole') {
+    // The pets notice the center first. The lens stretches both the
+    // animated bodies and the ground as their paws lose traction.
+    const pull = ease(.28, .64, time);
+    x *= 1 - .87 * pull;
+    y = .68 * pull;
+    pitch = -.31 * ease(.1, .26, time);
+    lean = side * .4 * pull;
+    airborne = pull > .05;
+    wind = pull;
   }
 
   // Ask Blender for the clip, independent of the height of the deck or
@@ -1105,7 +1124,10 @@ export class World {
     this.fx.onEvent(type, p, detail);
     this.snacks.onEvent(type, p, detail);
     this.scenery.onEvent(type, p, detail);
-    if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
+    if (type === 'hit') {
+      impact(this.rigs[p.side], detail);
+      this.jolt = detail.power >= 12 ? 0.058 : 0.029;
+    }
     if (type === 'parry') this.jolt = 0.027;
     if (type === 'fetch') this.jolt = 0.038;
     if (type === 'clash') this.jolt = 0.076;
@@ -1190,8 +1212,16 @@ export class World {
     if (transition) {
       this.interlude(transition, t, dt);
       scene.updateMatrixWorld();
+      if (transition.kind === 'dust') {
+        this.dust ??= new Dust(scene, rigs, this.quality.id, this.lights);
+        this.dust.update(transition.u, dt);
+      }
       this.lights.update(rigs);
-      this.focus.render(blur + (done ? 0.41 * (1 - ease(0, 0.21, transition.u)) : 0));
+      const aperture = blur + (done ? 0.41 * (1 - ease(0, 0.21, transition.u)) : 0);
+      if (transition.kind === 'blackhole' || transition.kind === 'hole') {
+        this.collapse ??= new Collapse(transition.kind);
+        this.collapse.render(this.focus, aperture, transition.u);
+      } else this.focus.render(aperture);
       return;
     }
     this.show = null;
@@ -1259,11 +1289,12 @@ export class World {
   }
   clear() {
     if (!this.scene) return;
+    if (this.collapse) this.r.domElement.style.opacity = '';
     this.props?.clear();
     this.show = this.props = null;
     // A partially loaded arena can also be dismissed. Helpers hold scene
     // references even after releasing their WebGL resources.
-    for (const key of ['love', 'fx', 'snacks', 'focus', 'weather', 'scenery', 'lights', 'stage']) {
+    for (const key of ['dust', 'collapse', 'love', 'fx', 'snacks', 'focus', 'weather', 'scenery', 'lights', 'stage']) {
       this[key]?.dispose();
       this[key] = null;
     }

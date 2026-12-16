@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Color, Group, Vector3 } from 'three';
 import { stages } from '../src/arenas.js';
+import { ROUND_SECONDS } from '../src/combat.js';
 import { rollWeather, Weather, weatherAt } from '../src/weather.js';
 import { eruptionAt } from '../src/volcano.js';
 
@@ -15,7 +16,7 @@ test('clear weather lasts a whole battle and is more likely at Spring', () => {
     const clear = rolls.filter(f => f.kind === 'clear');
     assert.equal(clear.length, name === 'Spring' ? 40 : name === 'Couch Kingdom' ? 100 : 30, name);
     const state = weatherAt(id, 12);
-    for (let t = 0; t <= 3 * 135; t++) {
+    for (let t = 0; t <= 3 * ROUND_SECONDS; t++) {
       weatherAt(id, t, false, state, clear[0]);
       for (const effect of ['storm', 'rain', 'wind', 'dust', 'flash', 'thunder', 'tornado'])
         assert.equal(state[effect], 0, name + ' ' + effect);

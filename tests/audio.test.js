@@ -337,6 +337,35 @@ test('each new fighter has a call, named selection, special effects and a unique
   assert.equal(releases.size, 4);
 });
 
+test('elemental specials place a distinct stereo burst at each move’s impact', () => {
+  const signatures = new Set();
+  for (const [pet, cue] of [['bender', 'lightning'], ['badger', 'fire'], ['pesto', 'freeze']]) {
+    const id = pets.findIndex(p => p.id === pet);
+    const move = moves[id].lowSpecial;
+    assert.equal(move.name, cue);
+    const { s, starts } = samplePlayer();
+    const notes = [];
+    s._note = (_, at, wave, pitch, duration, gain, attack = 0.004, pan = 0) => {
+      assert.ok(duration > attack && attack > 0 && gain > 0 && gain < 1);
+      for (const f of [pitch].flat()) assert.ok(f > 0 && f < 22050);
+      notes.push({ at, wave, pan });
+    };
+    s.play(cue, id);
+    assert.equal(starts[0].name, pet);
+    const impact = starts[0].t + move.stats[0];
+    assert.ok(notes.some(n => n.at === impact && n.wave === 'noise'), cue);
+    assert.ok(notes.some(n => n.pan < 0) && notes.some(n => n.pan > 0), cue);
+    signatures.add(notes.map(n => n.wave).join());
+    const demo = samplePlayer();
+    notes.length = 0;
+    demo.s._note = s._note;
+    demo.s.play(cue, id, 0, move, 2);
+    const slowImpact = demo.starts[0].t + 2 * move.stats[0];
+    assert.ok(notes.some(n => n.at === slowImpact && n.wave === 'noise'), cue);
+  }
+  assert.equal(signatures.size, 3);
+});
+
 test('directional cues vary across each kit and save projectile sounds for launch', () => {
   for (const [id, kit] of arts.entries()) {
     const signatures = new Set();

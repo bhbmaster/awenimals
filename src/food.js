@@ -1,8 +1,9 @@
 // Snacks run on match time, so pausing or freezing on a big hit also freezes
 // the fall, the pickup window and any active power boost.
 import { trait } from './traits.js';
+import { toHP } from './health.js';
 
-export const HEAL = 12;
+export const HEAL = toHP(12);
 export const POWER = 1.25;
 export const POWER_SECONDS = 6;
 const lifetime = 8;

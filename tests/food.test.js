@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, moveData } from '../src/combat.js';
+import { HEAL } from '../src/food.js';
+import { toHP } from '../src/health.js';
 import { pets } from '../src/pets.js';
 
 function round(roll = 0.5, food = true) {
@@ -46,8 +48,9 @@ test('snacks drop at varied times and reachable positions, expire and respawn', 
   }
 });
 
-test('a heal waits for an injured pet, restores up to 12 HP and fires one event', () => {
-  for (const hp of [54, MAX_HP - 4]) {
+test('a heal waits for an injured pet, restores up to 53 HP and fires one event', () => {
+  assert.equal(HEAL, 53);
+  for (const hp of [240, MAX_HP - 4]) {
     const { match, a, b, pickups, tick, waitFor } = round(0.25);
     b.hp = hp;
     waitFor(() => match.food);
@@ -59,17 +62,17 @@ test('a heal waits for an injured pet, restores up to 12 HP and fires one event'
     a.x = x - 1.5;
     b.x = x;
     tick(0.5);
-    const amount = Math.min(12, MAX_HP - hp);
+    const amount = Math.min(HEAL, MAX_HP - hp);
     assert.equal(b.hp, hp + amount);
     assert.equal(match.food, null);
     assert.deepEqual(pickups, [{ side: 1, kind, amount, duration: 0, x, y: 0.32 }]);
   }
 });
 
-test('a CPU above 100 HP still seeks a healing snack when injured', () => {
+test('a nearly full CPU still seeks a healing snack when injured', () => {
   const match = new Match(0, 0, 1, undefined, { random: () => 0.25 });
   const cpu = match.players[1];
-  cpu.hp = MAX_HP - 15;
+  cpu.hp = MAX_HP - HEAL - 3;
   cpu.brain = 0;
   match.food = { kind: 'heal', x: cpu.x + 1, age: 1 };
   match.step();
@@ -100,7 +103,7 @@ test('an airborne catch grants six seconds of extra damage only to the collector
   b.x = a.x + 1.2;
   match.cmd('light');
   tick(0.3);
-  assert.equal(MAX_HP - b.hp, Math.round(moveData.jab[3] * a.pet.power * 1.25));
+  assert.equal(MAX_HP - b.hp, toHP(Math.round(moveData.jab[3] * a.pet.power * 1.25)));
   assert.ok(a.powerTime > 5);
   tick(a.powerTime);
   assert.equal(a.powerTime, 0);
@@ -123,7 +126,8 @@ test('Treat Please starts after a held guard, stops on release and collects edib
   for (const [kind, age] of [['heal', 1], ['power', 0]]) {
     const { match, hold } = beg(kind, age);
     const [p] = match.players;
-    p.hp = MAX_HP - 30;
+    const injured = MAX_HP - 100;
+    p.hp = injured;
     hold(0.2 - STEP, true);
     assert.equal(match.food.x, 0);
     hold(0.1, true);
@@ -135,7 +139,7 @@ test('Treat Please starts after a held guard, stops on release and collects edib
     assert.equal(p.traitTime, 0);
     hold(0.7, true);
     assert.equal(match.food, null);
-    assert.equal(p.hp, MAX_HP - (kind === 'heal' ? 18 : 30));
+    assert.equal(p.hp, injured + (kind === 'heal' ? HEAL : 0));
     assert.equal(p.powerTime > 0, kind === 'power');
   }
 });
@@ -145,7 +149,7 @@ test('a snack stays put when neither Rumi can eat it or opposing pulls cancel', 
   const [a, b] = match.players;
   hold(0.4, true);
   assert.equal(match.food.x, 0, 'full health');
-  a.hp = b.hp = MAX_HP - 25;
+  a.hp = b.hp = MAX_HP - 100;
   a.x = -2.41;
   hold(0.4, true);
   assert.equal(match.food.x, 0, 'beyond reach');
@@ -156,7 +160,7 @@ test('a snack stays put when neither Rumi can eat it or opposing pulls cancel', 
   assert.ok(a.traitTime && b.traitTime);
   hold(0.6, false, true);
   assert.equal(match.food, null);
-  assert.equal(b.hp - a.hp, 12);
+  assert.equal(b.hp - a.hp, HEAL);
 });
 
 test('a contested pickup has exactly one winner and either seat can win', () => {

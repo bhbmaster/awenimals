@@ -62,6 +62,22 @@ test('practice shortcuts leave roster random and shared-keyboard attacks intact'
   assert.deepEqual(events, ['random', 'demo', 'reset', 'demo', 'reset', 'special', 'skill']);
 });
 
+test('Q and E browse lessons during practice, arenas in the menu and nothing in a fight', (t) => {
+  const { controls, events, key } = rig(t);
+  controls.training = true;
+  for (const menu of [true, false]) {
+    controls.menu = menu;
+    for (const code of ['KeyQ', 'KeyE']) {
+      key('keydown', code);
+      key('keydown', code, { repeat: true });
+      key('keyup', code);
+    }
+  }
+  controls.training = false;
+  for (const code of ['KeyQ', 'KeyE']) assert.equal(key('keydown', code), false);
+  assert.deepEqual(events, ['stagePrev', 'stageNext', 'prevLesson', 'nextLesson']);
+});
+
 test('keyboard emits once per action, cancels native clicks and preserves browser shortcuts', (t) => {
   const { controls, events, key } = rig(t);
   assert.equal(key('keydown', 'Enter'), true);
@@ -262,6 +278,37 @@ test('duck, jump, guard and modified skill have separate keyboard inputs', (t) =
 });
 
 for (const id of ['Xbox Wireless Controller', 'DualSense Wireless Controller']) {
+  test(id + ' browses practice with one right-stick tilt per lesson and keeps combat controls', (t) => {
+    const { controls, connect, events } = rig(t);
+    const pad = connect(id);
+    function tilt(x) {
+      pad.axes[2] = x;
+      controls.poll();
+    }
+    // Practice resets input state when changing lessons. A held stick must
+    // cross back into its dead zone before repeating the same direction.
+    controls.press = (action) => {
+      events.push(action);
+      if (action === 'prevLesson' || action === 'nextLesson') controls.reset();
+    };
+    controls.training = true;
+    tilt(1);
+    controls.menu = false;
+    for (const x of [1, 0, -0.6, -1, -0.42, -0.99, 0, 0.93, 1, 0]) tilt(x);
+    assert.deepEqual(events, ['prevLesson', 'nextLesson']);
+    assert.equal(controls.state().axis, 0);
+    for (const button of [4, 5, 10, 11, 14, 15]) {
+      pad.buttons[button].pressed = true;
+      controls.poll();
+      pad.buttons[button].pressed = false;
+      controls.poll();
+    }
+    controls.training = false;
+    tilt(-1);
+    tilt(1);
+    assert.deepEqual(events.slice(2), ['guard', 'skill', 'demo', 'reset', 'left', 'right']);
+  });
+
   test(id + ' fires range once per trigger pull and reads simultaneous modifiers', (t) => {
     const { controls, connect } = rig(t);
     const pad = connect(id);

@@ -105,11 +105,17 @@ export class Focus {
     this.blit.layers.enableAll();
   }
 
-  render(amount = 1) {
+  render(amount = 1, output = null) {
     const { renderer, scene, camera, target, hidden, uniforms } = this;
     const arena = target && scene.children.find((o) => stageNames.has(o.name));
     if (!arena?.visible || amount <= 0 || renderer.getRenderTarget()) {
-      renderer.render(scene, camera);
+      const previous = renderer.getRenderTarget();
+      if (output) renderer.setRenderTarget(output);
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        if (output) renderer.setRenderTarget(previous);
+      }
       return;
     }
 
@@ -140,7 +146,8 @@ export class Focus {
       renderer.render(scene, camera);
       uniforms.fromClip.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
 
-      renderer.setRenderTarget(null);
+      // A collapse exit samples the composed arena and both pets together.
+      renderer.setRenderTarget(output);
       renderer.render(this.blit, camera);
       renderer.autoClear = false;
       scene.background = null;

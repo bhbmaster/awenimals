@@ -4,7 +4,8 @@ import { pets } from '../src/pets.js';
 import { stages } from '../src/arenas.js';
 import { Battle, exitSequence, tournament, presets, modeFor, modeNames, screensaver } from '../src/modes.js';
 
-const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
+const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel',
+  'dust', 'blackhole', 'hole'];
 
 test('new rivals and tower advances get varied exits without repeats across a shuffle boundary', () => {
   for (const mode of ['solo', 'tower', 'watch']) {
@@ -21,9 +22,11 @@ test('new rivals and tower advances get varied exits without repeats across a sh
 });
 
 test('Screensaver still honors the first exit link and loops in order', () => {
-  const next = exitSequence('saver', 'SQUIRREL');
-  assert.equal(next(), 'squirrel');
-  assert.deepEqual(exits.map(() => next()), exits);
+  for (const [i, first] of exits.entries()) {
+    const next = exitSequence('saver', first.toUpperCase());
+    assert.deepEqual(exits.map(() => next()), [...exits.slice(i), ...exits.slice(0, i)]);
+    assert.equal(next(), first);
+  }
   assert.equal(exitSequence('saver', 'unknown')(), 'broom');
 });
 

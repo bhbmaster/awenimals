@@ -20,6 +20,7 @@ function labels(keys) {
     flurry: chord(mod, light),
     breaker: chord(mod, heavy),
     powerRange: chord(mod, range),
+    loud: 'Hold ' + special,
     sweep: chord(down, light),
     upper: chord(down, heavy),
     lowSkill: chord(down, skill),
@@ -32,40 +33,78 @@ function labels(keys) {
     for (const facingLeft of [false, true]) {
       const dir = { D: down, F: facingLeft ? left : right, B: facingLeft ? right : left };
       buttons['motion:' + slot + (facingLeft ? ':left' : '')] =
-        [...dirs].map((d) => dir[d]).join('') + ' ' + buttons[button];
+        [...dirs].map((d) => dir[d]).concat(buttons[button]).join(' › ');
     }
   }
   return buttons;
+}
+
+// The picker returns both fighters to their starting sides. Live prompts
+// mirror the arrows after a crossover, while history keeps the original keys.
+export function drillPicker(overlay, match, keys) {
+  const bindings = labels(keys);
+  const list = overlay.querySelector('.choices');
+  const buttons = [...list.children];
+  let group;
+  match.lessons.forEach((lesson, i) => {
+    if (lesson.group !== match.lessons[i - 1]?.group) {
+      group = document.createElement('div');
+      const heading = document.createElement('h3');
+      heading.textContent = lesson.group + 's';
+      group.append(heading);
+      list.append(group);
+    }
+    const button = buttons[i];
+    button.dataset.drill = lesson.id;
+    button.setAttribute('aria-pressed', i === match.lessonIndex);
+    if (match.completed.has(lesson.id)) {
+      button.classList.add('done');
+      button.title = 'Completed';
+    }
+    const inputs = document.createElement('span');
+    inputs.textContent = lesson.keys.map(action => bindings[action]).join(' › ');
+    button.append(inputs);
+    group.append(button);
+  });
 }
 
 export function trainingUI(hud, command) {
   const panel = document.createElement('section');
   panel.id = 'training';
   panel.hidden = true;
-  panel.setAttribute('aria-label', 'Combo practice');
+  panel.setAttribute('aria-label', 'Training drills');
   panel.innerHTML = `
     <div class="drill">
-      <strong></strong>
+      <div class="drill-nav">
+        <button type="button" data-training="prevLesson" aria-label="Previous drill"><b>‹</b><kbd>Q</kbd></button>
+        <button type="button" data-training="choose" aria-label="Choose drill" aria-haspopup="dialog">
+          <small></small><strong></strong>
+        </button>
+        <button type="button" data-training="nextLesson" aria-label="Next drill"><kbd>E</kbd><b>›</b></button>
+      </div>
       <span role="status"></span>
       <div class="steps" aria-label="Combo sequence"></div>
       <div class="inputs"><span>Inputs</span><samp></samp></div>
       <div class="practice-actions">
         <button type="button" data-training="demo"><kbd></kbd><span>Demo</span></button>
         <button type="button" data-training="reset"><kbd></kbd>Reset</button>
+        <button type="button" data-training="auto" aria-label="Auto advance"></button>
       </div>
     </div>`;
   hud.append(panel);
   const find = (query) => panel.querySelector(query);
   const steps = find('.steps');
   const status = find('[role=status]');
-  const demo = find('button span');
+  const demo = find('[data-training="demo"] span');
+  const auto = find('[data-training="auto"]');
+  const counter = find('small');
   const history = find('samp');
   const live = find('.inputs > span');
   for (const button of panel.querySelectorAll('button')) {
     button.addEventListener('click', () => command(button.dataset.training));
   }
 
-  let lesson, layout, bindings, previousStatus, previousInputs, previousHeld;
+  let lesson, layout, bindings, facing, previousAuto, previousStatus, previousInputs, previousHeld;
   function hide() {
     panel.hidden = true;
   }
@@ -73,30 +112,46 @@ export function trainingUI(hud, command) {
   function update(match, keys, controls) {
     if (!match?.lesson) return hide();
     const { playing, progress, success, recent } = match;
-    if (panel.hidden || lesson !== match.lesson || layout !== keys) {
+    const direction = match.players[0].dir;
+    if (panel.hidden || lesson !== match.lesson || layout !== keys || facing !== direction) {
       panel.hidden = false;
       lesson = match.lesson;
       layout = keys;
+      facing = direction;
       bindings = labels(keys);
       const shortcuts = trainingShortcuts(keys);
-      panel.querySelectorAll('button kbd').forEach((key, i) => {
+      panel.querySelectorAll('.practice-actions kbd').forEach((key, i) => {
         key.textContent = shortcuts[i];
         key.hidden = keys === layouts.touch;
       });
+      const pad = keys === layouts.Xbox || keys === layouts.PlayStation;
+      panel.querySelectorAll('.drill-nav kbd').forEach((key, i) => {
+        key.textContent = pad ? 'RS' : i ? 'E' : 'Q';
+        key.hidden = keys === layouts.touch;
+      });
+      counter.textContent = lesson.group + ' ' + (match.lessonIndex + 1) + ' / ' + match.lessons.length;
       find('strong').textContent = lesson.name;
       steps.replaceChildren(...lesson.keys.map((action) => {
         const key = document.createElement('kbd');
-        key.textContent = bindings[action] ?? action;
+        const mirror = facing < 0 && action.startsWith('motion:');
+        key.textContent = bindings[mirror ? action + ':left' : action] ?? action;
         return key;
       }));
       previousStatus = previousInputs = previousHeld = null;
     }
 
+    if (previousAuto !== match.autoAdvance) {
+      previousAuto = match.autoAdvance;
+      auto.textContent = previousAuto ? 'Auto' : 'Repeat';
+      auto.title = previousAuto ? 'Switch to repeating this drill' : 'Advance after completing a drill';
+      auto.setAttribute('aria-pressed', previousAuto);
+    }
     const caption = (playing ? 'Demo ½×' : success ? 'Complete' : 'Landed') +
       ' · ' + progress + '/' + lesson.keys.length;
     if (caption !== previousStatus) {
       previousStatus = caption;
       status.textContent = caption;
+      counter.classList.toggle('done', match.completed.has(lesson.id));
       demo.textContent = playing ? 'Stop' : 'Demo';
       panel.classList.toggle('complete', success && !playing);
       [...steps.children].forEach((key, i) => {

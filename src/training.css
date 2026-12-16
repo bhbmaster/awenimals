@@ -10,7 +10,7 @@
   position: absolute;
   inset-inline: var(--inset);
   bottom: max(2.5vh, env(safe-area-inset-bottom));
-  max-width: 930px;
+  max-width: 1010px;
   margin-inline: auto;
   container-type: inline-size;
   background: #0d0f12f5;
@@ -27,22 +27,63 @@
   align-items: center;
   grid-template:
     'name steps actions' auto
-    'status inputs actions' auto
-    / 9em minmax(0, 1fr) auto;
-  gap: 5px 1em;
-  padding: 9px 12px;
+    'name inputs actions' auto
+    / 17.5em minmax(0, 1fr) auto;
+  gap: 5px 0.8em;
+  padding: 8px;
+}
+.drill-nav {
+  grid-area: name;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px;
+}
+.drill-nav button {
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--metal);
+  gap: .18em;
+  padding-inline: .32em;
+}
+.drill-nav button:is(:hover,:focus-visible) {
+  background: #34383c;
+}
+.drill-nav b {
+  font: 700 1.55em/1 Body, sans-serif;
+  color: var(--gold);
+}
+.drill-nav kbd {
+  font-size: .72em;
+  padding: .2em;
+  border-color: var(--line);
+}
+.drill-nav [data-training="choose"] {
+  display: grid;
+  align-content: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.drill-nav small {
+  font: 600 max(10px, .67em)/1.15 Mono, monospace;
+  color: var(--gold);
+}
+.drill-nav .done::before,
+.drills .choices .done::before {
+  content: '✓ ';
+  color: #92f8be;
+}
+.drill-nav small::after {
+  content: ' ▾';
 }
 .drill strong {
-  grid-area: name;
-  font: normal 1.13em/1.15 Title, sans-serif;
+  font: normal 1.02em/1.22 Title, sans-serif;
   letter-spacing: 0.035em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .drill [role='status'] {
-  grid-area: status;
   color: var(--gold);
+  font-size: .86em;
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
@@ -56,6 +97,7 @@
 }
 .drill .steps {
   grid-area: steps;
+  flex-wrap: wrap;
 }
 .drill .steps kbd {
   flex: none;
@@ -78,12 +120,12 @@
 .drill .inputs {
   grid-area: inputs;
   color: #b6bac1;
-  font-size: 0.91em;
+  font-size: 0.86em;
   gap: 0.62em;
 }
 .drill .inputs > span {
   flex: none;
-  max-width: 70%;
+  max-width: 52%;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -118,7 +160,7 @@
 .practice-actions button {
   justify-content: center;
   min-height: 44px;
-  padding: 0 0.9em;
+  padding: 0 .7em;
   letter-spacing: 0.045em;
   background: var(--metal);
   border: 1px solid var(--line);
@@ -126,6 +168,12 @@
 .practice-actions button:first-child {
   color: var(--dark);
   background: var(--gold);
+}
+.practice-actions [data-training="auto"] {
+  min-width: 4.3em;
+}
+.practice-actions [aria-pressed="true"] {
+  color: var(--gold);
 }
 .practice-actions button:is(:hover, :focus-visible) {
   background: var(--paper);
@@ -136,11 +184,11 @@
   font-size: 0.78em;
   border-color: currentColor;
 }
-@container (max-width: 760px) {
+@container (max-width: 860px) {
   .drill {
     grid-template:
-      'name status' auto
-      'steps steps' auto
+      'name name' auto
+      'steps status' auto
       'inputs inputs' auto
       'actions actions' auto
       / minmax(0, 1fr) auto;
@@ -150,8 +198,18 @@
   }
   .drill .steps {
     flex-wrap: wrap;
-    justify-content: center;
     gap: 0.24em;
+  }
+  .drill-nav button {
+    min-width: 38px;
+    min-height: 35px;
+  }
+  .drill-nav [data-training="choose"] {
+    display: flex;
+    gap: .6em;
+  }
+  .drill-nav strong {
+    font-size: min(4.6cqw, 1.08em);
   }
   .drill .steps kbd,
   .drill samp {
@@ -174,11 +232,102 @@
     font-size: max(14px, 1em);
   }
 }
+@container (min-width: 861px) {
+  .drill [role="status"] {
+    grid-area: inputs;
+  }
+  .drill .inputs {
+    padding-left: 7em;
+  }
+}
 @container (max-width: 285px) {
+  .drill-nav [data-training="choose"] {
+    display: grid;
+    gap: .15em;
+  }
+  .drill-nav button {
+    min-width: 32px;
+  }
+  .practice-actions button {
+    padding-inline: 2px;
+  }
   .drill .steps kbd {
     padding-inline: 0.13em;
     font-size: clamp(10px, 4.3cqw, 1em);
   }
+}
+
+/* The picker keeps the same column order as the previous/next controls.
+   Only the choices scroll, so the close button stays reachable on phones. */
+#overlay.drills .panel {
+  width: min(94vw, 73em);
+  max-height: 91dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 1em;
+  overflow: hidden;
+}
+#overlay.drills h2 {
+  font-size: 2.1em;
+}
+.drills .setup-title small {
+  margin: 0 1.1em 0 auto;
+}
+.drills .choices {
+  margin-top: .62em;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: .62em;
+  align-items: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 2em .3em;
+}
+.drills h3 {
+  margin: 0;
+  position: sticky;
+  top: 0;
+  font: 600 .96em/2 Mono, monospace;
+  text-transform: uppercase;
+  color: #c9cdd4;
+  background: var(--dark);
+  letter-spacing: .1em;
+}
+.drills .choices button {
+  font: normal 1.1em/1.16 Tall, sans-serif;
+  display: grid;
+  grid-template-columns: 1.25em minmax(0, 1fr);
+  column-gap: .62em;
+  row-gap: .1em;
+  padding: .34em .65em;
+  margin-bottom: 2px;
+  width: 100%;
+  min-height: 42px;
+  border-inline-start: 3px solid transparent;
+}
+.drills .choices button::before {
+  grid-row: span 2;
+  color: #a5acb8;
+}
+.drills .choices button::after {
+  display: none;
+}
+.drills .choices button span {
+  font: 600 max(11px,.69em)/1.1 Mono, monospace;
+  color: #bfc4ce;
+  overflow-wrap: anywhere;
+}
+.drills .choices button[aria-pressed=true] {
+  border-color: var(--gold);
+}
+.drills .choices button.active::before,
+.drills .choices button.active span {
+  color: var(--dark);
+}
+@media (max-width: 550px) {
+  #overlay.drills .panel { padding: .6em; }
+  .drills .choices { grid-template-columns: 1fr; }
+  .drills .setup-title small { max-width: 12em; text-align: right; }
 }
 @container (max-width: 175px) {
   .drill {

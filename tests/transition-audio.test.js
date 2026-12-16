@@ -37,7 +37,11 @@ function track() {
 
 test('each screensaver transition has its own stereo cue confined to its animation', () => {
   const signatures = new Set();
-  for (const kind of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'chase', 'drop']) {
+  const cues = [
+    'broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'chase',
+    'dust', 'blackhole', 'hole', 'drop',
+  ];
+  for (const kind of cues) {
     const { s, events } = track();
     s.play(kind);
     const duration = kind === 'drop' ? 1.45 : 4.4;
@@ -52,7 +56,26 @@ test('each screensaver transition has its own stereo cue confined to its animati
     for (const event of events) event.source.onended();
     assert.equal(s.transition, null);
   }
-  assert.equal(signatures.size, 8);
+  assert.equal(signatures.size, cues.length);
+});
+
+test('dust sparkles drift right and the two collapse cues leave a silent black frame', () => {
+  const dust = track();
+  dust.s.play('dust');
+  const grains = dust.events.filter(e => e.wave === 'glass');
+  assert.ok(grains[0].pan < 0 && grains.at(-1).pan > 0);
+  for (const [kind, wave, impact] of [['blackhole', 'bass', 0.85], ['hole', 'mallet', 0.885]]) {
+    const { s, events } = track();
+    const start = s.ctx.currentTime;
+    s.music = s.ctx.createGain();
+    s.play(kind);
+    assert.equal(s.music.gain.value, 0);
+    assert.equal(s.master.gain.value, 1);
+    const pop = events.filter(e => e.wave === wave).at(-1);
+    assert.ok(Math.abs(pop.at - start - impact * 4.4) < 0.01);
+    assert.equal(pop.pan, 0);
+    assert.ok(events.every(e => e.at + e.length < start + 0.93 * 4.4));
+  }
 });
 
 test('drop-in paw sounds meet the floor on the left, then the right, then rebound', () => {

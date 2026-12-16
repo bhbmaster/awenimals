@@ -4,6 +4,7 @@ import { Match, MAX_HP, ROUND_SECONDS, STEP } from '../src/combat.js';
 import { canRally } from '../src/comeback.js';
 import { kinds, presets } from '../src/modes.js';
 import { pets } from '../src/pets.js';
+import { toHP } from '../src/health.js';
 
 test('all modes use the same health, round clock and Second Wind threshold', () => {
   for (const mode of kinds) {
@@ -39,7 +40,8 @@ test('seeded rounds finish about a quarter sooner than the original standard rou
         const j = (i + 1 + level * 3) % pets.length;
         const game = new Match(i, j, level, undefined, { cpu: [true, true], random });
         if (original) {
-          for (const p of game.players) p.hp = p.maxHp = 300;
+          // Keep the original 300-power baseline on today's health scale.
+          for (const p of game.players) p.hp = p.maxHp = toHP(300);
           game.remaining = game.deadline = 180;
         }
         const limit = game.deadline / STEP;

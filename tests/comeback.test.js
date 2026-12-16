@@ -4,8 +4,8 @@ import { canRally, updateRally } from '../src/comeback.js';
 
 const hold = { guard: true, modifier: true };
 function setup() {
-  const p = { hp: 75, maxHp: 300, guard: true, rallyUsed: false, rallyCharge: 0, rallyTime: 0 };
-  const rival = { ...p, hp: 150 };
+  const p = { hp: 250, maxHp: 1000, guard: true, rallyUsed: false, rallyCharge: 0, rallyTime: 0 };
+  const rival = { ...p, hp: 500 };
   const events = [];
   const emit = (type, fighter, amount) => events.push({ type, fighter, amount });
   function ticks(n, input = hold) {
@@ -17,13 +17,13 @@ function setup() {
 test('Second Wind requires both low health and a full quarter-bar deficit', () => {
   const { p, rival } = setup();
   for (const [hp, enemyHP, eligible] of [
-    [75, 150, true],
-    [76, 300, false],
-    [75, 149, false],
-    [1, 75, false],
-    [1, 76, true],
+    [250, 500, true],
+    [251, 1000, false],
+    [250, 499, false],
+    [1, 250, false],
+    [1, 251, true],
     [1, 1, false],
-    [0, 300, false],
+    [0, 1000, false],
   ]) {
     p.hp = hp;
     rival.hp = enemyHP;
@@ -47,12 +47,12 @@ test('a full quarter-second guard and modifier hold grants one heal and four sec
   assert.equal(p.hp, 30);
   assert.equal(events.length, 0);
   ticks(1);
-  assert.equal(p.hp, 48);
+  assert.equal(p.hp, 110);
   assert.equal(p.rallyCharge, 0);
   assert.equal(p.rallyTime, 4);
   assert.equal(p.rallyUsed, true);
   assert.equal(canRally(p, rival), false);
-  assert.deepEqual(events, [{ type: 'rally', fighter: p, amount: 18 }]);
+  assert.deepEqual(events, [{ type: 'rally', fighter: p, amount: 80 }]);
   assert.equal(p.powerTime, 6);
   assert.equal(p.powerBoost, 1.25);
   p.guard = false;
@@ -63,8 +63,8 @@ test('a full quarter-second guard and modifier hold grants one heal and four sec
   p.guard = true;
   ticks(120);
   assert.equal(events.length, 1);
-  assert.equal(p.hp, 48);
-  assert.equal(rival.hp, 150);
+  assert.equal(p.hp, 110);
+  assert.equal(rival.hp, 500);
 });
 
 test('releasing a button, losing guard or closing the gap resets the whole hold', () => {

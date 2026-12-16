@@ -1,8 +1,11 @@
 import { pets } from './pets.js';
 
-// Each entry follows pets.js. Stats are startup, total duration, reach, damage
-// per hit, stun, push and lift. Times are seconds. Extra properties describe
-// movement and the timing of individual hits for combat and visual effects.
+// Each entry follows pets.js. Stats are startup, total duration, reach, base
+// power per hit, stun, push and lift. Combat scales power before converting
+// it to HP. Times are in seconds. Extra properties describe how a fighter
+// moves and when each hit lands, keeping combat and visual effects in sync.
+// Set clip to reuse an existing Blender pose while keeping the new move's
+// name for combat, effects and sound.
 function move(name, label, hint, stats, options = {}) {
   return { name, label, hint, stats, ...options };
 }
@@ -113,6 +116,14 @@ export const moves = [
       'Two wide waves. The first holds them for the second.',
       [0.29, 0.86, 4.25, 12, 0.4, 0.6, 0],
       { hits: 2, gap: 0.235, endPush: 6, endLift: 3.8 },
+    ),
+    null,
+    move(
+      'lightning',
+      'Lightning Strike',
+      'Call down a bolt to catch a jumping rival and briefly stun them.',
+      [0.22, 0.64, 3.35, 11, 0.52, 1.2, 0],
+      { clip: 'question', tall: true },
     ),
   ),
   // Kabosu
@@ -228,6 +239,14 @@ export const moves = [
       'Fan out both wings, then land with a wide second burst.',
       [0.16, 0.86, 2.72, 11, 0.39, 0.75, 1.6],
       { drive: 4.25, hop: 4.4, hits: 2, gap: 0.31, endPush: 4.1, endLift: 5.3 },
+    ),
+    null,
+    move(
+      'freeze',
+      'Freeze Strike',
+      'Freeze a nearby rival in place. Step closer for a follow-up.',
+      [0.25, 0.7, 2.85, 8, 0.74, 0, 0],
+      { clip: 'flap' },
     ),
   ),
   // Micky
@@ -385,6 +404,14 @@ export const moves = [
       'Dig under high attacks, then burst through the ground. Jump to follow the launch.',
       [0.28, 0.9, 1.83, 23, 0.49, 1.4, 6.78],
       { duck: true, low: true, drive: 6.45 },
+    ),
+    null,
+    move(
+      'fire',
+      'Fire Strike',
+      'Scrape a trail of flame along the ground. It catches a duck but can be jumped.',
+      [0.24, 0.67, 3, 13, 0.39, 4.1, 2.9],
+      { clip: 'scrabble', low: true },
     ),
   ),
   // Harambe

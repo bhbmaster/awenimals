@@ -1,3 +1,5 @@
+import { HUG_HEAL, PURR_HEAL } from './health.js';
+
 // The array index selects a fighter's entry in moves.js. Append new pets
 // to preserve that order. The string id links assets, traits and motion
 // attacks, while kind selects the signature move in combat.js.
@@ -193,7 +195,7 @@ export const pets = [
     combo: { name: 'Bonk & Purr', keys: ['light', 'light', 'skill', 'special'], cost: 100 },
     trait: {
       name: 'Loaf Guard',
-      description: 'Guard to stop chip damage and pushback. High Note restores up to 8 health on hit.',
+      description: `Guard to stop chip damage and pushback. High Note restores up to ${PURR_HEAL} HP on hit.`,
     },
     physics: { jump: 0.97, airControl: 0.96, gravity: 1.01, weight: 1.08, dash: 0.96 },
     color: '#ffd37d',
@@ -203,7 +205,7 @@ export const pets = [
     move: 'High Note',
     kind: 'meow',
     finisher: 'Endless Purr',
-    hint: 'A tiny meow restores up to 8 health on hit. Guard in a fearless loaf to stop all chip damage and pushback.',
+    hint: `Land the meow to purr back up to ${PURR_HEAL} HP over two seconds. Guard in a loaf to stop chip damage and pushback.`,
   },
   {
     id: 'enzo',
@@ -371,7 +373,7 @@ export const pets = [
     combo: { name: 'Blanket Fort', keys: ['light', 'tech', 'heavy', 'skill'], cost: 50 },
     trait: {
       name: 'Comfort Hug',
-      description: 'Hug your orange plush for 6 HP when Plush Bounce connects.',
+      description: `Hug your orange plush for up to ${HUG_HEAL} HP when Plush Bounce connects.`,
     },
     physics: { jump: 1.05, airControl: 1.15, gravity: 1.02, weight: 0.92, dash: 1.1 },
     color: '#ff9559',

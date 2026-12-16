@@ -13,6 +13,7 @@ import { drawLasers } from './rumiFX.js';
 import { drawSuper } from './superfx.js';
 import { drawRally } from './rallyfx.js';
 import { drawClash, drawFetch, drawReturn } from './clash-fx.js';
+import { elemental, drawElementCast, drawElementHit } from './elements.js';
 
 const { sin, cos, PI, abs, min, max } = Math;
 const TAU = 2 * PI,
@@ -104,6 +105,7 @@ export class Effects {
     this.light = new Layer(scene, true);
     this.bursts = [];
     this.wild = new WildShots(scene);
+    this.motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   }
   resetPlush() {
     if (this.plush) {
@@ -258,6 +260,21 @@ export class Effects {
       : { clash: detail?.duration ?? 0.48, fetch: 0.39, block: 0.2, parry: 0.34, jump: 0.24, land: 0.23, dash: 0.21, pop: 0.14, evade: 0.23, heal: 0.36 }[type];
     if (!life) return;
     if (this.bursts.length >= 32) this.bursts.shift();
+    if (hit) {
+      for (const b of this.bursts) {
+        if (b.type === 'element' && b.p === p && b.detail.name === 'freeze' && !b.release) {
+          b.stun = b.t;
+          b.life = b.t + .29;
+        }
+      }
+      if (elemental(detail.name)) {
+        // Preserve the struck fighter, even if the caster cancels into a new
+        // move. Armor can absorb the stun but still earns a short impact.
+        const linger = detail.name === 'lightning' ? .12 : .29;
+        this.bursts.push({ type: 'element', p, t: 0, life: p.stun + linger, stun: p.stun, detail });
+        return;
+      }
+    }
     const d = hit ? -(detail.dir ?? detail.by.dir) : type === 'dash' ? Math.sign(p.vx) : p.dir;
     const c = hit ? detail.by.pet.color : p.pet.color;
     const y = p.y + (type === 'pop' ? (startsLow(p.move?.name) ? 0.42 : 1.17) : 0);
@@ -266,6 +283,7 @@ export class Effects {
       this.bursts.push({ type: 'dazed', p, c, life: p.stun, t: 0 });
   }
   burst(b, rigs) {
+    if (b.type === 'element') return drawElementHit(this, b, rigs?.[b.p.side]);
     if (b.type === 'clash') return drawClash(this, b, rigs);
     if (b.type === 'fetch') return drawFetch(this, b);
     const { p, type, d, c, detail } = b;
@@ -906,6 +924,7 @@ export class Effects {
       }
     }
     if (!m) return;
+    if (elemental(m.name)) return drawElementCast(this, p, other, moves[p.id].lowSpecial);
     const art = artByName.get(m.name);
     if (art) return drawArt(this, p, other, art);
     if (isToy(m.name) || m.name === 'yap' || m.name === 'stampede') return;
@@ -982,10 +1001,16 @@ export class Effects {
       }
       for (let i = this.bursts.length - 1; i >= 0; i--) {
         const event = this.bursts[i];
+        // In a half-speed demo the wall clock runs twice as fast as stun.
+        // Advance ice, fire and lightning only when combat advances.
+        if (event.type === 'element') {
+          event.start ??= match.time - event.p.hitAgo;
+          event.t = match.time - event.start;
+        }
         if (event.t >= event.life) this.bursts.splice(i, 1);
         else {
           this.burst(event, rigs);
-          event.t += dt;
+          if (event.type !== 'element') event.t += dt;
         }
       }
     } else this.barkleigh?.clear();

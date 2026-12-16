@@ -35,6 +35,7 @@ const menuKeys = {
   KeyQ: 'stagePrev',
   KeyE: 'stageNext',
 };
+const trainingKeys = { KeyQ: 'prevLesson', KeyE: 'nextLesson', KeyT: 'demo', KeyR: 'reset' };
 
 export const layouts = {
   keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc', 'O'],
@@ -95,14 +96,18 @@ function readPad(pad, previous) {
     if (button?.pressed || button?.value > threshold) buttons.add(i);
   }
   // Separate press and release thresholds avoid repeated inputs near the dead zone.
-  const stick = (direction, amount) => {
-    if (amount > (previous?.buttons.has(direction) ? 0.33 : 0.55)) buttons.add(direction);
+  const stick = (direction, amount, threshold = 0.55) => {
+    if (amount > (previous?.buttons.has(direction) ? 0.33 : threshold)) buttons.add(direction);
   };
-  const [x, y] = pad.axes ?? [];
+  const [x, y, rightX] = pad.axes ?? [];
   stick('left', -x);
   stick('right', x);
   stick('up', -y);
   stick('down', y);
+  // Require a deliberate tilt to avoid switching lessons on a stick click.
+  // Track it even on menus so reset() can block a held tilt until release.
+  stick('prevLesson', -rightX, 0.8);
+  stick('nextLesson', rightX, 0.8);
   // Browsers can first expose a pad while the player is pressing a button to connect it.
   const blocked = previous?.blocked ?? new Set(buttons);
   for (const button of blocked) if (!buttons.has(button)) blocked.delete(button);
@@ -219,8 +224,7 @@ export class Inputs {
 
   #key(code) {
     if (this.menu) return [0, menuKeys[code]];
-    if (this.training && (code === 'KeyT' || code === 'KeyR'))
-      return [0, code === 'KeyT' ? 'demo' : 'reset'];
+    if (this.training && trainingKeys[code]) return [0, trainingKeys[code]];
     if (code === 'KeyN') return [0, 'music'];
     const side = this.#assignment?.indexOf('keyboard') ?? 0;
     if (code === 'Escape' || code === 'KeyC' || code === 'KeyH')
@@ -351,6 +355,7 @@ export class Inputs {
       }
       for (const button of pad.buttons) {
         if (pad.blocked.has(button)) continue;
+        if ((button === 'prevLesson' || button === 'nextLesson') && layout !== trainingPad) continue;
         const action = typeof button === 'string' ? button : layout[button];
         if (action) active[side].add(action);
       }

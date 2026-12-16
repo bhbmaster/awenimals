@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, STEP, MAX_HP, moveData } from '../src/combat.js';
+import { toHP } from '../src/health.js';
 
 const hold = { guard: true, modifier: true };
 const windup = Math.round(0.25 / STEP);
@@ -30,21 +31,21 @@ test('only the trailing side can trigger Second Wind, even in a shared mirror ma
     const { match, tick, events } = round();
     const low = match.players[side];
     const leader = match.players[1 - side];
-    // A quarter of 225 HP is 56.25, so 56 HP and a 57 HP gap qualify.
-    low.hp = 57;
+    // Test both cutoffs one HP outside the window before meeting both exactly.
+    low.hp = 251;
     leader.hp = MAX_HP;
     tick(windup, hold, hold);
-    low.hp = 56;
-    leader.hp = 112;
+    low.hp = 250;
+    leader.hp = 499;
     tick(windup, hold, hold);
     leader.hp++;
     tick(windup - 1, hold, hold);
     assert.equal(events('rally').length, 0);
     tick(1, hold, hold);
-    assert.deepEqual(events('rally'), [{ type: 'rally', side, amount: 18 }]);
-    assert.equal(low.hp, 74);
+    assert.deepEqual(events('rally'), [{ type: 'rally', side, amount: 80 }]);
+    assert.equal(low.hp, 330);
     assert.equal(low.rallyTime, 4);
-    assert.equal(leader.hp, 113);
+    assert.equal(leader.hp, 500);
     assert.equal(leader.rallyTime, 0);
     assert.equal(leader.rallyUsed, false);
   }
@@ -62,10 +63,10 @@ test('a jump interrupts the hold and the full windup is required after landing',
   tick(windup - 1, hold);
   assert.equal(events('rally').length, 0);
   tick(1, hold);
-  assert.equal(a.hp, 48);
+  assert.equal(a.hp, 110);
   tick(duration + windup, hold);
   assert.equal(events('rally').length, 1);
-  assert.equal(a.hp, 48);
+  assert.equal(a.hp, 110);
   assert.equal(a.rallyTime, 0);
 });
 
@@ -122,7 +123,7 @@ test('an actual heavy strike uses the stronger of Second Wind and a golden fish 
     match.cmd('heavy');
     tick(40);
     assert.equal(events('hit').length, 1);
-    assert.equal(MAX_HP - b.hp, Math.round(moveData.heavy[3] * a.pet.power * boost));
+    assert.equal(MAX_HP - b.hp, toHP(Math.round(moveData.heavy[3] * a.pet.power * boost)));
   }
 });
 
@@ -164,6 +165,6 @@ test('a CPU has to guard for the same full charge time to recover', () => {
     assert.equal(cpu.hp, 25);
   }
   match.step();
-  assert.equal(cpu.hp, 43);
+  assert.equal(cpu.hp, 105);
   assert.equal(cpu.rallyTime, 4);
 });

@@ -136,7 +136,7 @@ for (const [index, pet] of pets.entries()) {
     assert.ok(metadata, 'Export the timings custom property on Rig');
     const timings = JSON.parse(metadata);
     const end = animationLength(model);
-    const required = new Set([...common, pet.kind, ...Object.values(moves[index]).map((m) => m.name)]);
+    const required = new Set([...common, pet.kind, ...Object.values(moves[index]).map((m) => m.clip ?? m.name)]);
     required.add(arsenal[index].range.pose);
     for (const art of Object.values(arts[index])) required.add(art.clip);
     if (pet.kind === 'nova') required.add('honk').add('loud');

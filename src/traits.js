@@ -1,3 +1,5 @@
+import { HUG_HEAL } from './health.js';
+
 // Match owns hit detection, health and input. These hooks run on the same
 // simulation clock, with temporary effects stored on the individual fighter.
 // In a mirror match both fighters share a pet profile. Each fighter (p)
@@ -160,7 +162,7 @@ function chestEcho(event, p, rival, { name, m }) {
 
 function comfortHug(event, p, rival, { name }) {
   if (event !== 'hit' || name !== 'plush' || p.hp <= 0 || p.hp >= p.maxHp) return;
-  const recover = Math.min(6, p.maxHp - p.hp);
+  const recover = Math.min(HUG_HEAL, p.maxHp - p.hp);
   p.hp += recover;
   activate(p, 0.8, 'Comfort Hug +' + recover);
 }

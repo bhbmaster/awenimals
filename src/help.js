@@ -1,6 +1,7 @@
 import { FETCH_DAMAGE, FETCH_SPEED, MAX_HP, PARRY_WINDOW, ROUND_SECONDS } from './combat.js';
 import { RALLY_HEAL, RALLY_HOLD, RALLY_POWER, RALLY_SECONDS } from './comeback.js';
 import { HEAL, POWER, POWER_SECONDS } from './food.js';
+import { CHIP_DAMAGE } from './health.js';
 import { kinds, modeNames } from './modes.js';
 import { modeIcon } from './setup.js';
 import { layouts } from './inputs.js';
@@ -46,19 +47,29 @@ function trainingGuide(id, keys) {
   const button = (label, shortcut) => keys === layouts.touch
     ? `<b>${label}</b>` : `<b>${label}</b> <kbd>${shortcut}</kbd>`;
   const combo = pets[id].combo?.name ?? 'your combo';
+  // The right stick changes drills. Clicking it resets the current one.
+  const browse = keys === layouts.touch ? 'Tap the arrows'
+    : keys === layouts.Xbox || keys === layouts.PlayStation ? 'Flick the right stick left or right'
+    : 'Press <kbd>Q</kbd> or <kbd>E</kbd>';
   return `<section><strong>Training</strong>
       <p>Practice as ${pets[id].name} against a P2 dummy. Your meter stays full. There’s no clock, no knockout and no food.</p></section>
-    <section><strong>Try ${combo}</strong>
-      <p>Choose ${button('Demo', demo)} to watch at half speed. Let it finish or choose <b>Stop</b> to start your turn.</p>
-      <p>Follow the highlighted steps. <b>Landed</b> tracks your progress. <b>Held</b> shows the buttons down now and <b>Inputs</b> shows up to six recent actions. Use ${button('Reset', reset)} to bring both pets back together.</p></section>`;
+    <section><strong>Choose a drill</strong>
+      <p>Start with <b>${combo}</b> or try other combos, individual moves and eight directional attacks. ${browse} to switch drills. Tap the title or open <b>Pause → Choose drill</b> for the list.</p>
+      <p><b>Auto</b> advances when you land the full sequence. Switch to <b>Repeat</b> to stay on this drill.</p></section>
+    <section><strong>Try it yourself</strong>
+      <p>Choose ${button('Demo', demo)} to watch at half speed. Let it finish or choose <b>Stop</b> to practice the same drill.</p>
+      <p><b>Landed</b> tracks each step. <b>Held</b> shows buttons down now and <b>Inputs</b> shows up to six recent actions. Use ${button('Reset', reset)} to bring both pets back together.</p></section>`;
 }
 
 export function basics(id, keys, mode) {
   const [, , down, guard, enhance, light, heavy, , special, , range] = keys;
+  // A pet can have a crouching special without a separate crouching skill.
+  const low = moves[id].lowSpecial;
   const attacks = `<section><strong>Up close &amp; at range</strong>
       <p>Tap <kbd>${light}</kbd> three times. Uppercut with <kbd>${down}</kbd> + <kbd>${heavy}</kbd>. Step back and fire <b>${arsenal[id].range.label}</b> with <kbd>${range}</kbd> for ${arsenal[id].range.cost} meter.</p></section>
     <section><strong>Spend your meter</strong>
-      <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p></section>`;
+      <p>${mode === 'training' ? '' : 'Each segment holds 25. Land free attacks or block to refill faster. '}At 100, use <kbd>${enhance}</kbd> + <kbd>${special}</kbd> for <b>${moves[id].ultimate.label}</b>.</p>
+      ${low ? `<p>On the ground, hold <kbd>${down}</kbd> and tap <kbd>${special}</kbd> for <b>${low.label}</b> (${low.cost} meter). ${low.hint}</p>` : ''}</section>`;
   if (mode === 'training') return `<div class="rulebook">${trainingGuide(id, keys)}${attacks}</div>`;
   return `<div class="rulebook">
     <div class="score-example" aria-label="Round start">
@@ -70,7 +81,7 @@ export function basics(id, keys, mode) {
       <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds for ${pets[id].name}’s cuddle finisher.</p></section>
     ${attacks}
     <section><strong>Defense</strong>
-      <p>Hold <kbd>${guard}</kbd> to block. Guard just before impact to parry. Duck under high strikes, time a duck to evade a mid, or jump over a sweep.</p></section>
+      <p>Hold <kbd>${guard}</kbd> to block. A blocked special that costs meter can still chip away ${CHIP_DAMAGE} HP per hit, down to 1 HP. Guard just before impact to parry. Duck under high strikes, time a duck to evade a mid, or jump over a sweep.</p></section>
     <section><strong>Play Fetch</strong>
       <p>Tap <kbd>${guard}</kbd> just before a projectile hits. Guard in the last ${Math.round(PARRY_WINDOW * 1000)} ms to return it ${boost(FETCH_SPEED)}% faster with +${FETCH_DAMAGE} base damage. A second parry absorbs it.</p></section>
     <section><strong>Beam clashes</strong>
@@ -88,7 +99,7 @@ export function basics(id, keys, mode) {
 
 const modeTips = {
   solo: 'Take on the CPU at Easy, Normal or Hard. Next rival keeps your pet and changes the opponent and arena.',
-  training: 'Practice against a dummy with unlimited meter. Watch your pet’s combo at half speed with Demo, then try it yourself.',
+  training: 'Practice combos and moves against a dummy with unlimited meter. Pick a drill and choose Demo to watch at half speed.',
   local: 'Play a friend on one screen. Share a keyboard, pair two controllers or use one of each.',
   watch: 'Watch two CPUs fight. The next match starts after five seconds. Move over the result buttons or press an arrow to stop the countdown.',
   tower: 'Climb six floors to face Micky at Spring. Lose a battle and you can retry that floor without losing progress.',
@@ -105,7 +116,8 @@ export function modeGuide(current) {
       <p>Scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. Each outdoor battle gets one forecast for all rounds. Rematches draw again unless your link sets the weather.</p>
       <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>
     <section><strong>Transitions</strong>
-      <p>Next rival and tournament advances pick a random exit. Screensaver cycles through all seven in order. Watch for the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
+      <p>Next rival and tournament advances pick a random exit. Screensaver cycles through ten exits in order. First come the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
+      <p><b>Dust</b> scatters both pets on the breeze. <b>Black Hole</b> stretches the whole arena into glowing ribbons. <b>Hole</b> shrinks the scene to a pinpoint against black.</p>
       <p>The clock waits for both pets to land. Rematch and Retry floor skip the transition.</p></section>
   </div>`;
 }

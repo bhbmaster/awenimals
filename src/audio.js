@@ -138,6 +138,47 @@ const transitions = {
     }
     n(0.76, 'sine', [350, 746, 1635], 0.95, 0.083, 0.42);
   },
+  dust(n) {
+    // The breeze catches the left pet first. Offset the little glass grains
+    // from one another so they scatter instead of ticking like a metronome.
+    n(0.17, 'noise', [540, 2460, 5680, 3120], 2.78, 0.14, 1.04, -0.52);
+    n(0.35, 'noise', [890, 3570, 7370, 1820], 2.61, 0.15, 1.12, 0.49);
+    const glints = [81, 88, 84, 93, 89, 96, 91, 100, 96, 101];
+    for (const [i, note] of glints.entries()) {
+      const u = 0.206 + i * 0.068 + 0.021 * Math.sin(i * 5.1);
+      const pan = -0.66 + i * 0.153;
+      n(u, 'glass', hz(note), 0.63, 0.044 - i * 0.003, 0.043, pan);
+      n(u + 0.012, 'noise', [7520, 2300], 0.109, 0.078 - i * 0.005, 0.006, pan);
+    }
+  },
+  blackhole(n) {
+    // Faster orbits pull the two sides of the mix inward. Keep the upper
+    // harmonics of the drone audible on speakers that can't play deep bass.
+    n(0.045, 'bass', [73, 55, 49, 55, 73], 3.48, 0.155, 1.76);
+    n(0.11, 'pulse', [110, 146, 220, 294, 440], 3.21, 0.071, 2.24);
+    for (let i = 0; i < 8; i++) {
+      const orbit = i / 7;
+      const u = 0.12 + 0.63 * (1 - (1 - orbit) ** 1.52);
+      const pan = (i % 2 ? 1 : -1) * (0.77 - 0.57 * orbit);
+      const f = 146 * 2 ** (2 * orbit);
+      const length = 0.96 - 0.51 * orbit;
+      n(u, 'noise', [360, f * 6, 220], length, 0.154, length * 0.42, pan);
+      n(u, 'sine', [f * 0.72, f, f * 0.53], length, 0.053, length * 0.41, pan);
+    }
+    n(0.72, 'noise', [4960, 860, 91], 0.64, 0.22, 0.48);
+    n(0.85, 'bass', [193, 56, 34], 0.29, 0.211, 0.009);
+  },
+  hole(n) {
+    // The stereo width shrinks with the picture. Two pitches converge
+    // on a single point just before the final centered pop.
+    for (const side of [-1, 1]) {
+      n(0.075, 'keys', [294 + 73 * side, 392 + 49 * side, 587, 1175], 3.4, 0.059, 1.33, side * 0.63);
+      n(0.324, 'noise', [630, 1750, 5270], 2.36, 0.106, 1.5, side * 0.31);
+    }
+    n(0.61, 'sine', [587, 784, 1175, 2349], 1.2, 0.052, 0.82);
+    n(0.885, 'mallet', [1203, 315, 169], 0.158, 0.139, 0.003);
+    n(0.885, 'noise', [8540, 780], 0.061, 0.117, 0.004);
+  },
   drop(n) {
     // Offset the landings to match the two rigs, including the little rebound.
     for (const [land, pan, f] of [
@@ -671,6 +712,11 @@ export class Soundtrack {
     const sources = new Set();
     this.transition = { bus, sources };
     const duration = kind === 'drop' ? 1.45 : 4.4;
+    // Let both collapses land in silence. The next battle starts a fresh
+    // score bus, so this fade only affects the departing victory music.
+    if (this.mode === 'win' && this.music && (kind === 'blackhole' || kind === 'hole')) {
+      this.music.gain.setTargetAtTime(0, t + 0.49 * duration, 0.19);
+    }
     transitions[kind]((u, ...args) => {
       const source = this._note(bus, t + u * duration, ...args);
       sources.add(source);
@@ -815,7 +861,7 @@ export class Soundtrack {
       this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
-  play(id, variant = 0, owner = variant, move) {
+  play(id, variant = 0, owner = variant, move, windupScale = 1) {
     if (!this.ctx || this.muted) return;
     // A blocked clock stays at zero. Don't replay a backlog of hits on the first tap.
     if (this.gesture && !globalThis.navigator?.userActivation?.isActive) return;
@@ -1166,6 +1212,21 @@ export class Soundtrack {
           this._voice(t + delay, 'emmy', 1.08 + delay, 0.34 - delay, 0.142);
         }
         break;
+      case 'lightning': {
+        // In half-speed demos, stretch the elemental charge to match the
+        // animation. Keep the burst itself crisp at its original pitch.
+        const hit = moves[variant].lowSpecial.stats[0] * windupScale;
+        this._voice(t, pet, 1.27, 0.39, hit);
+        n(0, 'pulse', [170, 380, 1470], hit, 0.062, hit * 0.77);
+        n(hit, 'noise', [8830, 1140, 252], 0.28, 0.247, 0.003);
+        n(hit, 'bass', [174, 89, 42], 0.376, 0.164);
+        for (const [i, delay] of [0.008, 0.032, 0.107, 0.123, 0.226].entries()) {
+          const pan = i % 2 ? 0.38 : -0.38;
+          n(hit + delay, 'noise', [8340, 1060], 0.063, 0.18 - i * 0.022, 0.002, pan);
+          n(hit + delay, 'pulse', [1730 + i * 105, 91], 0.056, 0.061 - i * 0.008, 0.002, pan);
+        }
+        break;
+      }
       case 'tilt':
         n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
         this._voice(t, 'bender', 1.21, 0.36, 0.27);
@@ -1249,6 +1310,21 @@ export class Soundtrack {
         n(0.366, 'bass', [138, 72, 44], 0.36, 0.151);
         for (let i = 0; i < 5; i++) n(0.38 + i * 0.044, 'sine', [314 + i * 87, 1240], 0.079, 0.054);
         break;
+      case 'freeze': {
+        const hit = moves[variant].lowSpecial.stats[0] * windupScale;
+        this._voice(t, pet, 1.18, 0.31, hit);
+        n(0, 'noise', [620, 6380], hit, 0.13, hit * 0.72);
+        n(hit, 'mallet', [1046, 460, 191], 0.157, 0.145);
+        // Start with a single crack, then spread the crystal fragments
+        // across the stereo field in a descending, slightly detuned chord.
+        n(hit, 'noise', [8200, 1890], 0.168, 0.196);
+        for (const [i, note] of [100, 105, 93, 101, 96, 89, 86].entries()) {
+          const f = hz(note);
+          const pan = (i % 2 ? -1 : 1) * (0.12 + 0.057 * i);
+          n(hit + 0.013 * i ** 1.6, 'glass', [f, f * 0.98], 0.33, 0.067 - 0.006 * i, 0.004, pan);
+        }
+        break;
+      }
       case 'flap':
         n(0, 'noise', [725, 3190, 540], 0.214, 0.152, 0.06);
         this._voice(t, 'pesto', 1.24, 0.37, 0.24);
@@ -1355,6 +1431,18 @@ export class Soundtrack {
           n(hit + 0.042, 'mallet', [704 - 63 * i, 295], 0.095, 0.081, 0.007, pan);
         }
         n(0.664, 'sine', [913, 1480, 910], 0.246, 0.067, 0.042, 0.56);
+        break;
+      }
+      case 'fire': {
+        const hit = moves[variant].lowSpecial.stats[0] * windupScale;
+        this._voice(t, pet, 1.09, 0.39, hit);
+        // One scratch ignites the low roar. Little ember pops continue
+        // behind it, keeping the burst distinct from an ordinary impact.
+        n(0, 'noise', [320, 2100, 5300], hit, 0.153, hit * 0.64);
+        n(hit, 'bass', [153, 62, 42], 0.325, 0.153);
+        n(hit, 'noise', [470, 1880, 630, 192], 0.57, 0.255, 0.063);
+        for (const [i, delay] of [0.025, 0.097, 0.139, 0.237, 0.356].entries())
+          n(hit + delay, 'noise', [5500, 573], 0.108, 0.164 - i * 0.017, 0.003, i * 0.17 - 0.34);
         break;
       }
       case 'scrabble': {

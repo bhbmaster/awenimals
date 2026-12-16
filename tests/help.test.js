@@ -26,7 +26,7 @@ test('Basics shows the selected pet’s real attacks on every input layout', () 
 test('round rules, snacks and Second Wind reflect the game settings', () => {
   const html = basics(0, layouts.keyboard);
   for (const text of [MAX_HP + ' HP', ROUND_SECONDS + 's', HEAL + ' HP', POWER_SECONDS + 's',
-    'First to two', 'Apple', 'Golden fish', '56 HP', '57 HP', '18 HP', '0.25s'])
+    'First to two', 'Apple', 'Golden fish', '250 HP or less', '250 HP behind', '80 HP', '0.25s'])
     assert.ok(html.includes(text), text);
   assert.match(secondWind(layouts.touch), /Second Wind/);
   assert.match(secondWind(layouts.keyboard2), /Enter.*R Shift/);
@@ -55,6 +55,7 @@ test('Play Fetch uses the guard button and beam clashes identify compatible atta
   for (const keys of Object.values(layouts)) {
     const html = basics(0, keys);
     assert.ok(html.includes(`Tap <kbd>${keys[3]}</kbd> just before a projectile`));
+    assert.ok(html.includes('+9 base damage'));
     assert.ok(html.includes(CLASH_WINDOW + 's'));
     assert.match(html, /Play Fetch.*second parry absorbs.*Beam clashes.*Echo Honk.*Hakai.*Honk \(hold\)/s);
   }
@@ -71,7 +72,7 @@ test('Modes marks only the active mode and explains the exits and rematch', () =
     for (const name of Object.values(modeNames)) assert.ok(html.includes(name));
     assert.equal(html.match(/<small>Selected<\/small>/g).length, 1);
     assert.ok(html.includes(modeNames[mode] + '</strong><small>Selected'));
-    for (const exit of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'])
+    for (const exit of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel', 'Dust', 'Black Hole', '<b>Hole</b>'])
       assert.ok(html.includes(exit));
     assert.match(html, /Rematch and Retry floor skip/);
     assert.match(html, /Training.*dummy.*Demo/s);

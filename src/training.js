@@ -1,13 +1,14 @@
 import { Match, STEP, moveHits } from './combat.js';
 import { moves } from './moves.js';
+import { lessonsFor } from './lessons.js';
 
 const practice = { cpu: [false, false], food: false };
 const enhanced = { skill: 'tech', special: 'ultimate', light: 'flurry', heavy: 'breaker', range: 'powerRange' };
+const crouching = { light: 'sweep', heavy: 'upper', skill: 'lowSkill', special: 'lowSpecial' };
 
-// Track what actually came out of the input buffer. For example, Kitty Cat
-// automatically launches with a standing heavy in the middle of Dance Break.
-function actionKey(p, { action, modifier, down, facing }) {
-  if (action.startsWith('motion:') && facing < 0) return action + ':left';
+// Track what actually came out of the input buffer. Kitty Cat can launch
+// with a standing heavy in the middle of Dance Break, for example.
+function actionKey(p, { action, modifier, down }) {
   if (modifier) return enhanced[action] ?? action;
   if (down && p.move) {
     const kit = moves[p.id];
@@ -18,27 +19,65 @@ function actionKey(p, { action, modifier, down, facing }) {
   return action;
 }
 
-// Two spaced taps can both be jabs. Verify the cross and jump chase too.
 function follows(keys, index, key, move) {
   if (keys[index] !== key) return false;
-  if (key !== 'light') return true;
   const previous = keys[index - 1];
-  return move?.name === (previous === 'up' ? 'air' : previous === 'light' ? 'cross' : 'jab');
+  if (previous === 'up' && key === 'heavy') return move?.name === 'dive';
+  if (key !== 'light') return true;
+  // Three spaced jabs aren't the jab, cross and slap of a three-hit chain.
+  const expected = previous === 'up' ? 'air' : previous !== 'light' ? 'jab'
+    : keys[index - 2] === 'light' ? 'slap' : 'cross';
+  return move?.name === expected;
+}
+
+// These are distances from center, in arena units. Leave space to watch a
+// projectile fly, and room to tap away from the dummy before a back motion.
+function spacing(lesson) {
+  if (['range', 'beam', 'dfj', 'bdfo'].includes(lesson.id)) return 1.65;
+  if (['dbj', 'dbk'].includes(lesson.id)) return .513;
+  return .65;
 }
 
 export class TrainingMatch extends Match {
-  constructor(p1, p2, level, emit) {
+  #autoAdvance = true;
+
+  constructor(p1, p2, level, emit, drill) {
     super(p1, p2, level, emit, practice);
-    this.lesson = this.players[0].pet.combo;
+    this.lessons = lessonsFor(p1);
+    this.lessonIndex = Math.max(0, this.lessons.findIndex(l => l.id === drill?.toLowerCase()));
+    this.completed = new Set();
     this.begin();
+  }
+
+  get autoAdvance() {
+    return this.#autoAdvance;
+  }
+
+  set autoAdvance(enabled) {
+    this.#autoAdvance = enabled;
+    // The player can choose Repeat in the pause menu between physics ticks.
+    if (!enabled) this.advanceAt = Infinity;
+  }
+
+  get lesson() {
+    return this.lessons[this.lessonIndex];
+  }
+
+  selectLesson(index) {
+    const n = this.lessons.length;
+    this.lessonIndex = ((index % n) + n) % n;
+    this.reset();
   }
 
   begin() {
     this.deadline = this.remaining = Infinity;
-    this.players[0].x = -0.65;
-    this.players[1].x = 0.65;
+    this.advanceAt = Infinity;
+    const offset = spacing(this.lesson);
+    this.players[0].x = -offset;
+    this.players[1].x = offset;
     this.progress = 0;
     this.pending = null;
+    this.singleMoves = new WeakMap();
     this.recent = [];
     this.playing = false;
   }
@@ -48,7 +87,7 @@ export class TrainingMatch extends Match {
   }
 
   reset() {
-    // Preserve the match reference held by the renderer. Clear projectiles,
+    // Preserve the match, drill selection and completion marks. Clear shots,
     // queues, traits and cooldowns together, exactly as a fresh round would.
     const [p, b] = this.players;
     Object.assign(this, new Match(p.id, b.id, this.level, this.emit, practice));
@@ -59,11 +98,11 @@ export class TrainingMatch extends Match {
     this.reset();
     this.playing = true;
     this.halfTick = false;
-    this.players[0].route = this.lesson.keys.slice();
+    this.demoIndex = 0;
   }
 
   cmd(action, side = 0, modifier, down) {
-    if (side !== 0 || (this.playing && !this.sending)) return;
+    if (side !== 0 || this.playing) return;
     const p = this.players[0];
     const index = p.queue.length;
     super.cmd(action, side, modifier, down);
@@ -71,33 +110,65 @@ export class TrainingMatch extends Match {
     if (p.queue[index] && action.startsWith('motion:')) p.queue[index].facing = p.dir;
   }
 
+  start(p, name) {
+    super.start(p, name);
+    // Winstony chooses which honk to play on release, after the original
+    // button press. Bind the lesson to that specific attack when it exists.
+    if (p.side === 0 && (name === 'honk' || name === 'loud'))
+      this.record(p, name === 'loud' ? 'loud' : 'special');
+  }
+
   attack(p, input, axis) {
     const vy = p.vy;
     if (!super.attack(p, input, axis)) return false;
+    if (p.side || p.charge) return true;
     if (input.action === 'up' && p.vy === vy) return true; // exhausted air jump
     const key = actionKey(p, input);
-    this.recent.push(key === 'up' && input.modifier && p.flip ? 'flip' : key);
+    const history = key === 'up' && input.modifier && p.flip ? 'flip' : input.facing < 0 ? key + ':left' : key;
+    this.record(p, key, history);
+    // Observe needs a real incoming hit. Only this drill lets the dummy jab.
+    if (this.lesson.id === 'low-skill' && key === 'lowSkill' && moves[p.id].lowSkill.requiresCounter)
+      super.cmd('light', 1);
+    return true;
+  }
+
+  record(p, key, history = key) {
+    this.recent.push(history);
     if (this.recent.length > 6) this.recent.shift();
+    // Keep showing the first success until Auto advances, even if the
+    // buffer already contains the next attack. History stays live.
+    if (this.advanceAt !== Infinity) return;
     const { keys } = this.lesson;
     if (this.pending || !follows(keys, this.progress, key, p.move)) this.progress = 0;
     this.pending = null;
     if (follows(keys, this.progress, key, p.move)) {
       if (key === 'up') this.progress++;
-      else if (p.move) this.pending = { key, move: p.move, hits: 0 };
+      else if (p.move) {
+        const link = { key, move: p.move, hits: 0 };
+        // A cast can outlive recovery. Track independent attempts by their
+        // original animation, while combos still require consecutive inputs.
+        if (keys.length === 1) this.singleMoves.set(p.move, link);
+        else this.pending = link;
+      }
     }
-    return true;
+  }
+
+  get openingJump() {
+    return this.progress === 1 && this.lesson.keys[0] === 'up';
   }
 
   hit(p, b, move, shot) {
     if (!super.hit(p, b, move, shot)) return false;
-    // Resolve normal hit reactions first, then prevent a practice KO before
-    // Match.step checks for the end of the round.
     if (!b.hp) b.hp = b.maxHp;
-    const link = this.pending;
-    if (link && link.move === (move.source ?? move)) {
-      // The on-screen combo counter lingers after the link window closes.
-      // A fresh combo during that window must start from the first action.
-      if (p.combo === 1 && this.progress > 0) {
+    // Match also consumes evaded or countered attacks. Only count hits.
+    if (p.side || !move.landed || b.hitAgo !== 0 || this.advanceAt !== Infinity) return true;
+    const source = move.source ?? move;
+    const single = this.singleMoves.get(source);
+    const link = single ?? this.pending;
+    if (link?.move === source) {
+      // A jump can precede the very first contact. Later steps must link
+      // before the combo window expires, even while its counter is visible.
+      if (!single && p.combo === 1 && this.progress > 0 && !this.openingJump) {
         this.progress = 0;
         if (!follows(this.lesson.keys, 0, link.key, link.move)) {
           this.pending = null;
@@ -105,38 +176,55 @@ export class TrainingMatch extends Match {
         }
       }
       if (++link.hits === moveHits(move.name)) {
-        this.progress++;
+        this.progress = single ? 1 : this.progress + 1;
         this.pending = null;
+        if (this.success && !this.playing) {
+          this.completed.add(this.lesson.id);
+          // Leave the final hit readable. Pausing freezes simulation time,
+          // and Reset or a manual selection cancels the scheduled change.
+          if (this.autoAdvance) this.advanceAt = this.time + 1.6;
+        }
       }
     }
     return true;
   }
 
+  demoInput(p) {
+    const { keys } = this.lesson;
+    const key = keys[this.demoIndex];
+    // Let a standalone jump rise before the next strike, so the player
+    // can see the arc. Launch combos need the tighter normal cancel window.
+    if (key && this.demoIndex === this.progress && !(this.openingJump && p.y < .56)) {
+      const mod = Object.keys(enhanced).find(k => enhanced[k] === key);
+      const low = Object.keys(crouching).find(k => crouching[k] === key);
+      const action = mod || low || (key === 'loud' ? 'special' : key);
+      super.cmd(action, 0, !!mod, !!low);
+      if (key === 'up' && this.demoIndex > 0) p.want = p.dir;
+      this.demoIndex++;
+    }
+    return { axis: this.success ? 0 : p.want, special: keys[0] === 'loud' };
+  }
+
   step(input = {}, dt = STEP) {
     const [p, b] = this.players;
     if (this.playing) {
-      // Keep the same fixed-step physics and buffer windows as a real fight.
-      // The demo advances every other tick so quick links are easier to read.
+      // The demo advances every other tick using real buffer and hit windows.
       this.halfTick = !this.halfTick;
       if (!this.halfTick) return;
-      if (p.route && this.progress === this.lesson.keys.length - p.route.length) {
-        this.sending = true;
-        this.nextLink(p);
-        this.sending = false;
-      }
-      input = { axis: this.success ? 0 : p.want };
+      input = this.demoInput(p);
     }
     super.step(input, dt);
     p.meter = b.meter = 100;
     if (!p.combo) {
       b.hp = b.maxHp;
-      if (!this.success && this.progress) {
+      const jumping = this.openingJump && (p.y > 0 || p.vy > 0 || this.pending?.move === p.move);
+      if (!this.success && this.progress && !jumping) {
         this.progress = 0;
         this.pending = null;
       }
     }
-    // Show the last hit before handing control back at starting distance.
-    // A missing link in a future route must never leave the player locked out.
+    // A failed future route must never leave the user locked into a demo.
     if (this.playing && ((this.success && !p.combo) || this.time > 4)) this.reset();
+    if (this.time >= this.advanceAt) this.selectLesson(this.lessonIndex + 1);
   }
 }

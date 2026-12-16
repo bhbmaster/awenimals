@@ -1,5 +1,7 @@
+import { toHP } from './health.js';
+
 export const RALLY_HOLD = 0.25;
-export const RALLY_HEAL = 18;
+export const RALLY_HEAL = toHP(18);
 export const RALLY_SECONDS = 4;
 export const RALLY_POWER = 1.15;
 

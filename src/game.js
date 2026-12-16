@@ -4,7 +4,7 @@ import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
 import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
-import { Battle, exitSequence, modeNames, screensaver, tournament } from './modes.js';
+import { Battle, exits, exitSequence, modeNames, screensaver, tournament } from './modes.js';
 import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
 import { basics, modeGuide, secondWind } from './help.js';
@@ -15,7 +15,7 @@ import { canRally, RALLY_HOLD } from './comeback.js';
 import { preventPlayZoom, screenMode, viewport, watchViewport, sidewaysCSS } from './mobile.js';
 import { Match, STEP } from './combat.js';
 import { TrainingMatch } from './training.js';
-import { trainingUI } from './training-ui.js';
+import { drillPicker, trainingUI } from './training-ui.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
 import { Soundtrack } from './audio.js';
@@ -65,6 +65,10 @@ const roundBreak = 1.65;
 let between = 0;
 const motions = new Motions();
 let pendingLaunch = !!preset.mode;
+// A preview link spends its requested exit once, before the first bout.
+// Later matches continue the normal rotation, including after a roster visit.
+const preview = query.get('preview')?.toLowerCase();
+let previewExit = preset.mode === 'saver' && exits.includes(preview) ? preview : null;
 let rotation = null, bout = 0, nextExit, transition = null, pausedPhase;
 const saver = () => mode === 'saver';
 const activeRound = () =>
@@ -675,7 +679,7 @@ function controlList(id) {
     ${rows.map(row).join('')}
     </tbody></table>
     <div class="guide-tip">${training()
-      ? '<b>Demo / Reset</b> T / R on keyboard, left / right stick clicks on a controller, or tap the practice buttons.'
+      ? '<b>Drills</b> Tap the title to pick a move. Use Q / E or flick the right stick left / right to switch. T / R or left / right stick clicks start a demo or reset.'
       : '<b>Second Wind</b> ' + secondWind(layout())}</div>
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
@@ -845,8 +849,16 @@ function pause() {
   pauseMenu();
 }
 function pauseMenu() {
+  const sequenceLabel = () => 'After drill   ' + (match.autoAdvance ? 'Auto' : 'Repeat');
   const actions = [
     [disconnected() ? 'Reconnect controller' : 'Resume', resume],
+    ...(training() ? [
+      ['Choose drill', chooseDrill],
+      [sequenceLabel(), () => {
+        match.autoAdvance = !match.autoAdvance;
+        $('overlay').querySelector('.choices .active').textContent = sequenceLabel();
+      }],
+    ] : []),
     ...(mode === 'local'
       ? [
           ['P1 help', () => help(true, 0, 0)],
@@ -888,14 +900,52 @@ function resume() {
 // Demos use the same match as live practice. Clear any queued command,
 // held input or voice from the previous attempt before moving the pets.
 const practiceUI = trainingUI($('hud'), practice);
+let closeDrills;
+function chooseDrill() {
+  const paused = phase === 'paused';
+  if (!paused) {
+    pausedPhase = phase;
+    audio.setMode('pause');
+    motions.reset();
+  }
+  closeDrills = paused ? pauseMenu : resume;
+  const title = `<div class="setup-title"><h2>Choose drill</h2>
+    <small>${pets[player].name} · ${match.completed.size} / ${match.lessons.length} complete</small>
+    <button aria-label="Close">×</button></div>`;
+  dialog('drills', title, match.lessons.map((lesson, i) => [lesson.name, () => {
+    resume();
+    practice(i);
+  }]), match.lessonIndex);
+  const overlay = $('overlay');
+  const picker = overlay.querySelector('.panel');
+  picker.setAttribute('role', 'dialog');
+  picker.setAttribute('aria-label', 'Choose drill');
+  picker.querySelector('.setup-title button').onclick = closeDrills;
+  drillPicker(overlay, match, layout(0));
+  revealChoice();
+}
+function revealChoice() {
+  const button = $('overlay').querySelector('.choices .active');
+  button.focus({ preventScroll: true });
+  button.scrollIntoView({block: 'nearest'});
+}
+
 function practice(action) {
   if (!training() || phase !== 'play' || turnPhone) return;
   audio.unlock();
+  if (action === 'choose') return chooseDrill();
+  if (action === 'auto') {
+    match.autoAdvance = !match.autoAdvance;
+    return hud();
+  }
   audio.cancelChant(0);
   flash('', 0);
   controls.reset();
   motions.reset();
-  if (action === 'demo' && !match.playing) match.demo();
+  if (action === 'prevLesson') match.selectLesson(match.lessonIndex - 1);
+  else if (action === 'nextLesson') match.selectLesson(match.lessonIndex + 1);
+  else if (typeof action === 'number') match.selectLesson(action);
+  else if (action === 'demo' && !match.playing) match.demo();
   else match.reset();
   world.nextRound(match);
   hud();
@@ -930,7 +980,7 @@ function press(a, i = 0) {
     if (a === 'pause') return chooseDifficulty();
     if (a === 'confirm') launch();
   } else if (activeRound()) {
-    if (training() && (a === 'demo' || a === 'reset')) return practice(a);
+    if (training() && ['demo', 'reset', 'prevLesson', 'nextLesson'].includes(a)) return practice(a);
     if (a === 'pause' || a === 'help') {
       pause();
       if (a === 'help') help(true, helpTab, cpu(i) ? primary() : i);
@@ -953,6 +1003,22 @@ function press(a, i = 0) {
     if (a === 'left' || a === 'stagePrev') switchGuide(guideTab - 1);
     if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
     if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
+  } else if (phase === 'drills') {
+    if (a === 'confirm') return choosing[cursor][1]();
+    if (['pause', 'back', 'help'].includes(a)) return closeDrills();
+    // Keep the same row when moving between columns of unequal length.
+    const step = { left: -1, right: 1, stagePrev: -1, stageNext: 1 }[a];
+    if (step) {
+      const button = $('overlay').querySelector('.choices .active');
+      const group = button.parentElement;
+      const groups = [...group.parentElement.children];
+      const column = groups[(groups.indexOf(group) + step + groups.length) % groups.length];
+      const row = [...group.children].indexOf(button);
+      const destination = column.children[Math.min(row, column.children.length - 1)];
+      highlight(match.lessons.findIndex(l => l.id === destination.dataset.drill));
+    } else if (a === 'up' || a === 'down') highlight(cursor + (a === 'up' ? -1 : 1));
+    else return;
+    revealChoice();
   } else if (phase === 'arenas') {
     // Match the active grid, including a phone turned sideways by CSS.
     const grid = $('overlay').querySelector('.choices');
@@ -962,8 +1028,10 @@ function press(a, i = 0) {
     const step = { up: -cols, down: cols, left: -1, right: 1, stageNext: 1, stagePrev: -1 }[a];
     if (step) highlight(cursor + step);
   } else if (!['finish', 'loading'].includes(phase)) {
-    if (a === 'left' || a === 'up') highlight(cursor - 1);
-    if (a === 'right' || a === 'down') highlight(cursor + 1);
+    if (['left', 'right', 'up', 'down'].includes(a)) {
+      highlight(cursor + (a === 'left' || a === 'up' ? -1 : 1));
+      if (phase === 'paused') revealChoice();
+    }
     if (a === 'confirm') return choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
       if (phase === 'graphics') return closeGraphics();
@@ -1028,7 +1096,8 @@ function event(type, p, d) {
         : d === beam.name
           ? beam
           : Object.values(moves[p.id]).find((entry) => entry.name === d);
-    sound(d === shot.name ? 'range' : { honk: 'quiet', loud: 'loud' }[d] || d, p.id, p.side);
+    const cue = d === shot.name ? 'range' : { honk: 'quiet', loud: 'loud' }[d] || d;
+    audio.play(cue, p.id, p.side, custom, match.playing ? 2 : 1);
     flash(
       { honk: 'Whisper Honk', loud: 'Honk' }[d] || custom?.label || p.pet.move,
       d === beam.name ? beam.stats[1] : 0.65,
@@ -1158,7 +1227,7 @@ function markWins() {
   }
 }
 function newRound() {
-  if (training()) return new TrainingMatch(player, enemy, level, event);
+  if (training()) return new TrainingMatch(player, enemy, level, event, query.get('drill'));
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
   return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
 }
@@ -1265,12 +1334,17 @@ async function start(drop = false) {
     $('hud').hidden = false;
     $('menu').hidden = $('overlay').hidden = true;
     if (drop) {
+      $('hud').classList.remove('dark-exit');
       phase = 'drop';
       end = -1;
       opening = between = 0;
       previous = performance.now();
       sound('drop');
       pauseIfUnavailable();
+    } else if (previewExit) {
+      previewExit = null;
+      end = -1;
+      startExit();
     } else ready();
   } catch (err) {
     console.error(err);
@@ -1302,7 +1376,7 @@ function launchLink() {
 }
 function launch() {
   if (disconnected()) return settings();
-  nextExit = exitSequence(mode, query.get('exit'));
+  nextExit = exitSequence(mode, previewExit ?? query.get('exit'));
   rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
   bout = 0;
   if (!tower()) return start();
@@ -1451,9 +1525,11 @@ function advance(dt) {
     while (acc >= STEP && phase === 'play') {
       // Sample both seats at the same tick boundary during slow frames.
       const tick = now - (acc - STEP) * 1000;
+      const drill = training() && match.lesson;
       const demo = training() && match.playing;
       match.step(controls.state(0, tick), STEP, controls.state(1, tick));
-      if (demo && !match.playing) {
+      if ((demo && !match.playing) || (drill && drill !== match.lesson)) {
+        flash('', 0);
         controls.reset();
         motions.reset();
         world.nextRound(match);
@@ -1482,6 +1558,10 @@ function advance(dt) {
     else if (end >= 5.16) result();
   } else if (phase === 'exit' || phase === 'drop') {
     transition.u = Math.min(1, transition.u + dt / (phase === 'exit' ? 4.4 : 1.45));
+    // Let the last glint disappear into a completely black frame.
+    if (phase === 'exit' && transition.u > .84 && ['blackhole', 'hole'].includes(transition.kind)) {
+      $('hud').classList.add('dark-exit');
+    }
     if (transition.u >= 1) {
       if (phase === 'exit') return finishExit();
       ready();

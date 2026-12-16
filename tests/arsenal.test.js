@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, MAX_GAP, MAX_HP, STEP, moveData } from '../src/combat.js';
+import { CHIP_DAMAGE } from '../src/health.js';
 import { arsenal, beam } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 
@@ -79,7 +80,7 @@ for (const [i, pet] of pets.entries()) {
     guard.tick(1.8);
     assert.equal(guard.seen('block').length, 1);
     assert.equal(guard.seen('hit').length, 0);
-    assert.ok(guard.rival.hp >= MAX_HP - 2, 'only chip damage should get through');
+    assert.equal(guard.rival.hp, MAX_HP - CHIP_DAMAGE, 'only chip damage should get through');
 
     const avoid = duel(pet.id);
     avoid.match.cmd('range');
@@ -153,7 +154,7 @@ test('Squirrel Toss needs full meter and can be interrupted or blocked', () => {
   guarded.tick(1.5);
   assert.equal(guarded.seen('block').length, 1);
   assert.equal(guarded.seen('hit').length, 0);
-  assert.ok(guarded.rival.hp >= MAX_HP - 2);
+  assert.equal(guarded.rival.hp, MAX_HP - CHIP_DAMAGE);
 });
 
 test('Barkleigh’s enhanced special calls four ground hits that a double jump can clear', () => {
@@ -275,7 +276,9 @@ test('guard covers all four pulses of a distant beam without breaking the block'
   tick(2);
   assert.equal(seen('block').length, 4);
   assert.equal(seen('hit').length, 0);
-  assert.ok(rival.hp >= MAX_HP - 8);
+  // Each blocked pulse chips separately, even when one guard covers the beam.
+  assert.equal(CHIP_DAMAGE, 9);
+  assert.equal(rival.hp, MAX_HP - 4 * CHIP_DAMAGE);
   assert.equal(rival.y, 0);
 });
 

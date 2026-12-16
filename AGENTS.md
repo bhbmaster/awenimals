@@ -13,8 +13,8 @@ Awenimals is a browser fighting game built with plain JavaScript, Three.js and W
 ## Follow a button press
 
 1. [inputs.js](src/inputs.js) converts devices into two seats. [motions.js](src/motions.js) resolves directional sequences relative to the fighter's facing. Keep shared-keyboard and single-player maps separate.
-2. [game.js](src/game.js) dispatches the command and samples held inputs for each fixed step. [combat.js](src/combat.js) advances at 120 Hz. Timing values in the simulation are seconds. Keep damage, movement, parries and clash decisions here or in the rule modules it calls. Rendering speed should never decide a hit.
-3. [training.js](src/training.js) uses the same attack and hit logic. A lesson advances on contact. Test misses and interrupted strings as well as the happy path. [training-ui.js](src/training-ui.js) displays the controls for the active device.
+2. [game.js](src/game.js) dispatches the command and samples held inputs for each fixed step. [combat.js](src/combat.js) advances at 120 Hz. Timing values in the simulation are seconds. Keep damage, movement, parries and clash decisions here or in the rule modules it calls. Use [health.js](src/health.js) to convert power to HP after applying modifiers. Rendering speed should never decide a hit.
+3. [lessons.js](src/lessons.js) lists the drills for each fighter. Keep drill IDs stable for shared links. [training.js](src/training.js) uses the same attack and hit logic as a battle. Check that Auto advances only after the player lands the full sequence, while Repeat and Demo keep the selected drill. Test misses and interrupted strings as well as the happy path. [training-ui.js](src/training-ui.js) displays the controls for the active device.
 4. Match events feed [world.js](src/world.js), [fx.js](src/fx.js) and [audio.js](src/audio.js). Keep those consumers independent of combat randomness. Reuse graphics buffers, honor reduced motion, and dispose of scene resources on arena changes. Screensaver can run indefinitely.
 
 ## Know which files move together

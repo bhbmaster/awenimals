@@ -247,3 +247,75 @@ test('Punch carries the same plush from a walking pose into a two-handed cuddle'
   assert.equal(model.getObjectByName('Punch orangutan'), plush);
   assert.ok(Math.abs(plush.position.x) < 0.01 && plush.position.y > 0.49);
 });
+
+test('elemental windups need contact, then follow the struck pet through hit stop', () => {
+  const scene = new Scene(), fx = new Effects(scene);
+  const ids = ['bender', 'badger', 'pesto'].map(id => pets.findIndex(p => p.id === id));
+  const options = { cpu: [false, false], food: false };
+  for (const id of ids) for (const side of [0, 1]) for (const reduced of [false, true]) {
+    fx.motion = { matches: reduced };
+    const { name, stats } = moves[id].lowSpecial;
+    const game = new Match(id, id, 0, fx.onEvent.bind(fx), options);
+    const p = game.players[side], b = game.players[1 - side];
+    p.x = -p.dir;
+    b.x = p.dir;
+    p.meter = 100;
+    game.cmd('special', side, false, true);
+    while (game.time < stats[0] * .5) game.step();
+    fx.update(STEP, game);
+    assert.equal(p.move.name, name);
+    assert.ok(checkGeometry(scene, name + ' windup'));
+    assert.equal(fx.bursts.length, 0);
+    while (game.time < stats[0]) game.step();
+    const event = fx.bursts.find(burst => burst.type === 'element');
+    assert.equal(event?.p, b, name);
+    fx.update(STEP, game);
+    const peak = event.t;
+    game.step();
+    fx.update(STEP, game);
+    assert.ok(game.freeze > 0);
+    assert.equal(event.t, peak, 'a hit stop must hold the reaction pose');
+    assert.ok(checkGeometry(scene, name + ' impact'));
+    if (name === 'lightning') {
+      const { position } = fx.ink.mesh.geometry.attributes;
+      let highest = 0;
+      for (let j = 0; j < fx.ink.count / 7; j++) highest = Math.max(highest, position.getY(j));
+      assert.equal(highest > 4, !reduced, 'Reduce Motion skips the sky bolt');
+    }
+    let shattered = false;
+    for (let i = 0; i < 2 / STEP; i++) {
+      game.step();
+      if (i % 5) continue;
+      fx.update(5 * STEP, game);
+      checkGeometry(scene, name);
+      if (event.release && !b.stun && fx.ink.count) shattered = true;
+    }
+    if (name === 'freeze') assert.ok(shattered);
+    assert.equal(checkGeometry(scene, name + ' expiry'), false);
+    fx.clear();
+  }
+  fx.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('a guarded or out-of-range elemental strike leaves no effect on the defender', () => {
+  const scene = new Scene(), fx = new Effects(scene);
+  for (const pet of ['bender', 'badger', 'pesto']) for (const guard of [true, false]) {
+    const id = pets.findIndex(p => p.id === pet);
+    const game = new Match(id, id, 0, fx.onEvent.bind(fx), { cpu: [false, false], food: false });
+    const [p, b] = game.players;
+    p.x = guard ? -1 : -MAX_GAP / 2;
+    b.x = -p.x;
+    p.meter = 100;
+    game.cmd('special', 0, false, true);
+    for (let i = 0; i < 1 / STEP; i++) {
+      game.step({}, STEP, { guard });
+      if (i % 5) continue;
+      fx.update(5 * STEP, game);
+      assert.ok(!fx.bursts.some(burst => burst.type === 'element'));
+      checkGeometry(scene, pet);
+    }
+    fx.clear();
+  }
+  fx.dispose();
+});

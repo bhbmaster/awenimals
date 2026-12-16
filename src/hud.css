@@ -136,6 +136,21 @@
   grid-column: 1 / -1;
   height: 84%;
 }
+/* Use the meter's value so the visible HP and spoken value stay in sync. */
+#bars .gauge::after {
+  content: attr(aria-valuenow) ' HP';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  background: #090a0cbf;
+  padding: 0 .45em;
+  color: white;
+  unicode-bidi: plaintext;
+  font: normal clamp(9px, calc(var(--rail) * .17), 18px)/1 Mono, monospace;
+}
 #bars .gauge div,
 #bars .energy div {
   height: 100%;
@@ -646,4 +661,8 @@
   left: auto;
   right: var(--inset);
   background: #0c0e1299;
+  transition: opacity .16s;
+}
+#hud.changing.dark-exit #pause {
+  opacity: 0;
 }

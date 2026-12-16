@@ -42,9 +42,13 @@ The coat shader uses [directional strand highlights](https://shaderwrangler.com/
 
 Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through the nine arenas.
 
-Want to practice first? [Train with Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) and select **Demo** to watch **Bonk & Purr** at half speed. Try **J → J → I → L** yourself, pressing each button as the previous hit lands. The panel shows held buttons in real time, keeps up to six recent actions and marks each step you land. Aim for **Complete · 4/4**. **Reset** puts both pets back within reach.
+Want to practice first? [Train with Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) and select **Demo** to watch **Bonk & Purr** at half speed. Try **J → J → I → L** yourself, pressing each button as the previous hit lands. The panel shows held buttons, your last six actions and each step you land. **Reset** brings both pets back within reach.
 
-![Micky demonstrates the second step of Bonk & Purr in Training](preview/training.jpg)
+**Auto** takes you to the next drill when you land the full sequence. Switch to **Repeat** to keep practicing the same one. Watching a demo always leaves you on the same drill.
+
+Each pet starts with a signature combo. Try other combos, individual moves or any of the eight directional attacks. Press **Q** or **E**, flick the **right stick** left or right, or tap the arrows to go back and forth. To pick a specific move, tap the drill title or open **Pause → Choose drill**.
+
+![Micky completes Bonk & Purr in Training with Auto enabled](preview/training.jpg)
 
 Pick [Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh) and try **Squirrel Alert**. Start close with a full meter. Press **K**, then **I** as the heavy strike lands. The two barks draw your rival closer. Press **L** on the second bark for **Squirrel Toss**. Facing Barkleigh instead? Double jump or guard to get past all four squirrels in **Squirrel Stampede**.
 
@@ -66,13 +70,13 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo)
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash.
 
-**Win two rounds to take the battle.** Outside Training, each round starts with **225 HP**, a full move meter and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+**Win two rounds to take the battle.** Outside Training, each round starts with **1,000 HP**, a full move meter and **90 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets 1 HP and eight more seconds. The tiebreaker repeats until one pet leads.
 
 The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win.
 
-**Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
+**Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **53 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
-**Second Wind.** Wait until you have **56 HP or less** and trail by **at least 57 HP**. Plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
+**Second Wind.** Wait until you have **250 HP or less** and trail by **at least 250 HP**. Plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **80 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
 
 ![Second Wind surrounds Micky with a golden aura](preview/second-wind.jpg)
 
@@ -83,15 +87,23 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | Mode | How to play |
 | --- | --- |
 | **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **Next rival** changes your opponent and advances to the next arena. |
-| **Training** | Practice against a stationary partner with unlimited meter, no clock and no food drops. Health recovers between attempts. |
+| **Training** | Practice combos, moves and directional attacks against a dummy with unlimited meter, no clock and no food drops. Health recovers between attempts. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 | **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the cuddle, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
 
-**Changing opponents.** Choose **Next rival** in single player, confirm the next floor’s fight in Tournament or advance to the next CPU matchup. The pets leave in a random animation and the next fighters drop in. You’ll see all seven exits before one repeats if you keep playing. **Rematch** and **Retry floor** go straight to round one.
+**Changing opponents.** Choose **Next rival** in single player, confirm the next floor’s fight in Tournament or advance to the next CPU matchup. The pets leave in a random animation and the next fighters drop in. All ten exits play before one repeats. **Rematch** and **Retry floor** go straight to round one.
 
-**Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Look for a squirrel leading both pets on a chase. Other exits feature a flying drumstick, a broom, a giant fan, a tornado, balloons or a trampoline. Choose **Esc → Roster** to stop.
+**Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Choose **Esc → Roster** to stop.
+
+**Preview an exit.** These links play the animation as soon as the arena loads, then start the next matchup.
+
+| Exit | What happens |
+| --- | --- |
+| [Dust](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=dust) | Both pets dissolve into specks of dust that drift away. |
+| [Black Hole](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=blackhole) | Gravity stretches the pets and arena into ribbons of light until the whole screen goes black. |
+| [Hole](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=hole) | The entire scene shrinks to a pinpoint against black. |
 
 **Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings, save meter for bigger moves and sometimes back up to line up a shot. If you close the gap, they can abandon the shot and defend.
 
@@ -113,6 +125,7 @@ https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=
 | [`?m=screensaver&p1=barkleigh&exit=squirrel`](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&exit=squirrel) | Barkleigh faces a random rival. The first battle ends with a squirrel chase. |
 | [`?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy`](https://bhbmaster.github.io/awenimals/?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy) | Play Barkleigh against the CPU’s Rumi at Spring. |
 | [`?m=training&p1=micky`](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) | Practice as Micky. Set `p2` to choose your training partner. |
+| [`?m=training&p1=micky&drill=beam`](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam) | Start with Micky’s **Meowhamehamea**. Press **Shift+O** on the ground. Omit `drill` to start with his signature combo. |
 | [`?m=local&p1=micky&p2=winstony&arena=6`](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=winstony&arena=6) | Play Micky vs Winstony at Treasure Island on a [shared keyboard](#share-a-keyboard). |
 | [`?m=watch&p1=emmy&p2=kitty&level=normal`](https://bhbmaster.github.io/awenimals/?m=watch&p1=emmy&p2=kitty&level=normal) | Watch a standard CPU battle between Emmy and Kitty Cat in a random arena. |
 | [`?m=tower&p1=enzo&level=hard`](https://bhbmaster.github.io/awenimals/?m=tower&p1=enzo&level=hard) | Open Enzo’s tournament ladder. The tower chooses his opponents and arenas. |
@@ -126,7 +139,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 - **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
-- **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
+- **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline`, `squirrel`, `dust`, `blackhole` or `hole`. The first exit plays after the opening battle. Screensaver then cycles through the list in order. Use `preview` in place of `exit` to watch a transition right away.
 
 ## Controls
 
@@ -202,12 +215,14 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 | Enhance an attack | Hold Shift | Hold LT | Hold L2 |
 | Enhanced range | Shift+O | LT + RT | L2 + R2 |
 | Second Wind | Shift+Space | LT + LB | L2 + L1 |
+| Training · previous / next drill | Q / E | Flick right stick left / right | Flick right stick left / right |
 | Training · start or stop demo | T | Press LS | L3 |
 | Training · reset | R | Press RS | R3 |
 | Pause or resume | Escape | Menu | Options |
 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
-- **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra base damage. A second perfect guard catches it. Hold **Guard** to block the rest of a volley.
+- **Chip damage.** Blocking a special that spends meter costs up to 9 HP per hit and always leaves you at least 1 HP. A parry or Micky’s loaf blocks all chip damage.
+- **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra points of base power (about 9 HP before modifiers). A second perfect guard catches it. Hold **Guard** to block the rest of a volley.
 - **Beam clash.** Compatible beams and sound waves cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil and spend their meter without taking damage. Check **Help → Basics** for compatible moves. Try [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
@@ -359,7 +374,17 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 
 ### Crouching moves
 
-Winstony, Emmy and Micky have dedicated crouching moves. While grounded, hold **S** or **↓** and tap **I** for a free skill or **L** for a 50-point special. On touch screens, hold **↓** to see the move names on the attack buttons. Other pets keep their usual skills, specials and costs. Holding **Shift**, **LT** or **L2** takes priority over crouching.
+On the ground, hold **Down** and tap **Special** for a crouching special. Use **S+L** on keyboard, **Down + B** on Xbox or **Down + Circle** on PlayStation. On touch screens, hold **↓** to see the move names. Release **Shift**, **LT** or **L2** first, since enhanced moves take priority.
+
+**Elemental strikes** cost 50 meter each. Pick a move below to practice it in Training.
+
+| Pet | Training drill | When to use it |
+| --- | --- | --- |
+| Bender | [Lightning Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&drill=low-special) | Catch a jumping rival with a bolt that briefly stuns them. |
+| Pesto | [Freeze Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=pesto&drill=low-special) | Freeze a nearby rival and step in for a follow-up. |
+| Honey Badger | [Fire Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=badger&drill=low-special) | Send flames along the ground to catch a ducking rival. They can jump over the flames. |
+
+Winstony, Emmy and Micky also have a free crouching skill. Hold **Down** and tap **Skill** to use it. Pets without a crouching variant keep their usual move and cost.
 
 | Pet | S+I · free | S+L · 50 |
 | --- | --- | --- |
@@ -375,10 +400,10 @@ Press **C** and choose **Combos** for your current input device. The yellow entr
 
 | Pet | Keyboard combo | What to try |
 | --- | --- | --- |
-| Micky | **Bonk & Purr** · J → J → I → L | His loaf stops chip damage and pushback. High Note restores up to eight health on a clean hit. |
+| Micky | **Bonk & Purr** · J → J → I → L | His loaf stops chip damage and pushback. A clean High Note restores up to 36 HP in eight purrs over two seconds. |
 | Winstony | **Honk Twice** · J → J → Shift+I | Tap L for Whisper Honk. Hold L for Honk with at least 50 points of meter. A parry fills his meter for Hakai. |
 | Emmy | **Sky Bounce** · Shift+I → W → J → K | On a double jump, land a light strike to unlock a third jump. |
-| Bender | **What Now?** · I → K → L | Start with Head Tilt to freeze a rival in place for longer. |
+| Bender | **What Now?** · I → K → L | Start with Head Tilt to keep a rival dazed for longer. |
 | Kabosu | **Such Air** · J → J → Shift+L → W → J → K | Evade a strike, then jump within a second to bound toward your rival. |
 | Grumpy Cat | **Evil Eye** · J → I → K | Block a hit and your next standing heavy starts faster for two seconds. |
 | Pop Cat | **Double Snap** · I → W → J → I | Catch a jumping rival with Bug Snap for 15 extra meter. |
@@ -390,7 +415,7 @@ Press **C** and choose **Combos** for your current input device. The yellow entr
 | Barkleigh | **Squirrel Alert** · K → I → L | Wait for both barks before Squirrel Toss. Land **Fetch** with O, then press I within two seconds. **Ball Chaser** sends Barkleigh rushing forward as she barks. |
 | Honey Badger | **Jailbreak** · J → J → I → Shift+L → W → J → K | With **Escape Artist**, evade one strike, release down, then duck again immediately to slip a second hit. |
 | Harambe | **Drumline** · J → I → L | Stay close for all four pulses of Chest Beat. **Chest Echo** gives you 25 meter back. |
-| Punch | **Blanket Fort** · J → Shift+I → K → I | Release Shift after Blanket Wrap. When you land Plush Bounce, **Comfort Hug** restores up to 6 HP. |
+| Punch | **Blanket Fort** · J → Shift+I → K → I | Release Shift after Blanket Wrap. When you land Plush Bounce, **Comfort Hug** restores up to 27 HP. |
 
 ## Run locally
 

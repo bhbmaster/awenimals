@@ -99,7 +99,7 @@ export function setup({
     if (saver) {
       help.innerHTML = '<div>After each cuddle, a new pair takes the stage.</div><div>Every pet and arena gets a turn before the loop repeats.</div>';
     } else if (training) {
-      help.innerHTML = '<div>Choose both pets on the roster.</div><div>Use Demo to see your combo at half speed. Reset brings the pets back together.</div>';
+      help.innerHTML = '<div>Choose both pets on the roster.</div><div>Tap the drill title to choose a move or combo. Demo shows it at half speed.</div>';
     } else if (split) {
       help.innerHTML = '<div><b>P1</b> WASD &nbsp;F G R T &nbsp;Left Shift &nbsp;Space</div><div><b>P2</b> Arrows &nbsp;J K I L &nbsp;Right Shift &nbsp;Enter</div>';
     } else {

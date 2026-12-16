@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, MAX_GAP, MAX_HP, STEP, shotHeight } from '../src/combat.js';
+import { FETCH_DAMAGE, Match, MAX_GAP, MAX_HP, STEP, shotHeight } from '../src/combat.js';
+import { toHP } from '../src/health.js';
 import { arsenal } from '../src/arsenal.js';
 import { pets } from '../src/pets.js';
 
@@ -28,6 +29,7 @@ function duel(pet, side = 0, gap = MAX_GAP) {
 }
 
 test('Play Fetch reverses every ranged shot from either side, even at full distance', () => {
+  assert.equal(FETCH_DAMAGE, 9);
   for (const { id } of pets) for (const side of [0, 1]) {
     const { game, shooter, guard, inputs, until, near, seen } = duel(id, side);
     const range = arsenal[shooter.id].range;
@@ -59,7 +61,8 @@ test('Play Fetch reverses every ranged shot from either side, even at full dista
     assert.equal(hit.p, shooter);
     assert.equal(hit.data.by, guard);
     assert.equal(hit.data.dir, -dir);
-    assert.equal(hit.data.damage, Math.round((range.stats[3] + 2) * guard.pet.power));
+    // Add the two power units before applying the returning pet's strength.
+    assert.equal(hit.data.damage, toHP(Math.round((range.stats[3] + 2) * guard.pet.power)));
     assert.equal(shooter.hp, MAX_HP - hit.data.damage);
     assert.equal(source.landed, false, 'the original move cannot chain off a returned shot');
     assert.equal(game.bestBySide[guard.side], 1);

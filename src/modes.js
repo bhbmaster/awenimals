@@ -43,7 +43,8 @@ export function presets(kind, devices, options) {
   return [left, otherDevice];
 }
 
-const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
+export const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel',
+  'dust', 'blackhole', 'hole'];
 
 // Screensaver links promise an ordered loop. Other modes draw without
 // replacement so even a full tower climb gets a different exit on every floor.

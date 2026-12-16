@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, STEP, moveCost, moveData } from '../src/combat.js';
 import { pets } from '../src/pets.js';
+import { toHP } from '../src/health.js';
 
 // Count every contact. A two-hit launcher only cancels on the second hit.
 const routes = {
@@ -51,7 +52,7 @@ test('Enzo keeps a hurt rival in High Five range only after Puppy Eyes', () => {
         p.x = -0.65 * p.dir;
         b.x = -p.x;
         p.meter = pets[enzo].combo.cost;
-        b.hp = 80;
+        b.hp = toHP(80);
         const keys = combo ? pets[enzo].combo.keys : ['heavy'];
         let next = 0;
         for (let tick = 0; tick < 2 / STEP; tick++) {

@@ -7,8 +7,9 @@ import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
 import { canEat, canBeg, updateFood } from './food.js';
 import { resolveClash } from './clashes.js';
-export const MAX_HP = 225;
-export const ROUND_SECONDS = 135;
+import { MAX_HP, CHIP_DAMAGE, PURR_PULSES, toHP } from './health.js';
+export { MAX_HP };
+export const ROUND_SECONDS = 90;
 export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
@@ -17,11 +18,12 @@ export const STEP = 1 / 120;
 // uses the defender's power and adds this bonus before damage rounding.
 export const PARRY_WINDOW = 0.142;
 export const FETCH_SPEED = 1.15;
-export const FETCH_DAMAGE = 2;
+const FETCH_POWER = 2;
+export const FETCH_DAMAGE = toHP(FETCH_POWER);
 const LAUNCH_HITS = 7;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const defaultRandom = Math.random;
-// Startup, recovery end, reach, damage, stun, knockback and vertical impulse.
+// Startup, recovery end, reach, base power, stun, knockback and vertical impulse.
 const attacks = {
   jab: [0.077, 0.3, 1.48, 6, 0.24, 0.85, 0],
   cross: [0.077, 0.33, 1.56, 7, 0.29, 0.85, 0],
@@ -384,7 +386,7 @@ export class Match {
           p.vx = -p.dir * 2;
         }
       } else b.meter = Math.min(100, b.meter + 7);
-      if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - 2);
+      if (!just && !loaf(b) && specials.has(name) && moveCost(name)) b.hp = Math.max(1, b.hp - CHIP_DAMAGE);
       this.freeze = just ? 0.072 : 0.037;
       trait(just ? 'parry' : 'guard', b, p);
       if (just && shot && !shot.sender) {
@@ -415,15 +417,18 @@ export class Match {
     }
     const continuing = b.hitAgo < 0.67 && p.combo > 0;
     p.combo = continuing ? p.combo + 1 : 1;
-    const damage = Math.max(
+    // Round power first so light strings retain their original minimums
+    // and a larger health bar never fills either fighter’s meter faster.
+    const power = Math.max(
       2,
       Math.round(
-        (pow + (m.boost ? 4 : 0) + (shot?.sender ? FETCH_DAMAGE : 0)) *
+        (pow + (m.boost ? 4 : 0) + (shot?.sender ? FETCH_POWER : 0)) *
           p.pet.power * Math.max(p.powerBoost, p.rallyTime > 0 ? RALLY_POWER : 1) *
           Math.pow(0.91, Math.min(p.combo - 1, 6)) *
           (armor ? (defense.fortify ? 0.5 : 0.8) : 1),
       ),
     );
+    const damage = toHP(power);
     p.damage = damage + (continuing ? p.damage : 0);
     p.comboTime = 1.03;
     this.bestBySide[p.side] = Math.max(p.combo, this.bestBySide[p.side]);
@@ -431,13 +436,13 @@ export class Match {
     b.hp = Math.max(0, b.hp - damage);
     b.hitAgo = 0;
     b.flash = 0.15;
-    b.meter = Math.min(100, b.meter + damage * 0.51);
-    if (!moveCost(name)) p.meter = Math.min(100, p.meter + damage * 1.36);
+    b.meter = Math.min(100, b.meter + power * 0.51);
+    if (!moveCost(name)) p.meter = Math.min(100, p.meter + power * 1.36);
     p.chain = name === 'jab' ? 1 : name === 'cross' ? 2 : 0;
     p.link = 0.49;
     // Micky earns eight quarter-second pulses only on a clean connection.
     if (name === 'meow') {
-      p.purr = 8;
+      p.purr = PURR_PULSES;
       p.healAt = this.time + 0.25;
     }
     if (!armor) {
@@ -733,8 +738,11 @@ export class Match {
       p.purr--;
       p.healAt += 0.25;
       if (p.hp > 0 && p.hp < p.maxHp) {
-        p.hp++;
-        this.emit('heal', p, 1);
+        // Subtract the rounded totals on either side of this pulse. Eight
+        // separately rounded 1-power pulses would only restore 32 of 36 HP.
+        const amount = Math.min(toHP(p.purr + 1) - toHP(p.purr), p.maxHp - p.hp);
+        p.hp += amount;
+        this.emit('heal', p, amount);
       }
     }
     if (!p.comboTime) p.combo = 0;

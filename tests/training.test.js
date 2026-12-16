@@ -75,6 +75,7 @@ test('the practice coach follows contacts, rejects whiffs and waits for the fina
   assert.deepEqual(steps, [1, 2, 2, 3]);
   assert.equal(game.success, true);
   assert.deepEqual(game.recent, game.lesson.keys);
+  game.autoAdvance = false;
   game.cmd('heavy');
   game.step();
   assert.equal(game.progress, 0);
@@ -154,5 +155,88 @@ test('all lessons also accept manual inputs at normal speed, including neutral j
     }
     assert.ok(game.success, pet.name);
     assert.deepEqual(game.recent, pet.combo.keys.slice(-6));
+  }
+});
+
+test('a projectile still earns credit after the next attack starts', () => {
+  for (const [pet, expectedHits] of [['bender', 1], ['oatmeal', 2]]) {
+    let hits = 0;
+    const game = new TrainingMatch(id(pet), id('winstony'), 0, (type) => {
+      if (type === 'hit') hits++;
+    }, 'dfj');
+    game.cmd('motion:DFJ');
+    advance(game, 0.36);
+    game.cmd('light');
+    for (let tick = 0; tick < 1 / STEP; tick++) {
+      game.step();
+      assert.equal(game.success, hits === expectedHits, pet);
+      if (game.success) break;
+    }
+    assert.equal(hits, expectedHits);
+    assert.deepEqual(game.recent, ['motion:DFJ', 'light']);
+    assert.ok(game.completed.has('dfj'));
+  }
+});
+
+test('partial hits from two separate Soap Suds casts cannot complete one drill', () => {
+  let hits = 0;
+  const game = new TrainingMatch(id('oatmeal'), id('emmy'), 0, (type) => {
+    if (type === 'hit') hits++;
+  }, 'dfj');
+  const dummy = game.players[1];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    dummy.x = 1.65;
+    dummy.y = 0;
+    game.cmd('motion:DFJ');
+    for (let tick = 0; tick < 2 / STEP; tick++) {
+      game.step();
+      if (hits === attempt) dummy.y = 3; // clear the second bubble
+    }
+    assert.equal(hits, attempt);
+    assert.equal(game.shots.length, 0);
+    assert.equal(game.completed.size, 0);
+  }
+});
+
+test('Auto preserves the first result and deadline through repeats and extra inputs', () => {
+  let hits = 0;
+  const game = new TrainingMatch(id('winstony'), id('emmy'), 0, (type) => {
+    if (type === 'hit') hits++;
+  }, 'range');
+  const next = game.lessonIndex + 1;
+  game.cmd('range');
+  advance(game, 0.5);
+  assert.ok(game.success);
+  const deadline = game.advanceAt;
+  game.cmd('range');
+  advance(game, 1.1);
+  assert.equal(hits, 2);
+  game.cmd('light');
+  advance(game, 0.25);
+  assert.deepEqual(game.recent, ['range', 'range', 'light']);
+  assert.ok(game.success);
+  assert.equal(game.advanceAt, deadline);
+  advance(game, 0.55);
+  assert.equal(game.lessonIndex, next);
+  assert.equal(game.progress, 0);
+  assert.deepEqual([...game.completed], ['range']);
+});
+
+test('Repeat, Reset, Demo and selecting a drill all cancel a scheduled advance', () => {
+  for (const action of ['repeat', 'reset', 'demo', 'select']) {
+    const game = new TrainingMatch(id('bender'), id('emmy'), 0, undefined, 'upper');
+    game.cmd('heavy', 0, false, true);
+    advance(game, 0.5);
+    assert.ok(Number.isFinite(game.advanceAt));
+    if (action === 'repeat') {
+      game.autoAdvance = false;
+      game.autoAdvance = true; // both changes can happen while paused
+    } else if (action === 'select') game.selectLesson(0);
+    else game[action]();
+    const lesson = game.lesson;
+    advance(game, 5);
+    assert.equal(game.lesson, lesson, action);
+    assert.equal(game.advanceAt, Infinity);
+    assert.deepEqual([...game.completed], ['upper']);
   }
 });

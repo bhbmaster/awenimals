@@ -58,7 +58,7 @@ The spectator uses the stock `af_heart` voice.
 | --- | --- | --- |
 | `name-winstony.wav` | Winstony! | The stock `af_heart` voice blends “Wins” into “Tony” with the stress on “To”. |
 | `name-micky.wav` | Micky! | The stock `af_heart` voice says “Mick-ee”. |
-| `beam.wav` | Kaaaa-MEOW-HA-Meow-HA!!!! | Five individually timed, pitched-up syllables from `af_heart` with two kitten calls from `micky.wav`, a chirp from `mew.wav` and a short echo. |
+| `beam.wav` | Kaa Meow Ha Meow Ha! | Five individually timed, pitched-up syllables from `af_heart` with two kitten calls from `micky.wav`, a chirp from `mew.wav` and a short echo. |
 | `hakai.wav` | Hakai! | A lowered `am_fenrir` take with a quiet second layer and echo. |
 
 ## Adding a pet voice

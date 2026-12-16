@@ -415,7 +415,7 @@ export class Soundtrack {
         wave,
         pitch,
         length,
-        ducked ? level * 0.36 : level,
+        ducked ? level * (id === 'hit' || id === 'heavy' ? 0.22 : 0.36) : level,
         ...options,
       );
     };
@@ -555,7 +555,8 @@ export class Soundtrack {
         const release = beam.stats[0];
         for (const pan of [-0.65, 0.65]) {
           n(0, 'sine', [66, 96, 147 + pan * 4], release, 0.056, release * 0.8, pan);
-          n(release, 'noise', [3760, 863, 291], 0.64, 0.079, 0.019, pan);
+          // Leave the breath at the front of the final Ha clear of the blast.
+          n(release + 0.06, 'noise', [3760, 863, 291], 0.58, 0.05, 0.019, pan);
         }
         for (let i = 0; i < beam.hits; i++)
           n(release + i * beam.gap, 'sine', [118, 58, 40], 0.19, 0.128, 0.012);

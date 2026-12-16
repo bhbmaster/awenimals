@@ -399,11 +399,11 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   const age = move?.age ?? 0;
   if (casting)
     vocal = max(
-      0.61 * pulse(age, 0, 0.086, 0.35, 0.43),
-      0.88 * pulse(age, 0.43, 0.53, 0.71, 0.79),
-      pulse(age, 0.79, 0.86, 0.95, 1.02),
-      0.84 * pulse(age, 1.01, 1.1, 1.23, 1.3),
-      pulse(age, 1.29, 1.36, 1.53, 1.63),
+      0.61 * pulse(age, 0, 0.12, 0.29, 0.38),
+      0.88 * pulse(age, 0.4, 0.47, 0.6, 0.7),
+      pulse(age, 0.76, 0.84, 0.94, 1.03),
+      0.88 * pulse(age, 1.09, 1.16, 1.31, 1.41),
+      pulse(release, -0.035, 0.055, 0.24, 0.38),
     );
   if (n === 'nova')
     vocal = max(0.54 * pulse(age, 0, 0.065, 0.2, 0.285), pulse(age, 0.28, 0.37, 0.55, 0.72));
@@ -443,7 +443,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
           : 1.076;
   const rise = n === 'upper' || n === 'breaker' ? beat : 0;
   const airborneStrike = n === 'air' || n === 'dive';
-  const cast = casting ? pulse(age, 0, 0.58, 1.36, move.dur) : 0;
+  const cast = casting ? pulse(age, 0, 0.58, move.start + 0.06, move.dur) : 0;
   const front = angle * (1 - 0.458 * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;

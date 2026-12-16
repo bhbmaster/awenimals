@@ -152,3 +152,21 @@ test('interrupts in a mirror match only cancel the correct side’s chant', () =
   s.cancelChant(1);
   assert.equal(s.chant, null);
 });
+
+test('Micky voices five separate beats and releases the beam on the last Ha', () => {
+  const samples = Buffer.from(voices.beam, 'base64');
+  const rms = (a, b) => {
+    const start = Math.round(a * 24000);
+    const end = Math.round(b * 24000);
+    let energy = 0;
+    for (let i = start; i < end; i++) energy += (samples.readInt16LE(2 * i) / 32768) ** 2;
+    return Math.sqrt(energy / (end - start));
+  };
+  const release = beam.stats[0];
+  for (const t of [0.13, 0.46, 0.85, 1.16, release + 0.07]) {
+    assert.ok(rms(t - 0.03, t + 0.03) > 0.1, 'missing syllable at ' + t);
+  }
+  for (const gap of [0.39, 0.73, 1.06, release - 0.07]) {
+    assert.ok(rms(gap - 0.012, gap + 0.012) < 0.03, 'overlapping syllables at ' + gap);
+  }
+});

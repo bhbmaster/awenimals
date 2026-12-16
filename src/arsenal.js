@@ -271,7 +271,8 @@ export const beam = {
   name: 'beam',
   label: 'Meowhamehamea',
   hint: 'Plant your paws on the ground to charge a full-length beam. Four pulses launch your rival. A hit can interrupt the charge.',
-  stats: [1.3, 1.98, 8.4, 8, 0.28, 0.34, 0],
+  // The last ‘Ha!’ in beam.wav cues the first hit. Keep the same recovery after it.
+  stats: [1.5, 2.18, 8.4, 8, 0.28, 0.34, 0],
   cost: 100,
   hits: 4,
   gap: 0.115,

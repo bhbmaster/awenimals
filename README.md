@@ -163,7 +163,7 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 | Enzo | Paw Toss | Sky Five | Puppy Pile | Fetch Ball |
 | Kitty Cat | Upbeat | Offbeat | Beat Drop | Bass Wave |
 
-**Full meter.** As Micky, make some room and press **Shift+O** on the ground. Listen for his high “Kaaaa-MEOW-HA-Meow-HA!!!!” as **Meowhamehamea** charges. A hit can interrupt him before the four pulses fire. **Shift+L** still gives him Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
+**Full meter.** As Micky, make some room and press **Shift+O** on the ground. Listen for his high “Kaa Meow Ha Meow Ha!” as **Meowhamehamea** charges. A hit can interrupt him before the four pulses fire. **Shift+L** still gives him Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
 
 ![Micky fires Meowhamehamea across Spring](preview/meowhamehamea.jpg)
 

@@ -39,7 +39,8 @@ test('all signatures and skills draw finite effects, then release the scene', ()
       rival.x = p.x + 1.3;
       match.start(p, name);
       let visible = false;
-      for (let i = 0; i < 1.2 / STEP; i++) {
+      const duration = Math.max(1.2, p.move.dur);
+      for (let i = 0; i < duration / STEP; i++) {
         match.step({ axis: 0 });
         if (i % 6 !== 0) continue;
         effects.update(6 * STEP, match);

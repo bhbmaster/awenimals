@@ -86,6 +86,8 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 **Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings, save meter for bigger moves and sometimes back up to line up a shot. If you close the gap, they can abandon the shot and defend.
 
+**Check the balance.** Run [the CPU round robin](#test-the-fighter-balance) to see each pet’s win rate. Both seats play every matchup at all three difficulties.
+
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
 
 ## Share a matchup
@@ -380,6 +382,23 @@ open dist/index.html
 **Play offline.** The last command opens the standalone game on macOS. You can also double-click `dist/index.html`. Everything you need is in that one file.
 
 **Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
+
+### Test the fighter balance
+
+Run the [simulator](tools/balance.mjs) from the repository root with Node.js. It plays individual rounds with food and Second Wind enabled. It uses the same combat rules as the browser.
+
+```sh
+# Replay the original 768 rounds on your current code
+node tools/balance.mjs
+
+# Check 20 independent sets starting at seed set 101
+node tools/balance.mjs 20 101
+
+# Include wins against each opponent in roster order
+node tools/balance.mjs 20 101 --json > /tmp/awenimals-rates.json
+```
+
+Each set gives a fighter 90 rounds against other pets. Set zero also runs 48 same-pet matchups. The report excludes those from the win rates because the same pet always wins and loses. Compare the same seed sets before and after a change. Save a different set for a final check. CPU results can uncover a missed combo or an overpowered move, but human players can find other strategies.
 
 ### Generate all 16 animals in Blender
 

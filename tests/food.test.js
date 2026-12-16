@@ -100,7 +100,7 @@ test('an airborne catch grants six seconds of extra damage only to the collector
   b.x = a.x + 1.2;
   match.cmd('light');
   tick(0.3);
-  assert.equal(MAX_HP - b.hp, Math.round(moveData.jab[3] * 1.25));
+  assert.equal(MAX_HP - b.hp, Math.round(moveData.jab[3] * a.pet.power * 1.25));
   assert.ok(a.powerTime > 5);
   tick(a.powerTime);
   assert.equal(a.powerTime, 0);

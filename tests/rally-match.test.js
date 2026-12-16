@@ -122,7 +122,7 @@ test('an actual heavy strike uses the stronger of Second Wind and a golden fish 
     match.cmd('heavy');
     tick(40);
     assert.equal(events('hit').length, 1);
-    assert.equal(MAX_HP - b.hp, Math.round(moveData.heavy[3] * boost));
+    assert.equal(MAX_HP - b.hp, Math.round(moveData.heavy[3] * a.pet.power * boost));
   }
 });
 

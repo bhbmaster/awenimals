@@ -432,18 +432,21 @@ export class Soundtrack {
   setMode(mode, winner) {
     if (this.mode === mode) return;
     this.cancelTransition();
-    this._hush();
-    // Let the winner finish Micky's last Ha or Honey Badger's one-bar hook.
-    const finishChant =
-      mode === 'win' &&
-      winner?.side === this.chantOwner &&
-      (this.chantName === 'badger-chant' ||
-        (winner?.move?.name === beam.name && winner.move.age >= winner.move.start));
-    this._clearCalls(finishChant);
-    this._stopLasers();
+    this.finishRound(mode === 'win' ? winner : undefined);
     this.preview = false;
     this.mode = mode;
     if (this.ctx) this._score();
+  }
+
+  // Time can run out during the charge, even between two rounds of the
+  // same battle. Only let the winner's released beam or badger hook ring out.
+  finishRound(winner) {
+    this._hush();
+    const keep = winner && winner.side === this.chantOwner &&
+      (this.chantName === 'badger-chant' ||
+        (winner.move?.name === beam.name && winner.move.age >= winner.move.start));
+    this._clearCalls(keep);
+    this._stopLasers();
   }
 
   setCommentary(on) {
@@ -988,13 +991,16 @@ export class Soundtrack {
         n(0.55, 'glass', [1174, 586, 146], 0.51, 0.046, 0.021);
         break;
       case 'beam': {
-        // Keep the centre clear for Micky's tiny voice. The pulse train follows the beam.
+        // Build a stereo charge around the kitten. Cut it just before the
+        // last breath, then bring the blast in behind the sustained vowel.
         const release = beam.stats[0];
         for (const pan of [-0.65, 0.65]) {
-          n(0, 'sine', [66, 96, 147 + pan * 4], release, 0.056, release * 0.8, pan);
-          // Leave the breath at the front of the final Ha clear of the blast.
-          n(release + 0.06, 'noise', [3760, 863, 291], 0.58, 0.05, 0.019, pan);
+          n(0, 'sine', [61, 86, 157 + pan * 6], release - 0.07, 0.074, 1.27, pan);
+          n(0.39, 'noise', [290, 1060, 5100], 1.03, 0.068, 0.94, pan);
+          n(1.08, 'glass', [615, 852 + pan * 14, 1430], 0.34, 0.023, 0.23, pan);
+          n(release + 0.065, 'noise', [4400, 1740, 368, 150], 0.83, 0.111, 0.044, pan);
         }
+        n(release + 0.042, 'bass', [134, 67, 40], 0.55, 0.125, 0.022);
         for (let i = 0; i < beam.hits; i++)
           n(release + i * beam.gap, 'sine', [118, 58, 40], 0.19, 0.128, 0.012);
         break;

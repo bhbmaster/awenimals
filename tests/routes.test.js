@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, moveCost } from '../src/combat.js';
+import { Match, STEP, moveCost, moveData } from '../src/combat.js';
 import { pets } from '../src/pets.js';
 
 // Count every contact. A two-hit launcher only cancels on the second hit.
@@ -23,12 +23,47 @@ const routes = {
   punch: ['jab', 'blanket', 'heavy', 'perch'],
 };
 
-function press(match, key) {
-  if (key === 'ultimate') match.cmd('special', 0, true);
-  else if (key === 'tech') match.cmd('skill', 0, true);
-  else if (key === 'upper') match.cmd('heavy', 0, false, true);
-  else match.cmd(key);
+function press(match, key, side = 0) {
+  if (key === 'ultimate') match.cmd('special', side, true);
+  else if (key === 'tech') match.cmd('skill', side, true);
+  else if (key === 'upper') match.cmd('heavy', side, false, true);
+  else match.cmd(key, side);
 }
+
+test('Enzo keeps a hurt rival in High Five range only after Puppy Eyes', () => {
+  const enzo = pets.findIndex((pet) => pet.id === 'enzo');
+  for (const [id, rival] of pets.entries()) {
+    for (const side of [0, 1]) {
+      for (const combo of [false, true]) {
+        const hits = [];
+        const onEvent = (event, target, info) => {
+          if (event !== 'hit') return;
+          hits.push(info.name);
+          if (info.name !== 'heavy') return;
+          const lost = (target.maxHp - target.hp) / target.maxHp;
+          const push = moveData.heavy[5] * (combo ? 1 : 1 + 1.2 * lost);
+          assert.equal(target.vx, info.dir * push / (target.physics.weight ?? 1), rival.id);
+        };
+        const game = new Match(side ? id : enzo, side ? enzo : id, 0, onEvent, {
+          cpu: [false, false], food: false,
+        });
+        const p = game.players[side], b = game.players[1 - side];
+        p.x = -0.65 * p.dir;
+        b.x = -p.x;
+        p.meter = pets[enzo].combo.cost;
+        b.hp = 80;
+        const keys = combo ? pets[enzo].combo.keys : ['heavy'];
+        let next = 0;
+        for (let tick = 0; tick < 2 / STEP; tick++) {
+          if (next === hits.length && next < keys.length) press(game, keys[next++], side);
+          const guard = { guard: hits.length > 0 };
+          game.step(side ? guard : {}, STEP, side ? {} : guard);
+        }
+        assert.deepEqual(hits, combo ? routes.enzo : ['heavy'], rival.id);
+      }
+    }
+  }
+});
 
 test('Ball Chaser lets Yappy Hour reach after a clean Fetch, in either direction', () => {
   const id = pets.findIndex((pet) => pet.id === 'barkleigh');

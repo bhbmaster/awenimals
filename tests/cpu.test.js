@@ -53,12 +53,23 @@ test('CPU uses roster preferences to guard, chase through the air or retreat', (
     return cpu;
   }
   // Equal odds and positions isolate each fighter's tactical preference.
-  assert.ok(choose('micky', 1.3, 0.6, true).guard);
-  assert.ok(!choose('emmy', 1.3, 0.6, true).guard);
+  // On Hard the base guard chance is 49%. Micky guards more than
+  // average and Emmy guards less, so use the same median roll for both.
+  assert.ok(choose('micky', 1.3, 0.5, true).guard);
+  assert.ok(!choose('emmy', 1.3, 0.5, true).guard);
   assert.ok(choose('emmy', 4.2, 0.26).vy > 0);
   assert.equal(choose('micky', 4.2, 0.26).vy, 0);
   assert.ok(choose('oatmeal', 2.4, 0.05).walk > 0);
   assert.ok(choose('micky', 2.4, 0.05).walk < 0);
+});
+
+test('Bender closes the gap to follow a grounded stun with Head Tilt and a heavy', () => {
+  const { human, cpu, decide, contacts, until } = duel('bender', { gap: 2.5, meter: 0 });
+  human.stun = 0.95;
+  decide(0.99);
+  assert.ok(cpu.walk < 0);
+  until(() => contacts.length >= 2);
+  assert.deepEqual(contacts, ['tilt', 'heavy']);
 });
 
 test('the same roll starts a combo on hard but not on easy or below its meter cost', () => {

@@ -167,10 +167,23 @@ test('Micky voices five separate beats and releases the beam on the last Ha', ()
     assert.ok(rms(t - 0.03, t + 0.03) > 0.1, 'missing syllable at ' + t);
   }
   const firstHa = rms(0.83, 1);
+  assert.ok(rms(1.13, 1.34) > rms(0.45, 0.66), 'lean into the second meow');
   assert.ok(rms(release + 0.04, release + 0.6) > 1.4 * firstHa, 'accent the last Ha');
   assert.ok(rms(release + 0.5, release + 0.66) > 0.12, 'sustain the vowel through the beam');
   for (const gap of [0.39, 0.73, 1.06, release - 0.07]) {
     assert.ok(rms(gap - 0.012, gap + 0.012) < 0.03, 'overlapping syllables at ' + gap);
+  }
+});
+
+test('between rounds the beam only rings out if the winner released it', () => {
+  for (const [side, age, keep] of [[0, 1.4, false], [0, 1.51, true], [1, 1.51, false]]) {
+    const { s } = mix();
+    s.setMode('fight');
+    s.play('beam', 8, 0);
+    const bus = s.chant;
+    s.finishRound({ side, move: { name: 'beam', age, start: beam.stats[0] } });
+    assert.equal(s.chant, keep ? bus : null);
+    assert.equal(s.mode, 'fight');
   }
 });
 

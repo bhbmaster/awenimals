@@ -93,6 +93,9 @@ function loafGuard(event, p, rival, { name }) {
 }
 
 function bestFriend(event, p, rival, { name, dt }) {
+  // Mark the follow-up during the pull, even if the pull ends before impact.
+  // Base knockback keeps a hurt rival in range for High Five.
+  if (event === 'start' && name === 'heavy' && p.traitTime > 0) p.move.basePushOnly = true;
   if (event === 'hit') {
     // An armored hit keeps the rival's move. Never reel them out of it or
     // interfere with the knockback from Enzo's next successful strike.

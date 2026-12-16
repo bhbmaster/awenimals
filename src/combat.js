@@ -12,6 +12,7 @@ export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
 export const STEP = 1 / 120;
+const LAUNCH_HITS = 7;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const defaultRandom = Math.random;
 // Startup, recovery end, reach, damage, stun, knockback and vertical impulse.
@@ -420,13 +421,13 @@ export class Match {
       b.stun = stun;
       // Normal hits scale from 1× to 2.2× push over the full health bar.
       const lost = (b.maxHp - b.hp) / b.maxHp;
-      b.vx = facing * push * (1 + 1.2 * lost);
+      b.vx = facing * push * (m.basePushOnly ? 1 : 1 + 1.2 * lost);
       b.vy = name === 'upper' ? arsenal[p.id].upperLift ?? lift : lift || (b.y > 0.1 ? 1.4 : 0);
       if (m.n === spec?.hits - 1) {
         if (spec.endPush) b.vx = facing * spec.endPush;
         if (spec.endLift) b.vy = spec.endLift;
       }
-      if (p.combo >= 7) {
+      if (p.combo >= LAUNCH_HITS) {
         b.vx = facing * 8.65;
         b.vy = 4.41;
       }
@@ -511,7 +512,7 @@ export class Match {
       const save = !spaced && a.meter >= 50 && a.meter < 100 && r() < 0.66 + 0.06 * lv;
       const enhanced = !save && a.meter >= 25 && r() < 0.1 + lv * 0.08;
       const chase = (name) => {
-        if (launches(name) && r() < 0.21 + 0.24 * lv) a.follow = 1;
+        if (props[name]?.heavyLink || (launches(name) && r() < 0.21 + 0.24 * lv)) a.follow = 1;
       };
       let art;
       if (!a.y && (spaced || r() < 0.24 + lv * 0.08)) {
@@ -525,7 +526,16 @@ export class Match {
         const choices = big.length && r() < 0.4 ? big : options;
         if (choices.length) art = choices[Math.floor(r() * choices.length)];
       }
-      if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger) {
+      if (a.pet.kind === 'stun' && !danger && !a.y && !b.y && b.stun > 0.22) {
+        // Use the opening from Huh?! to approach, then confirm Head Tilt.
+        if (dist > kit.skill.stats[2]) {
+          a.want = a.dir;
+          a.brain = clamp((dist - 1.6) / a.pet.speed, 0.1, 0.32);
+        } else {
+          a.route = dist < 1.44 ? ['light', 'skill', 'heavy'] : ['skill', 'heavy'];
+          this.nextLink(a);
+        }
+      } else if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger && r() < 0.25) {
         // Moo can finish the jump for a push instead of always diving.
         a.want = dist > 1.6 ? a.dir : 0;
         a.brain = 0.17;
@@ -640,7 +650,7 @@ export class Match {
         a.hold = a.meter >= 50 && ready('loud') && (!ready('honk') || r() < 0.52) ? 0.36 : 0;
       } else if (ready(kit.skill.name) && r() < 0.25) {
         this.cmd('skill', a.side);
-        a.follow = r() < 0.15 + lv * 0.23 ? 1 : 0;
+        a.follow = r() < 0.15 + lv * 0.23 || pref.followSkill ? 1 : 0;
       } else if (dist > 1.57) {
         a.want = a.dir;
         if (b.y > 0.3 || r() < 0.068 * (lv + 1) * pref.jump) this.cmd('up', a.side, a.pet.id === 'emmy' || (arsenal[a.id].flip && r() < 0.43));
@@ -780,7 +790,13 @@ export class Match {
   }
   updatePlayer(p, b, dt) {
     if (p.move) this.animateAttack(p, b, p.move, dt);
-    p.x = clamp(p.x + (p.walk + p.vx) * dt, -EDGE, EDGE);
+    const nextX = p.x + (p.walk + p.vx) * dt;
+    p.x = clamp(nextX, -EDGE, EDGE);
+    // A wall absorbs the long combo's launch. Reflect the lost travel back
+    // onto a nearby attacker, with enough recoil to beat forward movement.
+    if (nextX !== p.x && p.stun && b.combo >= LAUNCH_HITS && !planted(b) && Math.abs(p.x - b.x) < START_GAP) {
+      b.x -= (nextX - p.x) * 1.5;
+    }
     if (!p.dash) p.vx *= Math.exp(-(p.y > 0.01 ? 3.3 : 7) * dt);
     const was = p.y;
     if (p.flip) p.flipAge += dt;

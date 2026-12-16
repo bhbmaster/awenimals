@@ -76,7 +76,7 @@ The spectator uses the stock `af_heart` voice.
 | `name-barkleigh.wav` | Barkleigh! | The stock `af_heart` voice says “Bark-lee”. |
 | `name-rumi.wav` | Rumi! | The stock `af_heart` voice says “Room-ee”. |
 | `name-micky.wav` | Micky! | The stock `af_heart` voice says “Mick-ee”. |
-| `beam.wav` | Kaa Meow Ha Meow Ha! | Five individually timed, pitched-up syllables from `af_heart` with two kitten calls from `micky.wav`, a chirp from `mew.wav` and a short echo. The final Ha sustains the vowel using pitch-preserving overlap-add. |
+| `beam.wav` | Kaa Meow Ha Meow Ha! | Five synthetic `af_heart` syllables layered with `micky.wav` and `mew.wav`. Waveform-aligned overlap-add stretches the vowels. The second meow climbs in pitch and the last Ha adds a low harmony and sustained kitten cry at the 1.5-second release. The stereo charge and blast come from Web Audio. |
 | `hakai.wav` | Hakai! | A lowered `am_fenrir` take with a quiet second layer and echo. |
 
 ## Adding a pet voice

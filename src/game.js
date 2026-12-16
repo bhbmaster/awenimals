@@ -1032,6 +1032,7 @@ function event(type, p, d) {
       notice.innerHTML = `<small>Round ${number} · ${tag(p.side)}</small><strong>${p.pet.name} wins</strong><b>${battle.wins.join(' – ')}</b>`;
       notice.hidden = false;
       $('hud').classList.add('between');
+      audio.finishRound(p);
       sound('roundWin');
       return;
     }

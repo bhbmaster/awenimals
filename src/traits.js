@@ -118,6 +118,45 @@ function treatPlease(event, p) {
   if (event === 'beg') activate(p, 0.3);
 }
 
+function ballChaser(event, p, rival, { name }) {
+  if (event === 'hit' && name === 'tennis') activate(p, 2);
+  if (event === 'start' && name === 'yap' && p.traitTime > 0) {
+    p.move.chasing = true;
+    clear(p);
+  }
+  // Attach the rush to this pair of barks. An interruption ends it immediately.
+  if (event === 'tick' && p.move?.chasing) {
+    if (p.move.age >= 0.25 || (rival.x - p.x) * p.dir <= 1.1) {
+      p.vx = 0;
+      p.move.chasing = false;
+    } else p.vx = p.dir * 8.4;
+  }
+}
+
+function escapeArtist(event, p) {
+  if (event !== 'evade') return;
+  // One immediate retry per pair. The second dodge keeps the ordinary cooldown.
+  if (p.traitTime > 0) return clear(p);
+  p.evadeCD = 0;
+  activate(p, 0.75);
+}
+
+function chestEcho(event, p, rival, { name, m }) {
+  if (event !== 'hit' || name !== 'drum') return;
+  // Count clean contacts on this move, excluding missed and guarded pulses.
+  m.beats = (m.beats ?? 0) + 1;
+  if (m.beats !== 4) return;
+  p.meter = Math.min(100, p.meter + 25);
+  activate(p, 0.85, 'Chest Echo +25');
+}
+
+function comfortHug(event, p, rival, { name }) {
+  if (event !== 'hit' || name !== 'plush' || p.hp <= 0 || p.hp >= p.maxHp) return;
+  const recover = Math.min(6, p.maxHp - p.hp);
+  p.hp += recover;
+  activate(p, 0.8, 'Comfort Hug +' + recover);
+}
+
 // A new pet may reuse a moveset without inheriting another animal's trait.
 const abilities = new Map([
   ['winstony', observe],
@@ -132,6 +171,10 @@ const abilities = new Map([
   ['enzo', bestFriend],
   ['kitty', onBeat],
   ['rumi', treatPlease],
+  ['barkleigh', ballChaser],
+  ['badger', escapeArtist],
+  ['harambe', chestEcho],
+  ['punch', comfortHug],
 ]);
 
 export function trait(event, p, rival, detail = {}) {

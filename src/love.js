@@ -14,6 +14,12 @@ const white = new T.Color('#ffffff'),
 const lavender = new T.Color('#d5ccff'),
   aqua = new T.Color('#aeebff'),
   mint = new T.Color('#45f7d0');
+const palettes = {
+  barkleigh: [new T.Color('#1cc9c8'), peach, gold, pink[1], pink[3]],
+  badger: [gold, lavender, aqua, mint, peach],
+  harambe: [mint, gold, peach, pink[2]],
+  punch: [new T.Color('#ff892e'), pink[2], peach, pink[3]],
+};
 const feather = 0,
   gleam = 1,
   halo = 2,
@@ -249,6 +255,8 @@ export class Love {
     if (!this.group.visible) return;
     const a = winnerXYZ,
       b = loserXYZ;
+    const pet = a.pet?.id;
+    const palette = palettes[pet] || pink;
     const x = (a.x + b.x) / 2,
       z = (a.z + b.z) / 2,
       base = (a.y + b.y) / 2,
@@ -257,7 +265,7 @@ export class Love {
     if (t < 4.33) {
       // Up You Go leaves two little paw prints climbing away from the cuddle.
       // Use the same batches as the other finishers so this costs no extra draws.
-      if (a.pet?.id === 'rumi') {
+      if (pet === 'rumi') {
         for (let i = 0; i < 2; i++) {
           const u = (t - 1.11 - i * 0.49) / 1.17;
           if (u < 0 || u > 1) continue;
@@ -273,6 +281,18 @@ export class Love {
             hearts.add(0, peach, alpha, xx + 0.81 * size * sin(angle),
               yy + 0.86 * size * cos(angle), z + 0.58, size * 0.375, -angle);
           }
+        }
+      }
+      if (pet === 'badger') {
+        // The edge of the blanket curls around both pets before dropping.
+        for (let i = 0; i < 12; i++) {
+          const u = (t - 1.08 - 0.045 * i) / 1.79;
+          if (u < 0 || u > 1) continue;
+          const angle = 3.9 * PI * u + (i % 2) * PI;
+          const radius = 0.49 + 0.86 * sin(PI * u);
+          down.add(feather, i % 2 ? gold : aqua, sin(PI * u),
+            x + radius * cos(angle), base + 0.181 + 0.603 * sin(PI * u),
+            z + 0.89 * sin(angle), 0.236, angle + 1.34);
         }
       }
       for (let i = 0; i < 49; i++) {
@@ -296,7 +316,7 @@ export class Love {
         const zz = z + (first ? 0.625 : -0.486 + a5 * 1.072 + 0.088 * cos(5 * u));
         const size =
           (first ? 0.254 : 0.085 + 0.155 * a4) * (0.28 + 0.72 * inOut) * (1 + 0.143 * sin(14 * u));
-        const col = pink[i % pink.length];
+        const col = palette[i % palette.length];
         const roll = first ? 0.163 * bob : (a1 - 0.5) * 0.886 + 0.239 * bob;
         hearts.add(0, col, inOut, xx, yy, zz, size, roll, 0.51 * bob, 0.134 * cos(8 * u));
         light.add(halo, col, inOut * 0.64, xx, yy, zz - 0.064, size * 2.81);
@@ -319,6 +339,11 @@ export class Love {
           d = i % 2 ? 1 : -1;
         const xx = x + d * (0.51 + out(u) * a1 * 1.41);
         const yy = base + 0.652 + 0.79 * a2 + 0.44 * w + 0.39 * u;
+        if ((pet === 'barkleigh' || pet === 'punch') && i % 3 === 0) {
+          // Soft tufts puff out of the cushions as Barkleigh nestles in.
+          down.add(feather, i % 2 ? aqua : white, w, xx, base + 0.25 + 0.91 * w,
+            z + 0.38, 0.14 + 0.09 * a4, d * (1.82 + 3.9 * u));
+        }
         light.add(gleam, i % 3 ? gold : peach, w, xx, yy, z + a4 - 0.18, 0.055 + 0.079 * w, 2 * u);
       }
     }

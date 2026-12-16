@@ -420,7 +420,17 @@
 .motion-list > div {
   padding-block: 0.3em;
 }
+.motion-list p {
+  margin: 0.12em 0 0;
+  color: #ccd1d9;
+  font-size: max(12px, 0.87em);
+  line-height: 1.24;
+}
+#overlay .motion-list small {
+  color: #bfc4cb;
+}
 .motion-list .chord {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 #overlay .motion-dir {
@@ -745,16 +755,23 @@
 }
 
 /* Full, unmasked arena frames. Keep labels below the artwork. */
+#overlay.arenas {
+  padding-inline: max(3vw, env(safe-area-inset-left)) max(3vw, env(safe-area-inset-right));
+}
 #overlay.arenas .panel {
-  width: min(94vw, 170dvh, 1440px);
+  width: min(100%, 190dvh, 1440px);
   padding: min(2vw, 2.7dvh);
   max-height: 94dvh;
+}
+#overlay.arenas .setup-title button {
+  min-width: 44px;
+  min-height: 44px;
 }
 #overlay.arenas h2 {
   font-size: clamp(22px, 5.8dvh, 56px);
 }
 .arenas .choices {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: min(1vw, 1.6dvh);
   margin-top: min(1.8dvh, 16px);
 }
@@ -780,18 +797,17 @@
 }
 @media (orientation: portrait) {
   #overlay.arenas .panel {
-    max-width: min(76dvh, 88dvh - 75px);
+    max-width: 58dvh;
   }
   .arenas .choices {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .arenas .choices button {
-    font-size: clamp(13px, 3.7vw, 22px);
+    font-size: clamp(12px, min(3.7vw, 2dvh), 22px);
   }
 }
 @media (orientation: landscape) and (max-height: 320px) {
   #overlay.arenas .panel {
-    width: min(94vw, 170dvh, 210dvh - 130px);
     padding-block: 1dvh;
   }
   .arenas .choices button {

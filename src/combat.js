@@ -2,6 +2,7 @@
 import { pets } from './pets.js';
 import { moves } from './moves.js';
 import { arsenal, beam } from './arsenal.js';
+import { arts } from './arts.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
 import { canEat, canBeg, updateFood } from './food.js';
@@ -38,6 +39,10 @@ const attacks = {
   woof: [0.18, 0.58, 3.9, 18, 0.48, 6.7, 3.8],
   dance: [0.17, 0.87, 3.32, 7, 0.27, 0.34, 0],
   cling: [0.175, 0.79, 1.82, 19, 0.49, 1.35, 6.55],
+  squirrel: [0.235, 0.84, 8.4, 22, 0.46, 5.3, 4.3],
+  houdini: [0.24, 0.81, 1.83, 21, 0.42, 5, 3.85],
+  drum: [0.2, 1.03, 3.98, 6, 0.27, 0.24, 0],
+  plush: [0.23, 0.76, 1.92, 18, 0.45, 1.4, 6.3],
 };
 // Shared properties for standard strikes and the original signature moves.
 // An absent cost means a free, meter-building attack.
@@ -61,19 +66,30 @@ const props = {
   woof: { cost: 100 },
   dance: { hits: 3, gap: 0.2, endPush: 4.9, endLift: 3.4, cost: 100 },
   cling: { tall: true, cost: 100 },
+  squirrel: { shot: true, pattern: 'squirrel', speed: 9, cost: 100 },
+  houdini: { retreat: 0.085, drive: 9.4, armor: 0.16, cost: 100 },
+  drum: { hits: 4, gap: 0.14, endPush: 6, endLift: 4.4, cost: 100 },
+  plush: { hop: 3.15, drive: 5.6, tall: true, cost: 100 },
 };
 export const specials = new Set(['honk', 'loud', ...pets.map((p) => p.kind)]);
-for (const move of [...moves.flatMap((kit) => Object.values(kit)), ...arsenal.map((a) => a.range), beam]) {
+const motionKits = arts.map((kit) => Object.values(kit));
+for (const move of [...moves.flatMap(Object.values), ...arsenal.map((a) => a.range), beam, ...motionKits.flat()]) {
   props[move.name] = move;
   attacks[move.name] = move.stats;
   specials.add(move.name);
 }
 
-// Physics and trails share a trajectory. An airborne launch keeps its original height.
+// Physics and trails use the same launch height and trajectory.
 export function shotHeight(s, age = s.age) {
   const spec = props[s.m.name];
   if (s.m.name === 'bubble') return 0.42 + 0.31 * Math.abs(Math.sin(age * 14));
   const base = s.originY ?? 0;
+  if (spec?.pattern === 'squirrel') {
+    // A gentle toss, then the squirrel runs the last stretch on all fours.
+    const t = age - 0.25;
+    const drop = t < 0 ? 0.45 * (t / 0.25) ** 2 : 0.81 * (t / 0.37) ** 2;
+    return Math.max(0.54, base + 1.35 - drop);
+  }
   if (spec?.pattern === 'bounce') return base + 0.38 + 0.37 * Math.abs(Math.sin(age * 11));
   if (spec?.pattern === 'wave') return base + 0.96 + 0.27 * Math.sin(age * 12);
   return base + (spec?.low ? 0.42 : spec?.pattern && !spec.high ? 0.92 : 1.17);
@@ -87,14 +103,18 @@ function cpuInReach(name, dist, rival) {
   const [start, , reach] = attacks[name];
   const spec = props[name] ?? {};
   if ((spec.high && rival.duck) || (spec.low && rival.y > 0.56)) return false;
-  if (spec.shot) return true;
+  // A launched shot starts 0.55 ahead and connects inside another 0.55.
+  if (spec.shot) return !spec.pattern || dist < reach + 1.1;
   const back = spec.retreat ?? 0;
   const advance = (spec.drive ?? 0) * (start + 0.07 - back);
   return dist <= reach + advance - 5 * back;
 }
-const canCancel = (m, action) => {
+const canCancel = (m, action, art) => {
   if (!m.landed || m.age < m.lastHit + 0.047 || m.n < (props[m.name]?.hits ?? 1)) return false;
   if (action === 'up') return launches(m.name) || ['jab', 'cross', 'air'].includes(m.name);
+  // Confirm a normal into any motion. A special needs a higher-cost super
+  // to cancel, so two free motions can never chain into one another.
+  if (art) return !specials.has(m.name) || (art.cost >= 50 && moveCost(m.name) < art.cost);
   // Free strikes can chain into skills. A technique can finish with a special.
   if (action === 'special') return moveCost(m.name) < 100;
   if (['jab', 'cross', 'air', 'flurry'].includes(m.name)) return true;
@@ -114,7 +134,7 @@ function attackTime(m, dt) {
   if (m.age + dt < due || m.age + dt >= due + (spec?.active ?? 0.112)) return Infinity;
   return spec?.shot ? 0 : Math.max(0, due - m.age);
 }
-function player(id, side) {
+function player(id, side, maxHp) {
   return {
     id,
     pet: pets[id],
@@ -131,8 +151,8 @@ function player(id, side) {
     vy: 0,
     vx: 0,
     walk: 0,
-    hp: MAX_HP,
-    maxHp: MAX_HP,
+    hp: maxHp,
+    maxHp,
     meter: 100,
     powerBoost: 1,
     powerTime: 0,
@@ -175,7 +195,9 @@ function player(id, side) {
 }
 export class Match {
   constructor(p1, p2, level, emit = () => {}, options = {}) {
-    this.players = [player(p1, 0), player(p2, 1)];
+    const scale = options.saver ? 0.75 : 1;
+    const hp = Math.round(MAX_HP * scale);
+    this.players = [player(p1, 0, hp), player(p2, 1, hp)];
     const cpu = options.cpu ?? [false, true];
     this.cpuSides = [!!cpu[0], !!cpu[1]];
     this.random = options.random ?? defaultRandom;
@@ -184,7 +206,7 @@ export class Match {
     this.level = level;
     this.emit = emit;
     this.time = 0;
-    this.deadline = ROUND_SECONDS;
+    this.deadline = ROUND_SECONDS * scale;
     this.remaining = this.deadline;
     this.winner = null;
     this.freeze = 0;
@@ -216,14 +238,16 @@ export class Match {
       }
       return;
     }
-    if (action === 'up' || ['light', 'heavy', 'skill', 'special', 'range'].includes(action)) {
+    const slot = typeof action === 'string' && action.startsWith('motion:') ? action.slice(7) : null;
+    const art = slot && Object.hasOwn(arts[p.id], slot) ? arts[p.id][slot] : null;
+    if (art || action === 'up' || ['light', 'heavy', 'skill', 'special', 'range'].includes(action)) {
       if (p.queue.length < 4)
-        p.queue.push({ action, modifier, down, expires: this.time + 0.33 + 0.12 * p.queue.length });
+        p.queue.push({ action, modifier, down, art, expires: this.time + 0.33 + 0.12 * p.queue.length });
     }
   }
-  attack(p, { action, modifier, down }, axis = 0) {
+  attack(p, { action, modifier, down, art }, axis = 0) {
     const m = p.move;
-    if (p.charge || p.stun || (m && !canCancel(m, action))) return false;
+    if (p.charge || p.stun || (m && !canCancel(m, action, art))) return false;
     const air = p.y > 0.03 || p.vy > 0.2;
     if (action === 'up') {
       if (air && !p.airHop) return true;
@@ -244,7 +268,9 @@ export class Match {
     const kit = moves[p.id];
     const low = !modifier && down && !air ? (action === 'skill' ? kit.lowSkill : kit.lowSpecial) : null;
     let name;
-    if (action === 'light') {
+    if (art) {
+      name = art.name;
+    } else if (action === 'light') {
       if (modifier) name = 'flurry';
       else if (air) name = 'air';
       else if (down) name = 'sweep';
@@ -411,6 +437,12 @@ export class Match {
     // A projectile in flight can connect while its owner is still stunned.
     m.landed = true;
     m.lastHit = m.age;
+    // A shot owns a copy of the attack. Confirm it only for its original
+    // animation, never a newer cast that happened to have the same name.
+    if (m.shot && m.source === p.move && p.move) {
+      p.move.landed = true;
+      p.move.lastHit = p.move.age;
+    }
     this.freeze = pow >= 12 ? 0.082 : 0.043;
     this.emit('hit', b, { name, damage, power: pow, by: p, dir: facing });
     return true;
@@ -470,6 +502,17 @@ export class Match {
       // Sometimes bank the last half bar for a signature or a full route.
       const save = a.meter >= 50 && a.meter < 100 && r() < 0.37 + 0.1 * lv;
       const enhanced = !save && a.meter >= 25 && r() < 0.1 + lv * 0.08;
+      const chase = (name) => {
+        if (launches(name) && r() < 0.21 + 0.24 * lv) a.follow = 1;
+      };
+      let art;
+      if (!a.y && r() < 0.16 + lv * 0.08) {
+        const options = motionKits[a.id].filter((move) =>
+          move.cost <= a.meter && (!save || !move.cost) && ready(move.name) &&
+          (!move.requiresCounter || danger) && (!move.shot || dist > 1.65),
+        );
+        if (options.length) art = options[Math.floor(r() * options.length)];
+      }
       if (a.splashArmed && a.vy < 0 && dist < 2.35 && !danger) {
         // Moo can finish the jump for a push instead of always diving.
         a.want = dist > 1.6 ? a.dir : 0;
@@ -515,11 +558,14 @@ export class Match {
       } else if (a.pet.id === 'kabosu' && a.traitTime > 0 && dist > 1.65) {
         a.want = a.dir;
         this.cmd('up', a.side);
+      } else if (a.pet.id === 'barkleigh' && a.traitTime > 0 && !a.y && dist < 4.5 && r() < 0.53 + lv * 0.14) {
+        this.cmd('skill', a.side);
       } else if (
         !a.y && kit.lowSpecial && !kit.lowSpecial.fortify && a.meter >= kit.lowSpecial.cost &&
         ready(kit.lowSpecial.name) && r() < (b.duck ? 0.36 : 0.11)
       ) {
         this.cmd('special', a.side, false, true);
+        chase(kit.lowSpecial.name);
       } else if (
         !a.y && kit.lowSkill && !kit.lowSkill.counter && dist < kit.lowSkill.stats[2] && ready(kit.lowSkill.name) &&
         r() < (b.duck ? 0.32 : 0.13)
@@ -548,10 +594,16 @@ export class Match {
         else this.cmd('special', a.side, r() < 0.35);
       } else if (dist < 3.7 && r() < (0.16 - 0.052 * lv) * pref.retreat) {
         a.want = -a.dir;
+      } else if (art) {
+        this.cmd('motion:' + art.slot, a.side);
+        chase(art.name);
       } else if ((signature || ultimate) && r() < 0.29 + 0.12 * lv) {
-        this.cmd('special', a.side, !signature || (ultimate && r() < 0.44));
+        const useUltimate = !signature || (ultimate && r() < 0.44);
+        this.cmd('special', a.side, useUltimate);
+        chase(useUltimate ? kit.ultimate.name : a.pet.kind);
       } else if (!save && a.meter >= 50 && ready(kit.tech.name) && r() < 0.12 + 0.04 * lv) {
         this.cmd('skill', a.side, true);
+        chase(kit.tech.name);
       } else if (
         a.pet.kind === 'nova' && a.meter >= 20 &&
         (ready('honk') || (a.meter >= 50 && ready('loud'))) && r() < 0.19
@@ -683,7 +735,7 @@ export class Match {
           originY: p.y,
           speed: spec.speed ?? 6.55,
           age: 0,
-          m: { ...m, shot: true, dir: p.dir },
+          m: { ...m, shot: true, dir: p.dir, source: m },
         };
         shot.y = shotHeight(shot);
         this.shots.push(shot);

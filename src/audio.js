@@ -81,6 +81,25 @@ const transitions = {
       n(u + 0.009, 'noise', [1610, 510], 0.094, 0.098, 0.008, pan);
     }
   },
+  chase(n) {
+    // A squirrel crosses the stage, cracks an acorn and zips away from the heavier paws.
+    for (let i = 0; i < 9; i++) {
+      const pan = -0.71 + i * 0.125;
+      n(0.04 + i * 0.029, 'mallet', [i % 2 ? 712 : 580, 231], 0.087, 0.075, 0.006, pan);
+    }
+    for (const u of [0.315, 0.361, 0.447, 0.484, 0.523]) {
+      n(u, 'noise', [7800, 1890], 0.088, 0.15, 0.009, 0.29);
+      n(u, 'mallet', [1281, 442], 0.073, 0.086, 0.004, 0.29);
+    }
+    n(0.568, 'sine', [952, 2012, 1670], 0.152, 0.076, 0.042, 0.29);
+    n(0.601, 'noise', [533, 3000, 733], 0.38, 0.167, 0.135, 0.36);
+    for (let i = 0; i < 11; i++) {
+      const u = 0.63 + i * 0.031;
+      const pan = i * 0.06 + (i % 2 ? 0.14 : -0.16);
+      n(u, 'sine', [i % 2 ? 246 : 175, 78], 0.136, 0.131 - i * 0.006, 0.006, pan);
+      n(u + 0.012, 'noise', [2884, 533], 0.101, 0.111, 0.018, pan);
+    }
+  },
   fan(n) {
     // Winch, stand, switch, then the low motor and the pulsing rush of the blades.
     n(0.045, 'triangle', [469, 244, 237, 130], 1.01, 0.066, 0.21, -0.49);
@@ -133,6 +152,103 @@ const transitions = {
   },
 };
 
+// Each fighter has an instrument and a home note. The input sequence transposes
+// the phrase, while the animation and hit windows set its contour and rhythm.
+const instruments = {
+  winstony: ['honk', 52],
+  emmy: ['glass', 65],
+  bender: ['reed', 50],
+  kabosu: ['mallet', 57],
+  grumpy: ['pulse', 46],
+  oatmeal: ['sine', 67],
+  moo: ['funk', 48],
+  pesto: ['bass', 43],
+  micky: ['keys', 64],
+  enzo: ['neon', 53],
+  kitty: ['chip', 62],
+  rumi: ['triangle', 57],
+  barkleigh: ['mallet', 62],
+  badger: ['funk', 50],
+  harambe: ['bass', 38],
+  punch: ['keys', 69],
+};
+const intervals = { DFJ: 0, DFK: -5, DBJ: 3, DBK: 5, BFI: 7, FDFK: 10, BDFL: -7, BDFO: 12 };
+
+function motionCue(n, pet, move, launch) {
+  const [wave, note] = instruments[pet] ?? ['keys', 57];
+  const f = hz(note + (intervals[move.slot] ?? 0));
+  const level = move.cost >= 50 ? 0.108 : 0.082;
+  const start = move.stats[0];
+  if (!launch) {
+    n(0, wave, [f * 0.53, f, f * 1.5], start, level * 0.77, start * 0.56);
+    n(0, 'noise', [510, 3230], start, level, start * 0.63);
+    if (move.shot) return; // Launch is emitted per projectile, unless the windup is interrupted.
+  }
+  const hits = launch ? 1 : (move.hits ?? 1);
+  for (let i = 0; i < hits; i++) {
+    const t = launch ? 0 : start + i * (move.gap ?? 0);
+    const pan = i % 2 ? 0.28 : -0.28;
+    switch (move.fx) {
+      case 'comet':
+        n(t, wave, [f * 4, f * 1.5, f * 0.45], 0.23, level, 0.018);
+        n(t, 'noise', [4900, 710], 0.203, 0.137, 0.048);
+        break;
+      case 'wave':
+        n(t, wave, [f, f * 2, f, f * 1.5, f], 0.318, level, 0.066);
+        n(t, 'sine', [139, 59], 0.176, 0.157);
+        break;
+      case 'claw':
+        n(t, 'noise', [8370, 1610], 0.139, 0.172, 0.016, pan);
+        n(t + 0.026, wave, [f * 3, f], 0.104, level, 0.008, -pan);
+        break;
+      case 'rush':
+        n(t, 'noise', [430, 2540, 720], 0.216, 0.16, 0.065, pan);
+        n(t, wave, [f * 1.6, f * 0.41], 0.19, level, 0.022);
+        break;
+      case 'lift':
+        n(t, wave, [f * 0.57, f, f * 2.2], 0.226, level, 0.084);
+        n(t, 'noise', [620, 5100], 0.237, 0.138, 0.103);
+        break;
+      case 'spin':
+        n(t, wave, [f, f * 2, f], 0.169, level, 0.054, pan);
+        n(t + 0.061, 'noise', [4000, 1591], 0.157, 0.134, 0.053, -pan);
+        break;
+      case 'crush':
+        n(t, 'bass', [169, 63, 35], 0.293, 0.19);
+        n(t, wave, [f * 2, f * 0.55], 0.193, level);
+        n(t, 'noise', [4570, 518], 0.24, 0.161);
+        break;
+      case 'veil':
+        n(t, wave, [f, f * 1.5], 0.242, level, 0.023, pan);
+        n(t, 'glass', [f * 2.02, f], 0.292, 0.069, 0.052, -pan);
+        break;
+      case 'spark':
+        n(t, wave, f * 1.5, 0.131, level, 0.004, pan);
+        n(t + 0.031, 'glass', f * 2, 0.169, level * 0.86, 0.009, -pan);
+        break;
+    }
+  }
+}
+
+// A one-bar funk riff. The first four notes double as the character-select cue.
+// The chant lands on the first four eighths, then “don't” and “care” on 3 and 4.
+function badgerRiff(n, tease = false) {
+  const beat = 60 / 130;
+  const riff = [50, 53, 57, 55, 48, 45, 50, 38];
+  for (let i = 0; i < (tease ? 4 : riff.length); i++) {
+    const t = (i * beat) / 2,
+      f = hz(riff[i]);
+    n(t, 'funk', [f * 1.13, f, f], 0.207, tease ? 0.066 : 0.123, 0.009);
+    if (tease) continue;
+    n(t, 'noise', [8100, 5860], i % 2 ? 0.096 : 0.054, 0.067, 0.004, 0.34);
+    if (i % 2) n(t, 'chip', f * 4, 0.156, 0.048, 0.013, -0.24);
+  }
+  if (tease) return;
+  for (const i of [0, 1.75, 2, 3]) n(i * beat, 'sine', [142, 52, 39], 0.248, 0.19);
+  for (const i of [1, 3]) n(i * beat, 'noise', [3150, 900], 0.167, 0.114, 0.011, -0.23);
+  for (const note of [62, 65, 69]) n(3 * beat, 'neon', hz(note), 0.399, 0.047, 0.029);
+}
+
 export class Soundtrack {
   constructor(voices = globalThis.files?.voices) {
     this.voices = voices;
@@ -162,14 +278,32 @@ export class Soundtrack {
     }
   }
 
-  unlock() {
+  // A shared fight link can start before the browser grants audio playback.
+  // Keep listening until a gesture actually works (a touch may only unlock on release).
+  _waitForGesture() {
+    if (this.gesture) return;
+    this.gesture = new AbortController();
+    const options = { capture: true, passive: true, signal: this.gesture.signal };
+    const retry = () => this.unlock(true);
+    for (const type of ['keydown', 'pointerdown', 'touchend', 'click'])
+      globalThis.window?.addEventListener(type, retry, options);
+  }
+
+  _resumeScore() {
+    if (!this.gesture || this.ctx.state !== 'running') return;
+    this.gesture.abort();
+    this.gesture = null;
+    this._score();
+  }
+
+  unlock(retry = false) {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (!Audio) return;
+    if (!Audio || (this.gesture && !retry)) return;
     if (!this.ctx) {
       try {
         this.ctx = new Audio();
       } catch {
-        return;
+        return this._waitForGesture();
       }
       const c = this.ctx;
       const limiter = c.createDynamicsCompressor();
@@ -199,9 +333,14 @@ export class Soundtrack {
         reed: wave([0.48, 0.58, 0.9, 0.28, 0.47, 0.16, 0.13, 0.11, 0.12, 0.08]),
         purr: wave([0.86, 0.48, 0.12, 0.44, 0.56, 0.08, 0.11, 0.06, 0.26, 0.13]),
       };
-      this._score();
+      if (c.state === 'running' && !this.gesture) this._score();
     }
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    if (this.ctx.state === 'running') return this._resumeScore();
+    this._waitForGesture();
+    this.ctx
+      .resume()
+      .then(() => this._resumeScore())
+      .catch(() => {});
   }
 
   setMuted(on) {
@@ -250,13 +389,13 @@ export class Soundtrack {
     if (this.mode === mode) return;
     this.cancelTransition();
     this._hush();
-    // A deciding hit can land at the very start of Micky’s sustained final note.
-    const finishBeam =
+    // Let the winner finish Micky's last Ha or Honey Badger's one-bar hook.
+    const finishChant =
       mode === 'win' &&
-      winner?.move?.name === beam.name &&
-      winner.move.age >= winner.move.start &&
-      winner.side === this.chantOwner;
-    this._clearCalls(finishBeam);
+      winner?.side === this.chantOwner &&
+      (this.chantName === 'badger-chant' ||
+        (winner?.move?.name === beam.name && winner.move.age >= winner.move.start));
+    this._clearCalls(finishChant);
     this._stopLasers();
     this.preview = false;
     this.mode = mode;
@@ -308,6 +447,7 @@ export class Soundtrack {
     if (this.chantEnd > now) this._hush();
     this.chant.gain.setTargetAtTime(0, now, 0.01);
     this.chant = null;
+    this.chantName = null;
     if (this.music && this.chantEnd > now) {
       this.music.gain.cancelScheduledValues(now);
       this.music.gain.setTargetAtTime(this.musicLevel, now, 0.055);
@@ -327,6 +467,7 @@ export class Soundtrack {
     this._hush();
     this._clearCalls();
     this.chant = this.ctx.createGain();
+    this.chantName = name;
     this.chantOwner = owner;
     this.chant.connect(this.master);
     if (!this._voice(t, name, 1, 0.66, 0, this.chant)) return;
@@ -376,7 +517,8 @@ export class Soundtrack {
       this.music = null;
     }
     const arena = this.mode === 'fight' || this.preview;
-    if (this.muted || this.choice === 'off' || (!arena && !progressions[this.mode])) return;
+    if (this.gesture || this.muted || this.choice === 'off' || (!arena && !progressions[this.mode]))
+      return;
     this.music = c.createGain();
     this.musicLevel = arena ? (this.preview ? 0.31 : 0.39) : 0.33;
     this.music.gain.value = this.musicLevel;
@@ -384,7 +526,7 @@ export class Soundtrack {
     const step = 15 / (arena ? this.track.bpm : this.mode === 'win' ? 108 : 112);
     const swing = arena ? this.track.swing : 0.055;
     let tick = arena ? this.fightTick : 0,
-      at = c.currentTime + (this.mode === 'win' ? 0.92 : 0.03);
+      at = this.mode === 'win' ? Math.max(c.currentTime + 0.92, this.chantEnd) : c.currentTime + 0.03;
     const schedule = () => {
       if (globalThis.document?.hidden) return;
       const now = c.currentTime;
@@ -545,17 +687,21 @@ export class Soundtrack {
       this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
-  play(id, variant = 0, owner = variant) {
+  play(id, variant = 0, owner = variant, move) {
     if (!this.ctx || this.muted) return;
+    // A blocked clock stays at zero. Don't replay a backlog of hits on the first tap.
+    if (this.gesture && !globalThis.navigator?.userActivation?.isActive) return;
     const t = this.ctx.currentTime + 0.003;
-    const key = id === 'lasers' ? id + owner : id;
+    const key = id === 'lasers' || id === 'motion' || id === 'launch' ? id + owner : id;
     if (t - this.last[key] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[key] = t;
     if (Object.hasOwn(transitions, id)) return this._transition(id, t);
-    const chant = id === 'nova' || id === 'beam';
-    if (chant) this._chant(t, id === 'nova' ? 'hakai' : 'beam', owner);
+    const pet = pets[variant]?.id;
+    const hook = id === 'tunnel' || (id === 'victory' && pet === 'badger' && t >= (this.nextHook ?? 0));
+    const chant = hook || id === 'nova' || id === 'beam';
+    if (chant) this._chant(t, hook ? 'badger-chant' : id === 'nova' ? 'hakai' : 'beam', owner);
     let bus = chant ? this.chant : this.master;
-    if (pets[variant]?.id === 'winstony' && replies[id]) this._reply(t, id);
+    if (pet === 'winstony' && replies[id]) this._reply(t, id);
     const n = (delay, wave, pitch, length, level, ...options) => {
       // A hit still makes contact during a shout, at a lower level so the syllables carry.
       const ducked = !chant && t + delay < this.chantEnd;
@@ -570,6 +716,23 @@ export class Soundtrack {
         ...options,
       );
     };
+    if (hook) {
+      this.nextHook = t + 10;
+      badgerRiff(n);
+      if (id === 'tunnel') {
+        const start = moves[variant].ultimate.stats[0];
+        n(0, 'noise', [390, 1690, 633], start, 0.097, start * 0.52);
+        n(start, 'bass', [56, 104, 235], 0.254, 0.125, 0.034);
+      }
+      return;
+    }
+    if ((id === 'motion' || id === 'launch') && move?.fx) {
+      if (id === 'motion') {
+        if (pet === 'barkleigh') this._voice(t, pet, 1.06, 0.46, move.cost >= 50 ? 0 : 0.253);
+        else if (move.cost >= 50) this._voice(t, pet, 1, 0.39);
+      }
+      return motionCue(n, pet, move, id === 'launch');
+    }
     const chime = (notes, spacing, vol, delay = 0) =>
       notes.forEach((note, i) => {
         const d = delay + spacing * i,
@@ -586,8 +749,12 @@ export class Soundtrack {
         this._hush();
         this._clearCalls();
         n(0, 'sine', [254, 105, 61], 0.17, 0.158);
-        chime([74, 81], 0.056, 0.052);
-        const name = 'name-' + pets[variant]?.id;
+        if (pet === 'badger') {
+          bus = this.calls = this.ctx.createGain();
+          bus.connect(this.master);
+          badgerRiff(n, true);
+        } else chime([74, 81], 0.056, 0.052);
+        const name = 'name-' + pet;
         if (this.commentary && this.voices?.[name]) {
           this.ringside = this.ctx.createGain();
           this.ringside.connect(this.master);
@@ -623,6 +790,7 @@ export class Soundtrack {
         n(0, 'triangle', [429, 101], 0.152, 0.069, 0.041);
         break;
       case 'upper':
+        if (pet === 'barkleigh') this._voice(t, pet, 1.13, 0.4, 0.25);
         n(0, 'noise', [260, 1250, 4550], 0.213, 0.164, 0.073);
         n(0.025, 'bass', [72, 211, 390], 0.186, 0.133, 0.051);
         break;
@@ -644,7 +812,51 @@ export class Soundtrack {
         // Wait for the simulation to emit launch. An interrupted windup is silent after the inhale.
         const { name, stats, pattern, speed } = arsenal[variant].range;
         const root = hz(35 + Math.round(speed * 3));
-        if (name === 'biscuit') {
+        if (move === 'squirrel') {
+          // The flying squirrel squeaks on its way up, then scrambles on landing.
+          n(0, 'noise', [641, 3200, 1190], 0.266, 0.11, 0.093);
+          n(0.02, 'sine', [821, 1593, 1283, 736], 0.244, 0.069, 0.063);
+          for (const d of [0.59, 0.657, 0.714])
+            n(d, 'mallet', [645, 191], 0.107, 0.079, 0.006, d === 0.657 ? -0.21 : 0.21);
+        } else if (move === 'chew') {
+          for (const d of [0, 0.019, 0.061]) {
+            n(d, 'noise', [4900, 1670], 0.091, 0.153);
+            n(d, 'mallet', [1776 - 9200 * d, 347], 0.096, 0.102);
+          }
+          n(0.062, 'triangle', [496, 859, 283], 0.197, 0.068, 0.048);
+        } else if (name === 'gravel') {
+          if (id === 'range') {
+            n(0, 'noise', [984, 3250], stats[0], 0.137, stats[0] * 0.57);
+          } else {
+            n(0, 'noise', [5250, 780], 0.183, 0.138);
+            for (const d of [0, 0.025, 0.073, 0.118])
+              n(d, 'mallet', [715 - d * 1800, 176], 0.085, 0.105, 0.004, d * 6 - 0.36);
+          }
+        } else if (name === 'melon') {
+          if (id === 'range') {
+            n(0, 'bass', [63, 139], stats[0], 0.123, stats[0] * 0.64);
+          } else {
+            n(0, 'mallet', [186, 102, 91], 0.29, 0.189);
+            n(0, 'noise', [1541, 403], 0.28, 0.138, 0.041);
+            n(0.137, 'sine', [151, 76], 0.189, 0.127);
+          }
+        } else if (name === 'fruit') {
+          if (id === 'range') {
+            n(0, 'noise', [1300, 4920], stats[0], 0.098, stats[0] * 0.52);
+          } else {
+            n(0, 'mallet', [280, 609, 488], 0.12, 0.147, 0.018);
+            n(0.023, 'sine', [615, 1330, 729], 0.21, 0.067, 0.057);
+          }
+        } else if (name === 'tennis') {
+          if (id === 'range') {
+            n(0, 'noise', [440, 2200], stats[0], 0.113, 0.074);
+            this._voice(t, 'barkleigh', 1.14, 0.46, 0.22);
+          } else {
+            n(0, 'mallet', [492, 162, 231], 0.167, 0.193);
+            n(0, 'noise', [3080, 1330], 0.134, 0.157, 0.011);
+            n(0.011, 'sine', [147, 86], 0.132, 0.163);
+          }
+        } else if (name === 'biscuit') {
           if (id === 'range') {
             // Crinkle the treat bag. Save the whistle for the actual toss.
             for (const fraction of [0, 0.19, 0.54, 0.68])
@@ -958,6 +1170,115 @@ export class Soundtrack {
           n(delay + 0.16, 'sine', [162, 67], 0.141, 0.127);
         }
         break;
+      case 'yap': {
+        // Fit the first bark to both hits. The full double bark is slower.
+        const { stats, gap } = moves[variant].skill;
+        for (let i = 0; i < 2; i++) {
+          const hit = stats[0] + i * gap;
+          this._voice(t + hit - 0.081, 'barkleigh', i ? 1.13 : 1.04, 0.52, i ? 0.26 : 0.17);
+          n(hit, 'noise', [2900, 831], 0.119, 0.094, 0.016, i ? 0.24 : -0.24);
+        }
+        break;
+      }
+      case 'chew':
+        this._voice(t, 'barkleigh', 0.93, 0.44, 0.258);
+        n(0.18, 'noise', [710, 4310], 0.099, 0.094, 0.031);
+        break;
+      case 'squirrel':
+        this._call(t, variant);
+        n(0.04, 'noise', [490, 2610], 0.188, 0.092, 0.065);
+        break;
+      case 'stampede': {
+        this._voice(t, 'barkleigh', 1.035, 0.58);
+        const { stats, hits, gap } = moves[variant].ultimate;
+        for (let i = 0; i < hits; i++) {
+          const hit = stats[0] + i * gap;
+          const pan = -0.42 + 0.28 * i;
+          n(hit, 'bass', [204, 83, 64], 0.19, 0.112, 0.009, pan);
+          n(hit, 'noise', [2430, 540], 0.161, 0.105, 0.016, pan);
+          n(hit + 0.042, 'mallet', [704 - 63 * i, 295], 0.095, 0.081, 0.007, pan);
+        }
+        n(0.664, 'sine', [913, 1480, 910], 0.246, 0.067, 0.042, 0.56);
+        break;
+      }
+      case 'scrabble': {
+        const { stats, gap } = moves[variant].skill;
+        for (const [i, d] of [stats[0], stats[0] + gap].entries()) {
+          const pan = i ? 0.27 : -0.27;
+          n(d - 0.086, 'noise', [631, 4223, 1021], 0.179, 0.18, 0.07, pan);
+          n(d, 'mallet', [370, 129], 0.117, 0.133, 0.008, pan);
+        }
+        break;
+      }
+      case 'roll':
+        for (let i = 0; i < 4; i++) {
+          n(0.115 * i, 'noise', [421, 2240, 385], 0.181, 0.135, 0.074, i * 0.19 - 0.3);
+          n(0.16 + 0.115 * i, 'bass', [131 + 8 * i, 51], 0.14, 0.138);
+        }
+        break;
+      case 'houdini':
+        this._call(t, variant);
+        n(0, 'noise', [2251, 515], 0.126, 0.115, 0.052, -0.34);
+        n(0.11, 'noise', [331, 3520], 0.219, 0.154, 0.113, 0.31);
+        n(0.24, 'bass', [215, 71, 47], 0.277, 0.168);
+        chime([77, 84, 89], 0.058, 0.048, 0.27);
+        break;
+      case 'knuckle':
+        n(0, 'noise', [450, 1850, 530], 0.212, 0.151, 0.096);
+        n(0.15, 'mallet', [213, 94], 0.181, 0.175);
+        break;
+      case 'shoulder':
+        n(0, 'noise', [315, 1980, 381], 0.311, 0.193, 0.133);
+        n(0.19, 'bass', [161, 62, 42], 0.312, 0.194);
+        n(0.23, 'noise', [1526, 212], 0.239, 0.158);
+        break;
+      case 'drum':
+        this._call(t, variant);
+        // Alternate cupped palms, with a deeper resonance on the last beat.
+        for (let i = 0; i < 4; i++) {
+          const d = 0.2 + 0.14 * i;
+          const pan = i % 2 ? 0.31 : -0.31;
+          n(d, 'noise', [2150, 387], 0.112, 0.155, 0.006, pan);
+          n(d, 'mallet', [i % 2 ? 385 : 332, 261], 0.165, 0.136, 0.008, pan);
+          n(d, 'sine', [171, i === 3 ? 63 : 117], i === 3 ? 0.32 : 0.146, 0.17);
+        }
+        break;
+      case 'tremor': {
+        const start = moves[variant].ultimate.stats[0];
+        this._voice(t, pet, 0.93, 0.57);
+        n(0, 'noise', [412, 3110, 704], start, 0.158, start * 0.79);
+        n(start, 'bass', [181, 78, 46, 37], 0.575, 0.25);
+        n(start, 'noise', [3410, 578, 181], 0.485, 0.24);
+        for (const pan of [-0.6, 0.6]) n(start + 0.098, 'noise', [870, 253], 0.37, 0.185, 0.089, pan);
+        break;
+      }
+      case 'perch':
+        this._voice(t, pet, 1.1, 0.41, 0.315);
+        n(0, 'triangle', [232, 574, 837], 0.193, 0.063, 0.051);
+        n(0.12, 'sine', [231, 91], 0.134, 0.106);
+        break;
+      case 'blanket':
+        n(0, 'noise', [530, 3580, 1140], 0.22, 0.145, 0.113, -0.31);
+        n(0.144, 'noise', [2390, 910, 280], 0.336, 0.195, 0.093, 0.31);
+        n(0.17, 'sine', [282, 96], 0.14, 0.108);
+        break;
+      case 'plush':
+        this._call(t, variant);
+        n(0.113, 'noise', [2200, 610], 0.218, 0.117, 0.088);
+        n(0.23, 'sine', [143, 69, 119], 0.24, 0.135);
+        n(0.257, 'keys', [312, 680, 777, 538], 0.266, 0.071, 0.078);
+        break;
+      case 'parade': {
+        const { stats, gap } = moves[variant].ultimate;
+        this._call(t, variant);
+        for (const [i, note] of [74, 77, 81, 86].entries()) {
+          const d = stats[0] + i * gap;
+          n(d, 'mallet', hz(note), 0.269, 0.12, 0.009, i % 2 ? 0.27 : -0.27);
+          n(d, 'sine', [184, 81], 0.133, 0.12);
+          n(d + gap / 2, 'noise', [6790, 3830], 0.071, 0.091);
+        }
+        break;
+      }
       case 'tug':
       case 'dexter': {
         // The plush squeaks on compression. Dexter answers in a lower register.

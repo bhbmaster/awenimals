@@ -6,7 +6,7 @@ const descriptions = {
   local: 'First to two wins. Share a keyboard, pair two controllers or mix both.',
   watch: 'Watch two CPUs battle. Pick a rematch or let the next fight start.',
   tower: 'Win two rounds per floor. Face Micky at Spring on the sixth floor.',
-  saver: 'Pick the first two pets and arena. The CPUs take it from there.',
+  saver: 'Pick the first two pets and arena. Short rounds start with 225 HP and 135 seconds.',
 };
 const icons = {
   solo: 'M4 22v-3a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v3 M12 2a4 4 0 1 1 0 8 4 4 0 1 1 0-8',

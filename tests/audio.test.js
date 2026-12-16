@@ -5,6 +5,9 @@ import { pets } from '../src/pets.js';
 import { songs } from '../src/score.js';
 import { stages } from '../src/arenas.js';
 import { Soundtrack } from '../src/audio.js';
+import { moves } from '../src/moves.js';
+import { arsenal } from '../src/arsenal.js';
+import { arts } from '../src/arts.js';
 
 const dir = new URL('../audio/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, dir));
@@ -14,9 +17,9 @@ const voices = Object.fromEntries(
 );
 
 test('every original pet has an individual call and Micky has a full four-second purr', () => {
-  const calls = pets.slice(0, 12).map(({ id }) => voices[id]);
+  const calls = pets.slice(0, 16).map(({ id }) => voices[id]);
   assert.ok(calls.every(Boolean));
-  assert.equal(new Set(calls).size, 12);
+  assert.equal(new Set(calls).size, 16);
   assert.equal(read('purr.wav').length - 44, 24000 * 2 * 4);
 });
 
@@ -77,6 +80,165 @@ function samplePlayer(pack = voices) {
   s.commentary = true;
   return { s, starts };
 }
+
+test('autoplay resumes on the first click, touch or key with no backlog of hits', async (t) => {
+  const win = new EventTarget();
+  const globals = { AudioContext: class {}, window: win };
+  for (const [name, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    });
+  }
+  for (const type of ['click', 'pointerdown', 'touchend', 'keydown']) {
+    const { s, starts } = samplePlayer();
+    let attempts = 0,
+      songs = 0;
+    s.ctx.state = 'suspended';
+    s.ctx.resume = async () => {
+      if (++attempts === 1) throw new Error('gesture required');
+      s.ctx.state = 'running';
+    };
+    s._score = () => songs++;
+    s.unlock();
+    s.play('select', 0);
+    assert.equal(starts.length, 0);
+    win.dispatchEvent(new Event(type));
+    await Promise.resolve();
+    win.dispatchEvent(new Event(type));
+    assert.equal(attempts, 2);
+    assert.equal(songs, 1);
+    assert.equal(s.gesture, null);
+    s.play('select', 0);
+    assert.equal(starts.length, 1);
+  }
+});
+
+test('Barkleigh answers with her own double bark and times her two yaps to their hits', () => {
+  const id = pets.findIndex((p) => p.id === 'barkleigh');
+  const { s, starts } = samplePlayer();
+  s.play('select', id);
+  s.commentary = false;
+  for (const cue of ['select', 'yap', 'chew', 'squirrel', 'stampede', 'range']) {
+    s.ctx.currentTime++;
+    s.play(cue, id);
+  }
+  assert.deepEqual(
+    starts.map((v) => v.name),
+    ['name-barkleigh', ...Array(7).fill('barkleigh')],
+  );
+  assert.ok(starts[1].end - starts[1].t > 0.6);
+  assert.ok(Math.abs(starts[3].t - starts[2].t - 0.15) < 0.001);
+});
+
+test('Barkleigh’s fetch, crunch and squirrel make three different release sounds', () => {
+  const id = pets.findIndex((p) => p.id === 'barkleigh');
+  const signatures = ['tennis', 'chew', 'squirrel'].map((shot) => {
+    const { s, starts } = samplePlayer();
+    const waves = [];
+    s._note = (_, at, wave) => waves.push(wave);
+    s.play('launch', id, 0, shot);
+    assert.equal(starts.length, 0);
+    assert.ok(waves.length);
+    return waves.join();
+  });
+  assert.equal(new Set(signatures).size, 3);
+});
+
+test('Badger’s name gets a short riff, the tunnel gets a sung bar and victory respects the cooldown', () => {
+  const id = pets.findIndex((p) => p.id === 'badger');
+  const { s, starts } = samplePlayer();
+  const riff = [];
+  s._note = (_, t, wave, pitch) => {
+    if (wave === 'funk') riff.push(pitch);
+  };
+  s.play('select', id);
+  const tease = riff.splice(0);
+  assert.equal(tease.length, 4);
+  s.commentary = false;
+  s.ctx.currentTime = 1;
+  s.play(moves[id].ultimate.name, id, 1);
+  assert.equal(riff.length, 8);
+  assert.deepEqual(tease, riff.slice(0, 4));
+  assert.equal(starts[0].name, 'name-badger');
+  assert.equal(starts[1].name, 'badger-chant');
+  assert.ok(Math.abs(starts[1].end - starts[1].t - (4 * 60) / 130) < 0.001);
+  const bus = s.chant;
+  s.ctx.currentTime = 1.29;
+  s.setMode('win', { side: 1 });
+  assert.equal(s.chant, bus);
+  s.ctx.currentTime = 6;
+  s.play('victory', id);
+  assert.equal(starts.at(-1).name, 'badger');
+  s.ctx.currentTime = 12;
+  s.play('victory', id);
+  assert.equal(starts.at(-1).name, 'badger-chant');
+  s.setMode('select');
+  assert.equal(s.chant, null);
+});
+
+test('each new fighter has a call, named selection, special effects and a unique projectile', () => {
+  const releases = new Set();
+  for (const pet of ['barkleigh', 'badger', 'harambe', 'punch']) {
+    const id = pets.findIndex((p) => p.id === pet);
+    const { s, starts } = samplePlayer();
+    const kit = moves[id];
+    const notes = [];
+    s._note = (_, at, wave, pitch, length, gain, attack = 0.004) => {
+      assert.ok(at >= s.ctx.currentTime && length > attack && attack > 0 && gain > 0 && gain < 1);
+      for (const f of [pitch].flat()) assert.ok(f > 0 && f < 22050);
+      notes.push([wave, pitch]);
+    };
+    s.play('select', id);
+    assert.equal(starts[0].name, 'name-' + pet);
+    s.commentary = false;
+    for (const cue of [
+      kit.skill.name,
+      kit.tech.name,
+      pets[id].kind,
+      kit.ultimate.name,
+      'range',
+      'launch',
+    ]) {
+      notes.length = 0;
+      s.ctx.currentTime += 2;
+      s.play(cue, id, 0, cue === 'launch' ? arsenal[id].range.name : undefined);
+      assert.ok(notes.length, cue);
+    }
+    assert.ok(starts.some((v) => v.name === pet));
+    releases.add(notes.join());
+  }
+  assert.equal(releases.size, 4);
+});
+
+test('directional cues vary across each kit and save projectile sounds for launch', () => {
+  for (const [id, kit] of arts.entries()) {
+    const signatures = new Set();
+    for (const move of Object.values(kit)) {
+      const { s } = samplePlayer();
+      const notes = [];
+      s._note = (_, at, wave, pitch, length, gain, attack = 0.004) => {
+        assert.ok(at >= 0 && length > attack && attack > 0 && gain > 0 && gain < 1);
+        for (const f of [pitch].flat()) assert.ok(f > 0 && f < 22050);
+        notes.push({ at, wave, pitch, length });
+      };
+      s.play('motion', id, 0, move);
+      if (move.shot) {
+        assert.ok(notes.every((n) => n.at + n.length <= move.stats[0] + 0.004));
+        s.ctx.currentTime += move.stats[0];
+        s.play('launch', id, 0, move);
+      }
+      assert.ok(
+        notes.some((n) => n.at >= move.stats[0]),
+        move.name,
+      );
+      signatures.add(JSON.stringify(notes.map((n) => [n.wave, n.pitch])));
+    }
+    assert.equal(signatures.size, Object.keys(kit).length, pets[id].name);
+  }
+});
 
 test('PCM decoder preserves signs, reuses buffers and accepts pets with no sample', () => {
   const { s } = samplePlayer({ sample: Buffer.from([0, 128, 0, 0, 255, 127]).toString('base64') });

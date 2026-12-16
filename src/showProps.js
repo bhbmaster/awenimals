@@ -4,8 +4,9 @@ import { createProp as comet } from './Comet.js';
 import { createProp as fan } from './Fan.js';
 import { createProp as balloons } from './Balloons.js';
 import { createProp as trampoline } from './Trampoline.js';
+import { createProp as squirrel } from './Squirrel.js';
 
-const factories = new Map(Object.entries({ broom, tornado, comet, fan, balloons, trampoline }));
+const factories = new Map(Object.entries({ broom, tornado, comet, fan, balloons, trampoline, squirrel }));
 
 // An exit owns its entire subtree. Meshes within it can share the same surface,
 // texture or shape, so return each GPU resource to Three.js only once.

@@ -1,5 +1,7 @@
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
+import { launchOptions } from './launch.js';
+import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
 import { Battle, modeNames, screensaver, tournament } from './modes.js';
 import { Motions } from './motions.js';
@@ -25,22 +27,28 @@ const pad = svg(
 const bolt = svg('<path fill="currentColor" stroke="none" d="M14 0 2 14h8L7 24 22 9h-9l5-9z"/>');
 const heart = svg('<path d="M12 21C-10 7 7-2 12 7 17-2 34 7 12 21Z" fill="currentColor"/>');
 const levels = ['Easy', 'Normal', 'Hard'];
-const featured = new URLSearchParams(location.search).get('pet');
+const query = new URLSearchParams(location.search);
+const preset = launchOptions(query, pets, stages);
+const featured = query.get('pet')?.toLowerCase();
 const featuredBouts = new Map([
   ['enzo', [9, 8, 5]],
   ['kitty', [10, 9, 5]],
   ['rumi', [11, 9, 4]],
+  ['barkleigh', [12, 11, 4]],
+  ['badger', [13, 14, 6]],
+  ['harambe', [14, 15, 7]],
+  ['punch', [15, 14, 7]],
 ]);
 const matchup = featuredBouts.get(featured) ?? [8, 3, 4];
 let world,
   match,
   battle,
   phase = 'select',
-  player = matchup[0],
-  enemy = matchup[1],
+  player = preset.player ?? matchup[0],
+  enemy = preset.enemy ?? matchup[1],
   target = 0,
-  level = 1,
-  stage = matchup[2],
+  level = preset.level ?? 1,
+  stage = preset.stage ?? matchup[2],
   controller = '',
   muted = false,
   choosing = [],
@@ -55,14 +63,16 @@ let opening = 0,
 const roundBreak = 1.65;
 let between = 0;
 const motions = new Motions();
-const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline'];
+const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel'];
+const firstExit = Math.max(0, exits.indexOf(query.get('exit')?.toLowerCase()));
+let pendingLaunch = !!preset.mode;
 let rotation = null, bout = 0, transition = null, pausedPhase;
 const saver = () => mode === 'saver';
 const activeRound = () =>
   ['play', 'intro', 'between'].includes(phase) ||
   (saver() && ['finish', 'exit', 'drop'].includes(phase));
 const audio = new Soundtrack();
-const sound = (id, n = 0, side) => audio.play(id, n, side);
+const sound = (id, n = 0, side, move) => audio.play(id, n, side, move);
 let mode = 'solo',
   devices = ['keyboard', 'cpu'],
   assigned = false,
@@ -133,8 +143,9 @@ const rows = [
   [0, 1, 2, 4],
   [3, 8, 9, 11],
   [5, 10, 6, 7],
+  [12, 13, 14, 15],
 ];
-for (let i = 12; i < pets.length; i += 4) rows.push(pets.slice(i, i + 4).map((_, j) => i + j));
+for (let i = 16; i < pets.length; i += 4) rows.push(pets.slice(i, i + 4).map((_, j) => i + j));
 const order = rows.flat();
 const side = () => (target ? enemy : player);
 let column = null;
@@ -162,7 +173,7 @@ function photo(i) {
       : 'background-position:' + (i % 2 ? '100%' : '0') + ' ' + (i % 4 >= 2 ? '100%' : '0') + ';')
   );
 }
-$('roster').classList.toggle('expanded', rows.length > 3);
+$('roster').classList.toggle('expanded', rows.length > 4);
 function voiceIcon() {
   const on = audio.commentary;
   const button = $('commentary');
@@ -208,6 +219,7 @@ function syncScreen() {
   }
   for (const id of ['menu', 'hud', 'overlay']) $(id).inert = turnPhone;
   $('turn').hidden = !turnPhone;
+  if (!turnPhone && pendingLaunch) launchLink();
 }
 let guideSide = 0;
 const touchSeat = () => (useTouch ? controls.touchSide() : -1);
@@ -343,7 +355,7 @@ function paint() {
     tile.classList.toggle('both', chosen && player === second);
     tile.querySelector('i').hidden = !chosen;
     tile.setAttribute('aria-label', pets[index].name);
-    if (rows.length > 3 && index === side()) tile.scrollIntoView({ block: 'nearest' });
+    if (rows.length > 4 && index === side()) tile.scrollIntoView({ block: 'nearest' });
   });
   [player, second].forEach((id, i) => {
     const p = pets[id];
@@ -831,7 +843,7 @@ function press(a, i = 0) {
     if (a === 'right' || a === 'target' || a === 'stageNext') switchGuide(guideTab + 1);
     if (a === 'up' || a === 'down') $('guide-body').scrollBy(0, a === 'up' ? -100 : 100);
   } else if (phase === 'arenas') {
-    const cols = innerWidth <= innerHeight ? 2 : 3;
+    const cols = innerWidth <= innerHeight ? 2 : 4;
     if (a === 'confirm') return choosing[cursor][1]();
     if (['pause', 'back', 'help'].includes(a)) return closeArenas();
     const step = { up: -cols, down: cols, left: -1, right: 1, stageNext: 1, stagePrev: -1 }[a];
@@ -871,7 +883,7 @@ function event(type, p, d) {
     audio.cancelChant(p.side);
     flash('Interrupted', 0.42);
   } else if (type === 'launch') {
-    sound('launch', p.id);
+    sound('launch', p.id, p.side, artByName.get(d) ?? d);
   } else if (type === 'pickup') {
     sound(d.kind === 'heal' ? 'heart' : 'combo', p.id);
     flash(
@@ -886,6 +898,12 @@ function event(type, p, d) {
     sound(d.power > 11 ? 'heavy' : 'hit', p.id);
     if (d.by.combo === 3) sound('combo', p.id);
   } else if (type === 'special') {
+    const art = artByName.get(d);
+    if (art) {
+      sound('motion', p.id, p.side, art);
+      flash(art.label, Math.max(0.65, art.stats[1]));
+      return;
+    }
     const shot = arsenal[p.id].range;
     const custom =
       d === shot.name
@@ -1017,7 +1035,7 @@ function markWins() {
 }
 function newRound() {
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
-  return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
+  return new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)], saver: saver() });
 }
 function ready() {
   motions.reset();
@@ -1059,10 +1077,10 @@ function startExit() {
   banner('');
   flash('', 0);
   between = opening = 0;
-  transition = { kind: exits[bout % exits.length], u: 0 };
+  transition = { kind: exits[(firstExit + bout) % exits.length], u: 0 };
   phase = 'exit';
   audio.setMode('win');
-  sound(transition.kind);
+  sound(transition.kind === 'squirrel' ? 'chase' : transition.kind);
 }
 function nextPair() {
   ({ player, enemy, stage } = rotation());
@@ -1120,6 +1138,21 @@ async function start(drop = false) {
   }
 }
 
+// Selected links are resolved exactly once. Keep a portrait phone on the
+// turn screen until landscape so the first CPU round doesn't start paused.
+function launchLink() {
+  if (!pendingLaunch || turnPhone) return;
+  pendingLaunch = false;
+  mode = preset.mode;
+  if (watching() || mode === 'local') {
+    assigned = true;
+    devices = watching() ? ['cpu', 'cpu'] : ['keyboard', 'keyboard'];
+    controls.assign(...devices);
+  }
+  hints();
+  paint();
+  launch();
+}
 function launch() {
   if (disconnected()) return settings();
   rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
@@ -1413,4 +1446,5 @@ document.addEventListener('visibilitychange', () => {
 hints();
 soundIcon();
 paint();
+launchLink();
 requestAnimationFrame(frame);

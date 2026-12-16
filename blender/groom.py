@@ -15,14 +15,14 @@ def unit(v):
     return v / np.maximum(0.00001, np.linalg.norm(v, axis=1, keepdims=True))
 
 
-def hair_nodes():
+def hair_nodes(sleek=False):
     # Mesh edges retain ordinary skin weights until evaluated. The last modifier
     # converts them to tapered strands, so the groom follows any edited pose.
     mat = bpy.data.materials.new("Guard hair")
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Roughness"].default_value = 0.82
-    bsdf.inputs["Sheen Weight"].default_value = 0.29
+    bsdf.inputs["Roughness"].default_value = 0.49 if sleek else 0.82
+    bsdf.inputs["Sheen Weight"].default_value = 0.12 if sleek else 0.29
     pigment = mat.node_tree.nodes.new("ShaderNodeAttribute")
     pigment.attribute_name = "Pigment"
     pigment.location = (-460, 317)
@@ -65,10 +65,14 @@ def hair_nodes():
 def groom(body, portrait):
     if body.hip:
         return
-    tree = hair_nodes()
+    sleek = body.k == 12
+    tree = hair_nodes(sleek)
     rng = np.random.default_rng(4311 + body.k)
     for face in (False, True):
         src = bpy.data.objects["head-face" if face else "Body"]
+        if sleek:
+            shader = src.active_material.node_tree.nodes.get("Principled BSDF")
+            shader.inputs["Roughness"].default_value = 0.62 if face else 0.56
         mesh = src.data
         mesh.calc_loop_triangles()
         tri = vectors(mesh.loop_triangles, "vertices", 3, np.int32)
@@ -131,6 +135,10 @@ def groom(body, portrait):
                 0.052,
                 0.034,
                 0.061,
+                0.022,
+                0.043,
+                0.052,
+                0.048,
             ][body.k]
             if body.k == 9:
                 # Downward feathering at the tail, breast and cuffs.
@@ -138,14 +146,39 @@ def groom(body, portrait):
                 vec[:, 2] -= fringe * 2
                 vec[:, 1] += 0.32 * np.sin(x * 42 + z * 13)
                 length = length * (1 + 0.63 * fringe[:, None] + 0.45 * flow[:, None])
+            if body.k == 13:
+                # Short raised brush carries the pale mantle to its very tip.
+                brush = np.clip((y - 0.88) * 4.7, 0, 1)
+                vec[:, 1] += 0.58 * brush
+                vec[:, 2] += 0.61 * brush
+                length *= (0.48 + flow * 0.52 + 0.33 * brush)[:, None]
+            if body.k in (14, 15):
+                gorilla = body.k == 14
+                hands = (z < (0.236 if gorilla else 0.6)) & (y < (-0.37 if gorilla else -0.295))
+                bare = hands | (z < (0.15 if gorilla else 0.125))
+                if gorilla:
+                    bare |= (y < -0.5) & (abs(x) < 0.26) & (abs(z - 0.95) < 0.25)
+                vec[:, 2] = -0.92
+                vec[:, 1] *= 0.36
+                length *= np.where(bare, 0.008, 1.0)[:, None]
         # Flow combed toward the tail on the back and toward the toes on the legs.
-        spread = rng.normal(size=origin.shape) * (0.31 if body.bird else 0.145)
+        if sleek:
+            # Barkleigh's guard hairs lie flat. Comb the dark saddle back,
+            # then down over the flanks into her tan socks and cream feet.
+            if face:
+                length = 0.011
+            else:
+                saddle = np.clip((z - 0.43) * 1.91, 0, 1)
+                vec[:, 1] = 0.12 + 1.05 * saddle
+                vec[:, 2] = -1 + 0.83 * saddle
+                length *= (0.52 + 0.48 * saddle[:, None])
+        spread = rng.normal(size=origin.shape) * (0.078 if sleek else 0.31 if body.bird else 0.145)
         tangent = unit(vec - normal * (normal * vec).sum(1, keepdims=True) + spread)
         length *= rng.uniform(0.45, 1.28, (count, 1))
-        lift = rng.uniform(0.37, 0.96, (count, 1))
+        lift = rng.uniform(0.18, 0.4, (count, 1)) if sleek else rng.uniform(0.37, 0.96, (count, 1))
         tip = origin + length * unit(tangent + normal * lift)
         mid = origin + length * 0.53 * unit(tangent + normal * (0.43 + lift))
-        roots = origin - normal * 0.0019
+        roots = origin - normal * (0.0008 if sleek else 0.0019)
         if body.k == 11:
             # Poodle curls aligned into little locks. Keep clear of the eyes
             # and part the breast curls around the harness webbing.

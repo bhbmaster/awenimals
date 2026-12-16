@@ -1,4 +1,4 @@
-"""Rumi's padded Y harness, separate collar and enamel tag, bound to the body rig."""
+"""Skin-fitted collars and Rumi's padded Y harness, bound to the body rig."""
 
 import bpy
 from math import cos, sin, pi
@@ -75,6 +75,38 @@ def harness(body):
 
         return loop
 
+    if body.k == 12:
+        # Barkleigh's collar has a broad teal pad, a narrower patterned
+        # front strap and two raised graphite keepers on either side.
+        path = band((0, 1.224, 0.643), 0.66)
+        count = 128
+        sections = [(-1, 0), (-1, 0.012), (-0.8, 0.018), (0, 0.021),
+                    (0.8, 0.018), (1, 0.012), (1, 0)]
+        n = len(sections)
+        for i in range(count):
+            origin, ray, across = path(i / count)
+            front = i if i < count // 2 else i - count
+            keeper = front in (-10, -9, -8, 3, 4)
+            pad = front < -10 or front > 4
+            half = 0.054 if pad else 0.044 if keeper else 0.034
+            for w, rise in sections:
+                if keeper:
+                    tint = "39363c" if abs(w) == 1 else "817e80"
+                elif pad:
+                    tint = "173843" if abs(w) == 1 else "348494" if w == 0 else "256775"
+                elif front in (-6, -4):
+                    tint = "89ccc0"
+                else:
+                    tint = "e4d9c7" if abs(front) < 2 - 1.8 * w else "665f60"
+                pt, weight = sample(origin + across * (w * half), ray, rise + (0.012 if keeper else 0.004))
+                vertex(pt, weight, tint)
+        for i in range(count):
+            a, b = i * n, ((i + 1) % count) * n
+            for j in range(n):
+                k = (j + 1) % n
+                faces.append((a + j, b + j, b + k, a + k))
+        return bind(body, skin, verts, faces, colors, groups, "Teal collar")
+
     clasp, binding = strap(band((0, 1.09, 0.595), 0.57), 0.034, 48, 0.035, collar=True)
     strap(band((0, 0.942, 0.415), 0.52), 0.044, 60, 0.043)
     strap(band((0, body.H, 0.102), 1.44), 0.041, 52, 0.037)
@@ -105,14 +137,18 @@ def harness(body):
     medal(clasp + local((0, -0.036, 0.006)), 0.022, "cfd4da")
     medal(clasp + local((0, -0.091, 0.021)), 0.064, "08b8aa", True)
 
-    web = bpy.data.meshes.new("Rumi webbing")
+    bind(body, skin, verts, faces, colors, groups, "Red harness")
+
+
+def bind(body, skin, verts, faces, colors, groups, name):
+    web = bpy.data.meshes.new("Rumi webbing" if body.k == 11 else "Barkleigh webbing")
     web.from_pydata(verts, [], faces)
     web.update()
     web.materials.append(body.mats["silk"])
     attr = web.color_attributes.new(name="Color", type="BYTE_COLOR", domain="POINT")
     attr.data.foreach_set("color", colors)
     web.polygons.foreach_set("use_smooth", [True] * len(faces))
-    obj = bpy.data.objects.new("Red harness", web)
+    obj = bpy.data.objects.new(name, web)
     bpy.context.collection.objects.link(obj)
     obj.parent = body.obj
     joints = [obj.vertex_groups.new(name=g.name) for g in skin.vertex_groups]

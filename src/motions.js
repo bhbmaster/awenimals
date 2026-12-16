@@ -1,26 +1,17 @@
-// F and B mean toward and away from the opponent. The guide and recognizer
-// share this list. Every shortcut sends one ordinary command through Match,
-// so meter, hit confirms, cancel windows and the air moves still apply.
-function recipe(dirs, button, move, label, action, modifier = false, down = false) {
-  return { dirs, button, move, label, action, modifier, down };
+// F and B mean toward and away from the opponent. Slot letters identify
+// attack actions, independent of which keyboard or pad is bound to the seat.
+const buttons = { J: 'light', K: 'heavy', I: 'skill', L: 'special', O: 'range' };
+function motion(slot) {
+  return { slot, dirs: slot.slice(0, -1), button: buttons[slot.at(-1)] };
 }
 export const motions = [
-  recipe('D', 'light', 'sweep', 'Sweep', 'light', false, true),
-  recipe('D', 'heavy', 'upper', 'Uppercut', 'heavy', false, true),
-  recipe('DF', 'light', 'range', 'Range', 'range'),
-  recipe('DF', 'heavy', 'tech', 'Technique', 'skill', true),
-  recipe('DB', 'light', 'flurry', 'Flurry', 'light', true),
-  recipe('DB', 'heavy', 'breaker', 'Armored launcher', 'heavy', true),
-  recipe('BF', 'skill', 'signature', 'Signature', 'special'),
-  recipe('FDF', 'heavy', 'upper', 'Uppercut', 'heavy', false, true),
-  recipe('BDF', 'special', 'ultimate', 'Ultimate', 'special', true),
-  recipe('BDF', 'range', 'charged', 'Enhanced range', 'range', true),
+  ...['DFJ', 'DFK', 'DBJ', 'DBK', 'BFI', 'FDFK', 'BDFL', 'BDFO'].map(motion),
+  { dirs: 'D', button: 'light', move: 'sweep', label: 'Sweep' },
+  { dirs: 'D', button: 'heavy', move: 'upper', label: 'Uppercut' },
 ];
 
 const priority = [...motions].sort((a, b) => b.dirs.length - a.dirs.length);
-const stepWindow = 0.24;
-const attackWindow = 0.18;
-const motionWindow = 0.6;
+export const motionWindows = { step: 0.24, attack: 0.18, total: 0.6 };
 const epsilon = 1e-8;
 
 export class Motions {
@@ -37,7 +28,10 @@ export class Motions {
     const raw = { action, modifier, down: heldDown };
     const history = this.#history[side];
     const last = history.at(-1);
-    if (last && (last.facing !== facing || time < last.time || time - last.time > stepWindow + epsilon))
+    if (
+      last &&
+      (last.facing !== facing || time < last.time || time - last.time > motionWindows.step + epsilon)
+    )
       history.length = 0;
 
     if (modifier) {
@@ -48,19 +42,20 @@ export class Motions {
       const forward = facing < 0 ? 'left' : 'right';
       const dir = action === 'down' ? 'D' : action === forward ? 'F' : 'B';
       history.push({ dir, time, facing });
-      if (history.length > 3) history.shift();
+      if (history.length > priority[0].dirs.length) history.shift();
       return raw;
     }
 
     // An attack spends the sequence once. Jump, block and other intervening
     // actions also discard it, so a jump-in never inherits a ground motion.
     const sequence = history.splice(0);
-    if (!sequence.length || time - last.time > attackWindow + epsilon) return raw;
+    if (!sequence.length || time - last.time > motionWindows.attack + epsilon) return raw;
     const dirs = sequence.map((edge) => edge.dir).join('');
     for (const move of priority) {
       if (move.button !== action || !dirs.endsWith(move.dirs)) continue;
-      if (time - sequence.at(-move.dirs.length).time > motionWindow + epsilon) continue;
-      return { action: move.action, modifier: move.modifier, down: move.down, label: move.label };
+      if (time - sequence.at(-move.dirs.length).time > motionWindows.total + epsilon) continue;
+      if (move.slot) return { action: 'motion:' + move.slot, modifier: false, down: false };
+      return { action, modifier: false, down: true, label: move.label };
     }
     return raw;
   }

@@ -358,14 +358,21 @@ const fit = [
   [0.825, 0.2, 0.342, 0.279, 0.502],
   [0.825, 0.25, 0.39, 0.357, 0.533],
   [0.21, 0.108, 0.293, 0.22, 0.312],
+  [0.825, 0.20, 0.292, 0.236, 0.463],
+  [0.825, 0.20, 0.292, 0.236, 0.463],
+  [0.95, 0.18, 0.298, 0.188, 0.477],
+  [0.82, 0.205, 0.469, 0.302, 0.561],
+  [0, -0.012, 0.175, 0.162, 0.174],
 ];
 
 export function markMirror(model, id) {
-  const neck = model.getObjectByName('nape');
+  // Punch keeps his chin tucked. His orange plush wears the second
+  // player's blue band so it stays visible when he curls into a hug.
+  const neck = model.getObjectByName(id === 15 ? 'Punch orangutan' : 'nape');
   if (!neck) return;
   const [tilt, distance, width, front, back] = fit[id] ?? fit[2];
   const depth = (front + back) / 2;
-  const h = 0.042 + width * 0.061;
+  const h = id === 15 ? 0.031 : 0.042 + width * 0.061;
   const ring = surface(96, 16, (u, t) => {
     const a = tau * u;
     const r = 1.016 - 0.093 * t - 0.032 * (2 * t - 1) ** 6;

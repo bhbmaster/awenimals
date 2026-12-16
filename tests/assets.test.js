@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { pets } from '../src/pets.js';
 import { moves } from '../src/moves.js';
 import { arsenal } from '../src/arsenal.js';
+import { arts } from '../src/arts.js';
+import { stages } from '../src/arenas.js';
 
 // Check the contract used by world.js without requiring a browser or Blender.
 const common = [
@@ -29,6 +31,37 @@ const common = [
   'flurry',
   'breaker',
 ];
+
+// Allow lossy, lossless and extended WebP headers (including color profiles).
+function dimensions(file) {
+  const image = readFileSync(new URL(`../art/${file}`, import.meta.url));
+  assert.equal(image.toString('ascii', 0, 4), 'RIFF', file);
+  assert.equal(image.readUInt32LE(4) + 8, image.length, `${file} is incomplete`);
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP', file);
+  switch (image.toString('ascii', 12, 16)) {
+    case 'VP8 ':
+      return [image.readUInt16LE(26) & 0x3fff, image.readUInt16LE(28) & 0x3fff];
+    case 'VP8X':
+      return [image.readUIntLE(24, 3) + 1, image.readUIntLE(27, 3) + 1];
+    case 'VP8L': {
+      const bits = image.readUInt32LE(21);
+      return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1];
+    }
+    default:
+      assert.fail(`Unknown WebP format for ${file}`);
+  }
+}
+
+test('each arena has a widescreen selection image and the four panorama files are intact', () => {
+  for (const [index, stage] of stages.entries()) {
+    const [width, height] = dimensions(`stage${index}.webp`);
+    assert.ok(Math.abs(width / height - 16 / 9) < 0.01, `${stage.name} preview should fit the arena picker`);
+  }
+  for (const file of ['spring.webp', 'treasure.webp', 'desert.webp', 'zoo.webp']) {
+    const [width, height] = dimensions(file);
+    assert.ok(width > height && height > 0, file);
+  }
+});
 
 function readGlb(id) {
   const file = readFileSync(new URL(`../models/${id}.glb`, import.meta.url));
@@ -82,8 +115,8 @@ function animationLength({ gltf, bin }) {
 for (const [index, pet] of pets.entries()) {
   test(`${pet.name} has a portrait, a skinned body and a complete animation timeline`, () => {
     const portrait = pet.portrait ?? `roster${index >> 2}.webp`;
-    const image = readFileSync(new URL(`../art/${portrait}`, import.meta.url));
-    assert.equal(image.toString('ascii', 8, 12), 'WEBP', 'Save the portrait as WebP');
+    const [width, height] = dimensions(portrait);
+    assert.ok(width > 0 && width === height, `${portrait} must be square`);
     const model = readGlb(pet.id);
     const { gltf } = model;
     const nodes = new Map(gltf.nodes.map((node) => [node.name, node]));
@@ -105,6 +138,7 @@ for (const [index, pet] of pets.entries()) {
     const end = animationLength(model);
     const required = new Set([...common, pet.kind, ...Object.values(moves[index]).map((m) => m.name)]);
     required.add(arsenal[index].range.pose);
+    for (const art of Object.values(arts[index])) required.add(art.clip);
     if (pet.kind === 'nova') required.add('honk').add('loud');
     for (const name of required) {
       const range = timings[name];
@@ -174,6 +208,8 @@ async function loadRig(id) {
     assert.ok(timings[clip], `Missing ${clip} on ${id}`);
     const [start, duration] = timings[clip];
     const joints = names.map(node);
+    // Sampling the final key of the last clip pauses a clamped action.
+    action.reset().play();
     return Array.from({ length: duration + 1 }, (_, frame) => {
       mixer.setTime((start + frame) / 24);
       scene.updateMatrixWorld(true);
@@ -183,11 +219,10 @@ async function loadRig(id) {
   return { node, poses };
 }
 
-test('Enzo has a working jaw, two ears and a one-paw High Five', async () => {
-  const { node, poses } = await loadRig('enzo');
+function checkDogFace(node) {
   const face = node('head-face');
   const index = face.morphTargetDictionary?.JawOpen;
-  assert.ok(Number.isInteger(index), 'Enzo needs the JawOpen shape key');
+  assert.ok(Number.isInteger(index), 'The muzzle needs the JawOpen shape key');
   const jaw = face.geometry.morphAttributes.position[index];
   const delta = new Vector3();
   let travel = 0;
@@ -203,11 +238,82 @@ test('Enzo has a working jaw, two ears and a one-paw High Five', async () => {
     assert.ok(ear.getObjectByProperty('isMesh', true), 'Each ear pivot needs visible geometry');
   }
   assert.ok(left.position.x * right.position.x < 0, 'Put one ear on each side of the head');
+}
+
+// Count changes of lead, ignoring the frames where the paws pass each other.
+function alternatingLeads(frames, threshold) {
+  const leads = frames
+    .map(({ pawL, pawR }) => pawL.y - pawR.y)
+    .filter((height) => Math.abs(height) > threshold)
+    .map(Math.sign);
+  return leads.filter((side, i) => side !== leads[i - 1]);
+}
+
+test('Enzo has a working jaw, two ears and a one-paw High Five', async () => {
+  const { node, poses } = await loadRig('enzo');
+  checkDogFace(node);
   const reach = poses('offer', ['pawL', 'pawR']);
   assert.ok(
     reach.some(({ pawL, pawR }) => Math.abs(pawL.y - pawR.y) > 0.35),
     'High Five should lift one paw away from the other',
   );
+});
+
+test('Barkleigh wears a bound collar, swings into the toss and alternates four Stampede steps', async () => {
+  assert.equal(pets[12].id, 'barkleigh');
+  assert.equal(pets[12].portrait, 'barkleigh.webp');
+  const { node, poses } = await loadRig('barkleigh');
+  checkDogFace(node);
+  const collar = node('Teal_collar');
+  assert.ok(collar.isSkinnedMesh && collar.geometry.attributes.color.count > 0);
+  assert.equal(collar.skeleton, node('Body').skeleton, 'The collar must follow her body');
+
+  const toss = poses('squirrel', ['jaw', 'pawL', 'pawR']);
+  const start = toss[0].jaw.x;
+  const windup = toss.findIndex(({ jaw }) => jaw.x < start - 0.15);
+  assert.ok(windup > 0, 'Wind up to one side before throwing');
+  assert.ok(
+    toss.slice(windup).some(({ jaw, pawL, pawR }) => jaw.x > start + 0.15 && pawL.y - pawR.y > 0.25),
+    'Swing across the body and lift the leading paw',
+  );
+
+  const stampede = poses('stampede', ['pawL', 'pawR']);
+  assert.deepEqual(alternatingLeads(stampede, 0.2), [1, -1, 1, -1]);
+
+  const yaps = poses('yap', ['jaw']);
+  const raised = yaps.map(({ jaw }) => jaw.y > yaps[0].jaw.y + 0.12);
+  assert.equal(raised.filter((up, i) => up && !raised[i - 1]).length, 2, 'Two distinct barks');
+});
+
+test('Honey Badger digs twice and lifts both front paws after ducking for Houdini', async () => {
+  const { poses } = await loadRig('badger');
+  const paws = ['pawL', 'pawR'];
+  assert.deepEqual(alternatingLeads(poses('scrabble', paws), 0.08), [1, -1]);
+  const leap = poses('houdini', [...paws, 'jaw']);
+  const crouched = leap.findIndex(({ jaw }) => jaw.y < leap[0].jaw.y - 0.15);
+  assert.ok(crouched > 0);
+  assert.ok(leap.slice(crouched).some(({ pawL, pawR }) => Math.min(pawL.y, pawR.y) > 0.4));
+});
+
+test('Harambe raises both arms for four alternating chest beats', async () => {
+  const { poses } = await loadRig('harambe');
+  const beats = poses('drum', ['pawL', 'pawR', 'toeL', 'toeR', 'jaw']);
+  const standing = beats.filter(({ pawL, pawR, toeL, toeR, jaw }) => {
+    const floor = Math.max(toeL.y, toeR.y);
+    return Math.min(pawL.y, pawR.y) - floor > (jaw.y - floor) * 0.65;
+  });
+  assert.deepEqual(alternatingLeads(standing, 0.07), [1, -1, 1, -1]);
+});
+
+test('Punch brings both arms together and holds the plush through the bounce', async () => {
+  const { poses } = await loadRig('punch');
+  const bounce = poses('plush', ['pawL', 'pawR']);
+  const spread = ({ pawL, pawR }) => pawL.distanceTo(pawR);
+  const held = bounce.filter((frame) => spread(frame) < 0.7 * spread(bounce[0]));
+  assert.ok(held.length > bounce.length / 2);
+  for (const paw of ['pawL', 'pawR'])
+    assert.ok(held.some((frame) => frame[paw].y > bounce[0][paw].y + 0.15));
+  assert.ok(spread(bounce.at(-1)) > 0.9 * spread(bounce[0]), 'Release the plush after landing');
 });
 
 test('Rumi opens and closes a standing hug and bounds twice during Dexter Dash', async () => {

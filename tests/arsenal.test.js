@@ -100,6 +100,80 @@ for (const [i, pet] of pets.entries()) {
   });
 }
 
+test('Barkleigh tosses one squirrel in an arc before it runs the rest of the lane', () => {
+  for (const side of [0, 1]) {
+    const { match, p, rival, tick, seen } = duel('barkleigh', side);
+    match.cmd('special', side);
+    tick(STEP);
+    assert.equal(p.move?.name, 'squirrel');
+    assert.equal(p.meter, 0);
+    assert.equal(match.shots.length, 0, 'a toss has a windup');
+    tick(moveData.squirrel[0]);
+    const [shot] = match.shots;
+    assert.equal(shot.m.name, 'squirrel');
+    assert.equal(shot.p, p);
+    const { x, y } = shot;
+    tick(0.25);
+    assert.ok(shot.y > y + 0.3, 'the squirrel should rise after release');
+    tick(0.38);
+    assert.ok(shot.y < y && shot.y > 0, 'the squirrel lands below the release point');
+    const landing = shot.y;
+    tick(0.04);
+    assert.equal(shot.y, landing);
+    assert.ok((shot.x - x) * p.dir > 5);
+    assert.equal(rival.hp, MAX_HP);
+    tick(0.6);
+    assert.deepEqual(seen('launch').map((e) => e.data), ['squirrel']);
+    assert.deepEqual(seen('hit').map((e) => [e.side, e.data.name]), [[1 - side, 'squirrel']]);
+    assert.equal(match.shots.length, 0);
+    assert.equal(p.hp, MAX_HP);
+    assert.ok(rival.hp < MAX_HP);
+  }
+});
+
+test('Squirrel Toss needs full meter and can be interrupted or blocked', () => {
+  const short = duel('barkleigh');
+  short.p.meter = 99;
+  short.match.cmd('special');
+  short.tick(1.5);
+  assert.deepEqual(short.seen('empty').map((e) => e.data), [100]);
+  assert.equal(short.seen('launch').length, 0);
+
+  const close = duel('barkleigh', 0, 1.3);
+  close.match.cmd('special');
+  close.tick(0.05);
+  close.match.cmd('light', 1);
+  close.tick(1);
+  assert.deepEqual(close.seen('hit').map((e) => e.data.name), ['jab']);
+  assert.equal(close.seen('launch').length, 0);
+
+  const guarded = duel('barkleigh');
+  guarded.input[1].guard = true;
+  guarded.match.cmd('special');
+  guarded.tick(1.5);
+  assert.equal(guarded.seen('block').length, 1);
+  assert.equal(guarded.seen('hit').length, 0);
+  assert.ok(guarded.rival.hp >= MAX_HP - 2);
+});
+
+test('Barkleigh’s enhanced special calls four ground hits that a double jump can clear', () => {
+  const direct = duel('barkleigh');
+  direct.match.cmd('special', 0, true);
+  direct.tick(1.3);
+  assert.deepEqual(direct.seen('hit').map((e) => e.data.name), Array(4).fill('stampede'));
+  assert.equal(direct.match.bestBySide[0], 4);
+  const jump = duel('barkleigh');
+  jump.match.cmd('special', 0, true);
+  jump.tick(0.08);
+  jump.match.cmd('up', 1);
+  jump.tick(0.3);
+  jump.match.cmd('up', 1);
+  jump.tick(1.3);
+  assert.equal(jump.seen('jump').length, 2);
+  assert.equal(jump.rival.hp, MAX_HP);
+  assert.equal(jump.seen('hit').length, 0);
+});
+
 test('Rumi can pull a rival from outside grabbing range and launch them from either side', () => {
   for (const side of [0, 1]) {
     const reach = moveData.cling[2];
@@ -245,9 +319,9 @@ test('enhanced range also casts Hakai while existing enhanced specials stay acce
   }
 });
 
-test('only Emmy and the three acrobatic cats flip, relative to their opponent on either side', () => {
+test('only Emmy, Punch and the three acrobatic cats flip relative to their opponent', () => {
   for (const { id } of pets) {
-    const acrobat = ['emmy', 'bender', 'oatmeal', 'kitty'].includes(id);
+    const acrobat = ['emmy', 'bender', 'oatmeal', 'kitty', 'punch'].includes(id);
     for (const side of [0, 1]) {
       for (const direction of [-1, 1]) {
         const { match, p, input, tick } = duel(id, side, 4);

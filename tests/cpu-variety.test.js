@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, ROUND_SECONDS, STEP } from '../src/combat.js';
 import { arsenal, beam } from '../src/arsenal.js';
+import { arts } from '../src/arts.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 
@@ -48,6 +49,7 @@ test('CPU vs CPU uses the full roster of attacks without falling into repeat loo
     const required = [
       'jab', 'cross', 'slap', 'heavy', 'upper', 'sweep', 'flurry', 'breaker', 'air', 'dive',
       pet.kind, arsenal[id].range.name, ...Object.values(moves[id]).map((m) => m.name),
+      ...Object.values(arts[id]).map((art) => art.name),
     ];
     if (pet.kind === 'nova') required.push('honk', 'loud');
     if (pet.id === 'micky') required.push(beam.name);

@@ -28,6 +28,10 @@ names = [
     "enzo",
     "kitty",
     "rumi",
+    "barkleigh",
+    "badger",
+    "harambe",
+    "punch",
 ]
 cream = "ffefda"
 white = "fff9f1"
@@ -261,6 +265,42 @@ heads = [
         (232, 250, 396, 252),
         0.00159,
     ),
+    (
+        313,
+        73,
+        481,
+        [0, 120, 149, 157, 157, 149, 132, 108, 101, 86, 0],
+        (313, 400),
+        (209, 195, 417, 195),
+        0.00177,
+    ),
+    (
+        313,
+        45,
+        491,
+        [0, 151, 209, 244, 260, 266, 257, 231, 197, 143, 0],
+        (330, 384),
+        (201, 266, 445, 266),
+        0.001,
+    ),
+    (
+        313,
+        19,
+        533,
+        [0, 88, 123, 146, 162, 174, 176, 175, 165, 133, 0],
+        (318, 383),
+        (257, 288, 369, 287),
+        0.00169,
+    ),
+    (
+        318,
+        32,
+        516,
+        [0, 138, 194, 224, 234, 226, 215, 207, 193, 151, 0],
+        (321, 393),
+        (261, 296, 381, 296),
+        0.00116,
+    ),
 ]
 # Between the base, widest point, and tips, the pinnae twist and taper.
 ears = [
@@ -276,6 +316,10 @@ ears = [
     [(175, 125, 81, 258, 124, 409), (449, 125, 547, 258, 500, 409)],
     [(182, 228, 157, 123, 119, 23), (459, 224, 473, 133, 510, 23)],
     [(169, 134, 100, 255, 89, 381), (455, 134, 521, 259, 528, 387)],
+    [(207, 133, 117, 98, 30, 146), (420, 133, 510, 94, 596, 136)],
+    [],
+    [],
+    [(113, 332, 85, 296, 86, 218), (524, 332, 547, 291, 554, 215)],
 ]
 
 
@@ -293,17 +337,24 @@ def build(k):
     peng = k == 7
     hip = k == 6
     rumi = k == 11
-    dog = k in (3, 9, 11)
+    barkleigh = k == 12
+    badger = k == 13
+    gorilla = k == 14
+    macaque = k == 15
+    dog = k in (3, 9, 11, 12)
     cx, top, bottom, widths, (mx, my), eyes, unit = heads[k]
     cy = (top + bottom) / 2
-    scale = [0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887, 0.736, 0.823, 0.70, 0.79][k]
+    scale = [
+        0.744, 0.746, 0.696, 0.771, 0.721, 0.704, 0.891, 0.887,
+        0.736, 0.823, 0.70, 0.79, 0.83, 1, 1, 1,
+    ][k]
     unit *= scale
     Y, Z = PROFILES[k][3:]
     R = max(widths) * unit
     root = joint("base", (0, 0, 0))
     chest = joint("chest", (0, 0.69, 0), root)
     body = Skeleton(k, (0, Y - 0.17, Z), mats)
-    if rumi:
+    if rumi or barkleigh:
         from harness import harness
 
         harness(body)
@@ -318,6 +369,27 @@ def build(k):
             blend = sat((Z - p.z) / 0.076)
             v2 += ((top + 80) + (v2 - cy) * 0.17 - v2) * blend
             u += (cx - u) * sat((Z - p.z - 0.066) / 0.108) * 0.54
+        if barkleigh and o == head and p.z < Z:
+            # Carry dark hairs around the nape, keeping the tan brows on the front.
+            blend = sat((Z - p.z) / 0.086)
+            u += (cx - u) * blend * 0.73
+            v2 += (97 + (v2 - cy) * 0.074 - v2) * blend
+        if badger and p.z < Z:
+            # The pale mantle continues from the crown over the nape.
+            blend = sat((Z - p.z) / 0.103)
+            source = 125 + 202 * sat((v2 - 158) / 84)
+            v2 += (source - v2) * blend
+            u += (cx + 183 * (1 if u > cx else -1) - u) * blend * sat((v2 - 175) / 94)
+        if macaque and o == head and p.z < Z:
+            # Keep the bare skin on the front. The rest is brown underfur.
+            blend = sat((Z - p.z) / 0.125)
+            v2 += (141 + 0.22 * (v2 - cy) - v2) * blend
+            u += (cx - u) * blend * 0.41
+        if gorilla and p.z < Z:
+            # Rust crown blends into charcoal hair at the nape.
+            blend = sat((Z - p.z) / 0.131)
+            v2 += (151 + 0.19 * (v2 - cy) - v2) * blend
+            u += (cx - u) * blend * 0.43
         uvcoords.setdefault(o, []).append((u / 627, 1 - v2 / 627))
         return color("ffffff")
 
@@ -343,10 +415,11 @@ def build(k):
         def mound(x, y, w, h2):
             return exp(-(((u - x) / w) ** 2) - ((h - y) / h2) ** 2)
 
-        width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99, 108][k]
-        muzzle = mound(mx, my, width, 115 if k == 0 else 90)
-        relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122, 0.237, 0.087, 0.118][k] * muzzle
-        relief += mound(mx, my, width * 0.57, 49) * (0.174 if peng else 0.038)
+        if k < 12:
+            width = [75, 81, 107, 108, 101, 94, 185, 31, 102, 108, 99, 108][k]
+            muzzle = mound(mx, my, width, 115 if k == 0 else 90)
+            relief = [0.123, 0.115, 0.09, 0.155, 0.058, 0.094, 0.248, 0.205, 0.122, 0.237, 0.087, 0.118][k] * muzzle
+            relief += mound(mx, my, width * 0.57, 49) * (0.174 if peng else 0.038)
         if k < 6 or k in (8, 10):
             for d in [-1, 1]:
                 relief += 0.044 * mound(mx + d * 48, my + 21, 47, 44)
@@ -383,18 +456,100 @@ def build(k):
             wave *= min(1, w / 65) * (1 - front**4)
             depth += wave * cos(a)
             u += wave * sin(a) / unit
+        if barkleigh:
+            # Shift the entire jaw ring forward, including the lower lip.
+            # The muzzle narrows gradually between the temples and nose.
+            reach = sat((h - 234) / (bottom - 234))
+            depth = depth * 1.21 + 0.32 * reach**2.3
+            relief = 0.084 * mound(mx, my - 11, 78, 70)
+            relief += 0.12 * mound(mx, my - 59, 91, 98)
+            relief += 0.068 * mound(mx, my + 30, 98, 115)
+            for d in (-1, 1):
+                relief += 0.019 * mound(cx + 102 * d, 195, 37, 34)
+                relief += 0.039 * mound(cx + 79 * d, 140, 52, 33)
+                relief += 0.032 * mound(cx + 103 * d, 279, 54, 66)
+                relief += 0.041 * mound(mx + 56 * d, my + 16, 41, 54)
+            relief *= sat((bottom - h) / 72) ** 0.7
+        if badger:
+            # A flat silver cap over a wedge-shaped skull. The tiny external
+            # ear folds sit flush with the cheeks.
+            depth = depth * 1.09 + 0.214 * sat((h - 273) / 218) ** 2.6
+            relief = 0.088 * mound(mx, my - 37, 116, 94)
+            relief += 0.059 * mound(mx, my + 9, 74, 64)
+            relief += 0.093 * mound(mx, my + 52, 119, 69)
+            for x, y in (eyes[:2], eyes[2:]):
+                relief += 0.019 * mound(x, y - 35, 64, 26) + 0.011 * mound(x, y, 32, 23)
+            for x in (80, 547):
+                relief += 0.033 * mound(x, 236, 37, 55) - 0.028 * mound(x, 240, 15, 24)
+            relief *= sat((bottom - h) / 62) ** 0.7
+        if macaque:
+            # Rounded infant cranium, low bridge, protruding pink lips, full
+            # cheek pads and the shallow hollows under the brow.
+            depth = 1.08 * depth + 0.133 * sat((h - 310) / 206) ** 2
+            relief = 0.052 * mound(mx, my + 20, 88, 80)
+            relief += 0.036 * mound(mx, my, 30, 22)
+            relief += 0.034 * mound(mx, my + 49, 76, 18)
+            relief += 0.017 * mound(mx, my + 69, 58, 14)
+            for x, y in (eyes[:2], eyes[2:]):
+                relief += 0.031 * mound(x, y - 49, 49, 24)
+                relief += 0.035 * mound(x, y, 36, 31) - 0.023 * mound(x, y, 51, 44)
+                relief += 0.029 * mound(cx + (x - cx) * 2, y + 49, 53, 60)
+            relief *= sat((bottom - h) / 54)
+        if gorilla:
+            # A high sagittal crest, secondary brow ridge, deep eye sockets,
+            # wide nostrils and a heavy rounded lower jaw.
+            depth *= 1.21
+            depth += 0.226 * sat((h - 304) / 229) ** 2 - 0.079 * sat((231 - h) / 212)
+            relief = 0.106 * mound(mx, my - 12, 76, 71)
+            relief += 0.112 * mound(mx, my + 62, 102, 55)
+            relief += 0.064 * mound(mx, my + 99, 81, 22)
+            for d in (-1, 1):
+                relief += 0.067 * mound(cx + d * 48, 246, 65, 37)
+                relief -= 0.031 * mound(cx + d * 56, 287, 40, 26)
+                relief += 0.046 * mound(mx + d * 41, 378, 25, 36)
+                relief -= 0.031 * mound(mx + d * 21, 384, 16, 10)
+                relief += 0.033 * mound(cx + d * 164, 270, 13, 40)
+                relief -= 0.024 * mound(cx + d * 164, 270, 7, 26)
+            relief *= sat((bottom - h) / 49)
         return v(
             ((u - cx) * unit, Y + (cy - h) * unit, Z + depth + scale * relief * min(1.0, front * 3))
         )
 
     surface(head, ring, lambda a, b, p: mapface(head, p), "face", 96, 64)
-    if not peng:
+    if ears[k]:
         for d, label, idx in [(-1, "L", 0), (1, "R", 1)]:
             bx, by, ax, ay, tx, ty = ears[k][idx]
             origin = ((bx - cx) * unit, Y + (cy - by) * unit, Z - 0.043)
             ear = joint("ear" + label, origin, head)
 
             def pinna(a, b):
+                if macaque:
+                    # Ears have a tucked lobe, pink hollow and curled upper rim.
+                    bulge = sin(pi * b) ** 0.51
+                    center = bx + (tx - bx) * b + (ax - (bx + tx) / 2) * bulge
+                    u = center + 41 * sin(a) * bulge
+                    h = ty + (1 - b) * 151
+                    z = Z + 0.027 + 0.069 * cos(a) * bulge
+                    z -= 0.05 * max(0, cos(a)) ** 6 * sin(pi * b) ** 3
+                    z -= d * (u - ax) * 0.00056
+                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
+                if barkleigh:
+                    # Rolled rose ears. Each section runs across the fold
+                    # from the temple out to the softly drooping tip.
+                    crown = [by, 66, 49, 44, 45, 53, 62, 75, 91, 109, ty]
+                    edge = [by, 165, 164, 161, 149, 143, 146, 148, 150, 149, ty]
+                    j = min(9, int(b * 10))
+                    t = b * 10 - j
+                    hi = crown[j] * (1 - t) + crown[j + 1] * t
+                    lo = edge[j] * (1 - t) + edge[j + 1] * t
+                    u = bx + (tx - bx) * b
+                    h = (hi + lo) / 2 + d * sin(a) * (lo - hi) / 2
+                    bulge = sin(pi * b) ** 0.52
+                    curl = exp(-((b - 0.37) / 0.215) ** 2)
+                    z = Z - 0.045 + 0.092 * bulge * cos(a)
+                    z += bulge * (0.033 * d * sin(a) - 0.051 * curl * max(0, cos(a)) ** 7)
+                    z += 0.042 * sin(b * pi * 1.95)
+                    return v(((u - cx) * unit, Y + (cy - h) * unit, z))
                 if rumi:
                     # The folded ears flare out past the cheek before curling
                     # inward at their tips. Lift the fringe on the outside.
@@ -450,16 +605,64 @@ def build(k):
 
     # Pivots are used by the real-time expression rig.
     for i, l in [(0, "L"), (2, "R")]:
-        if rumi:
+        if k >= 11:
             anchor = landmark(eyes[i], eyes[i + 1])
         else:
             anchor = ((eyes[i] - cx) * unit, Y + (cy - eyes[i + 1]) * unit, Z + R * 0.79)
         joint("eye" + l, anchor, head)
-    rumi_lips = (314, 434, 57, 0.064)
-    jaw_anchor = landmark(*rumi_lips[:2]) if rumi else (
+    lipX, lipY, mouthWidth, depth = [
+        (337, 434, 56, 0.083),
+        (317, 407, 59, 0.046),
+        (316, 449, 79, 0.075),
+        (411, 443, 86, 0.074),
+        (333, 406, 67, 0.031),
+        (333, 427, 94, 0.121),
+        (324, 413, 145, 0.108),
+        (332, 291, 31, 0.019),
+        (349, 456, 65, 0.074),
+        (311, 425, 86, 0.097),
+        (329, 423, 68, 0.077),
+        (314, 434, 57, 0.064),
+        (314, 465, 64, 0.089),
+        (322, 441, 49, 0.068),
+        (318, 466, 69, 0.092),
+        (321, 448, 47, 0.059),
+    ][k]
+    jaw_anchor = landmark(lipX, lipY) if k >= 11 else (
         (mx - cx) * unit, Y + (cy - my - 20) * unit, Z + R * 0.72
     )
     joint("jaw", jaw_anchor, head)
+    if barkleigh:
+        # The tongue rests inside the muzzle. A separate shape key lets her
+        # bark with a clear mouth or pant with the rounded tongue hanging out.
+        tongue = joint("tongue", jaw_anchor, head)
+        pant_pose = []
+
+        def tongue_surface(a, b):
+            section = sin(pi * b) ** 0.43
+            across = sin(a)
+            x = (0.039 + 0.017 * b) * section * across
+            groove = 0.006 * exp(-((across / 0.135) ** 2)) * max(0, -cos(a))
+            y = -section * (0.015 * cos(a) + groove)
+            pant_pose.append(bp((x, y - 0.008 - 0.092 * b**2, -0.103 + 0.201 * b)))
+            return jaw_anchor + v((x * 0.85, y + 0.044, -0.165 + 0.081 * b))
+
+        def pink(a, b, p):
+            tint = 0.28 + 0.52 * b - 0.17 * cos(a) - 0.18 * exp(-((sin(a) / 0.15) ** 2))
+            return mix("a9425d", "f18aa1", tint)
+
+        surface(tongue, tongue_surface, pink, "skin", 32, 20)
+    if badger:
+        for side in (-1, 1):
+            for i in range(7):
+                root = landmark(mx + side * (68 + 11 * (i % 3)), my - 19 + i * 11)
+                steps = [j / 10 for j in range(11)]
+                span = 0.153 + 0.038 * cos(i * 4)
+                pts = [
+                    root + v((span * side * s, s * (0.054 - 0.016 * i - 0.071 * s), 0.067 * s))
+                    for s in steps
+                ]
+                tube(head, pts, [0.00084 * (1 - s * 0.92) for s in steps], "a9947d", "silk", 5)
     if k in [0, 2, 4, 5, 3, 8, 10]:
         for sign in [-1, 1]:
             for j in range(7):
@@ -488,23 +691,15 @@ def build(k):
         surface(head, collar, "264555", "silk", 52, 4)
         ball(head, (0.074, Y - 0.289, Z + 0.142), (0.041, 0.044, 0.014), "b89051", "silk", n=16)
     finish()
+    if barkleigh:
+        tab = bpy.data.objects["tongue-skin"]
+        tab.shape_key_add(name="Basis")
+        pant = tab.shape_key_add(name="Pant")
+        for pt, target in zip(pant.data, pant_pose):
+            pt.co = target
     # Lower jaw shape key. The chin travels down and back on an arc.
     # The lip landmarks are local pixels in the face atlas before packing.
     skull = bpy.data.objects["head-face"]
-    lipX, lipY, mouthWidth, depth = [
-        (337, 434, 56, 0.083),
-        (317, 407, 59, 0.046),
-        (316, 449, 79, 0.075),
-        (411, 443, 86, 0.074),
-        (333, 406, 67, 0.031),
-        (333, 427, 94, 0.121),
-        (324, 413, 145, 0.108),
-        (332, 291, 31, 0.019),
-        (349, 456, 65, 0.074),
-        (311, 425, 86, 0.097),
-        (329, 423, 68, 0.077),
-        rumi_lips,
-    ][k]
     skull["lips"] = [lipX, lipY, mouthWidth]
     skull.shape_key_add(name="Basis")
     jaw = skull.shape_key_add(name="JawOpen")
@@ -585,6 +780,20 @@ def build(k):
             "tug": 2,
             "dexter": 1,
             "biscuit": 1,
+            "squirrel": 1,
+            "yap": 3,
+            "chew": 3,
+            "fetch": 1,
+            "stampede": 2,
+            "scrabble": 1,
+            "gravel": 1,
+            "houdini": 2,
+            "drum": 4,
+            "tremor": 1,
+            "melon": 1,
+            "perch": 1,
+            "parade": 2,
+            "fruit": 1,
         }.get(clip, 0)
         for frame in range(frames + 1):
             phase = frame / frames
@@ -607,11 +816,27 @@ def build(k):
                 gaze -= 0.115
                 if clip == "lasers":
                     gaze += 0.434 * sin(phase * pi)
+            if barkleigh:
+                gaze -= 0.136
+                if clip == "squirrel":
+                    gaze += 0.315 * sin(phase * pi * 2)
+                if clip == "fetch":
+                    gaze += 0.37 * sin(phase * pi)
+            if badger:
+                gaze -= 0.12
+            if gorilla or macaque:
+                gaze *= 0.75 if gorilla else 0.49
             head.rotation_euler = (
                 Matrix.Rotation(gaze, 4, "Y") @ Matrix.Rotation(-pi / 2, 4, "X")
             ).to_euler()
             head.keyframe_insert(data_path="rotation_euler", frame=start + frame)
             jaw.value = sin(phase * pi * beats) ** 2
+            if barkleigh:
+                smile = clip in ("idle", "hug", "stride")
+                if smile:
+                    jaw.value = 0.74 + 0.23 * sin(phase * pi * 3) ** 2
+                pant.value = jaw.value if smile else 0
+                pant.keyframe_insert(data_path="value", frame=start + frame)
             jaw.keyframe_insert(data_path="value", frame=start + frame)
     bpy.context.scene.frame_set(0)
     groom(body, image.image)

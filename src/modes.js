@@ -68,7 +68,7 @@ export function screensaver(pets, stages, player, enemy, stage, random = Math.ra
   };
 }
 
-// A run visits each arena once. A retry keeps both the rival and the arena.
+// A run visits five shuffled arenas before Spring. A retry keeps both the rival and the arena.
 // Even a player who chose Micky will face Micky at Spring.
 export function tournament(pets, stages, player, random = Math.random) {
   const boss = pets.findIndex((p) => p.id === 'micky');
@@ -82,7 +82,7 @@ export function tournament(pets, stages, player, random = Math.random) {
   };
   const opponents = shuffled(pets.map((_, id) => id).filter((id) => id !== boss && id !== player));
   const arenas = shuffled(stages.map((_, id) => id).filter((id) => id !== home));
-  const floors = arenas.slice(0, opponents.length).map((stage, i) => ({ enemy: opponents[i], stage }));
+  const floors = arenas.slice(0, Math.min(5, opponents.length)).map((stage, i) => ({ enemy: opponents[i], stage }));
   floors.push({ enemy: boss, stage: home });
   return floors;
 }

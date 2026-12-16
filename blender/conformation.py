@@ -1,6 +1,7 @@
 """Species-specific rib cage, shoulder, leg and spine landmarks in Y-up space."""
 
 from mathutils import Vector as V
+from importlib import import_module
 
 # Width of half the rib cage, hip height, trunk half-length, head Y and Z.
 # The cat's withers sit just below the hips when walking. Orientals have a
@@ -18,12 +19,48 @@ PROFILES = [
     (0.341, 1.008, 0.755, 1.428, 0.885),
     (0.317, 0.61, 0.24, 1.618, 0.165),
     (0.249, 0.848, 0.578, 1.239, 0.683),
+    (0.271, 1.021, 0.701, 1.407, 0.828),
+    (0.304, 0.676, 0.654, 0.804, 0.839),
+    (0.416, 1.29, 0.573, 1.505, 0.65),
+    (0.235, 0.655, 0.265, 1.27, 0.269),
 ]
-PAW = [0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083, 0.073, 0.086, 0.072, 0.064]
+PAW = [
+    0.054, 0.049, 0.068, 0.072, 0.073, 0.063, 0.139, 0.083,
+    0.073, 0.086, 0.072, 0.064, 0.067, 0.084, 0.115, 0.056,
+]
+
+# Independent species supply the muscle volumes, coat and pose sampler.
+SPECIES = {13: "badger", 14: "silverback", 15: "punch"}
+
+
+def species(k):
+    return import_module(SPECIES[k])
+
+
+def barkleigh_trunk(b):
+    # A deep brisket slopes up into a short tucked waist. The shoulder blades
+    # have a separate weight from the chest so they slide with her stride.
+    b.muscle("pelvis", (0, 1.003, -0.585), (0.24, 0.258, 0.342), -0.094)
+    b.muscle("lumbar", (0, 1.054, -0.203), (0.206, 0.223, 0.592), 0.041)
+    b.muscle("lumbar", (0, 0.992, -0.006), (0.222, 0.255, 0.582), 0.213)
+    b.muscle("rib", (0, 0.977, 0.269), (0.271, 0.339, 0.526), 0.143)
+    b.muscle("rib", (0, 0.953, 0.493), (0.236, 0.343, 0.323), 0.224)
+    b.muscle("rib", (0, 0.863, 0.589), (0.173, 0.229, 0.245), 0.256)
+    # A smooth, narrowing neck gives the collar a continuous contact surface.
+    b.bridge("rib", (0, 1.081, 0.279), (0, 1.315, 0.602), 0.195, 0.931)
+    b.bridge("nape", (0, 1.003, 0.472), (0, 1.381, 0.768), 0.209, 0.973, 0.864)
+    b.bridge("nape", (0, 1.063, 0.638), (0, 1.329, 0.829), 0.152, 1.018)
+    for sign, label in ((-1, "L"), (1, "R")):
+        b.bridge(
+            "arm" + label, (sign * 0.145, 1.229, 0.319), (sign * 0.191, 0.961, 0.603),
+            0.123, 0.759, 0.769,
+        )
 
 
 def trunk(b):
     k, B, H, L = b.k, b.radius, b.H, b.length
+    if k == 12:
+        return barkleigh_trunk(b)
     # Keep the top line of the spine continuous, with a narrower loin behind
     # the floating ribs, a sternum below the shoulder and a supple throat.
     hip = b.origin["pelvis"]
@@ -70,6 +107,17 @@ def limb(b, front, sign, label):
         e = V((sign * 0.13, 0.367, 0.061))
         h = V((sign * 0.124, 0.166, -0.068))
         p = V((sign * 0.125, 0.081, 0.012))
+    elif b.k == 12 and front:
+        # Long, nearly vertical forearms and short sloping pasterns.
+        a = V((sign * 0.187, 1.052, 0.577))
+        e = V((sign * 0.198, 0.633, 0.475))
+        h = V((sign * 0.183, 0.214, 0.526))
+        p = V((sign * 0.184, 0.086, 0.577))
+    elif b.k == 12:
+        a = V((sign * 0.178, 1.078, -0.599))
+        e = V((sign * 0.189, 0.578, -0.433))
+        h = V((sign * 0.174, 0.287, -0.784))
+        p = V((sign * 0.173, 0.091, -0.714))
     elif front:
         x = sign * B * 0.679
         a = V((x, rib.y + 0.062, L * 0.783))

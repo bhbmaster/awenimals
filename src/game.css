@@ -260,7 +260,7 @@ kbd {
   letter-spacing: -0.022em;
 }
 .hero h2.long {
-  font-size: min(16.45cqw, 9.3vh);
+  font-size: min(16cqw, 9.3vh);
 }
 .hero .signature {
   align-self: stretch;
@@ -359,18 +359,19 @@ kbd {
 #roster {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   background: var(--ink);
   gap: var(--rule);
   border: var(--rule) solid var(--ink);
   min-height: 0;
 }
 #roster.expanded {
-  grid-auto-rows: 32%;
+  grid-auto-rows: 24%;
   overflow: auto;
 }
 .tile {
   position: relative;
+  container-type: inline-size;
   min-width: 0;
   min-height: 0;
   color: var(--paper);
@@ -387,22 +388,20 @@ kbd {
   inset: 0;
   overflow: hidden;
   container-type: size;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
 }
 .cell > div {
   background-size: 200%;
-  position: absolute;
-  left: 50%;
+  justify-self: center;
+  align-self: start;
+  align-self: safe end;
   aspect-ratio: 1;
   width: min(100cqw, 95cqh);
-  top: 1%;
-  transform: translateX(-50%);
 }
 .cell b {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: block;
+  position: relative;
+  font-size: min(1em, 16cqw);
   font-weight: normal;
   white-space: nowrap;
   background: #262a30;
@@ -438,6 +437,14 @@ kbd {
   font: normal 0.83em/1 Mono;
   letter-spacing: 0;
   padding: 0.26em 0.41em;
+}
+/* Allow both CPU seat numbers on one line without covering the eyes. */
+.tile.both > i {
+  right: 0;
+  background: var(--gold);
+  font: normal min(0.8em, 18cqw)/1 Tall;
+  padding: 0.18em 0;
+  white-space: nowrap;
 }
 #arena {
   position: relative;
@@ -576,7 +583,7 @@ kbd {
     font-size: 10.4vh;
   }
   .hero h2.long {
-    font-size: 8.8vh;
+    font-size: min(16cqw, 8.8vh);
   }
   .hero .signature b {
     font-size: min(6.49cqw, 3.51vh);
@@ -822,7 +829,7 @@ kbd {
   .phone #menu {
     --base: 0px;
     --cap: 42px;
-    --mid: min(42vw, 82dvh);
+    --mid: min(45vw, 82dvh);
   }
   .phone #heroes {
     height: auto;
@@ -839,6 +846,10 @@ kbd {
   }
   .phone #pick h1 {
     font-size: 6.3dvh;
+  }
+  .phone .tile:not(.both) > i {
+    font-size: 0.8em;
+    padding: 0.22em 0.3em;
   }
   .phone #arena #location {
     font-size: min(3.7dvh, 4.85cqw);
@@ -870,9 +881,37 @@ kbd {
     justify-content: center;
   }
 }
+/* On short phones, share one bottom row so each fighter remains tappable. */
+@media (orientation: landscape) and (max-height: 510px) {
+  .phone #pick {
+    grid-template-columns: minmax(0, 1fr) 28%;
+    grid-template-rows: 7dvh 9dvh minmax(0, 1fr) max(44px, 11dvh);
+  }
+  .phone #pick h1,
+  .phone .sides,
+  .phone #roster {
+    grid-column: 1 / -1;
+  }
+  .phone #arena #location {
+    font-size: min(3.25dvh, 4cqw);
+    padding-left: 1%;
+  }
+  .phone #location img {
+    width: 38%;
+  }
+  .phone #arena button:where(#prev, #next) {
+    min-width: 15%;
+  }
+  .phone #fight {
+    font-size: 4.6dvh;
+  }
+  .phone #fight svg {
+    display: none;
+  }
+}
 @media (orientation: landscape) and (max-height: 365px) {
   .phone #pick {
-    grid-template-rows: max(28px, 9dvh) minmax(0, 1fr) 38px 38px;
+    grid-template-rows: max(28px, 9dvh) minmax(0, 1fr) 44px;
   }
   .phone #pick h1 {
     display: none;

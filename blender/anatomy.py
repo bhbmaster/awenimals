@@ -2,7 +2,7 @@
 
 import bpy, bmesh, numpy as np
 from math import pi
-from conformation import PROFILES, PAW, trunk, limb, feline_tail
+from conformation import PROFILES, PAW, SPECIES, species, trunk, limb, feline_tail
 from mathutils import Vector as V, Quaternion
 
 
@@ -48,6 +48,8 @@ def curl_fleece(mesh, points, colors):
 def coat(k, points):
     """Body-specific markings in rest coordinates; shading follows the same skin weights."""
     x, y, z = points.T
+    if k in SPECIES:
+        return species(k).color(x, y, z)
     patch = np.sin(x * 19 + np.cos(z * 12)) * np.sin(y * 24 + np.sin(x * 14))
     edge = 0.012 * patch + 0.009 * np.sin(y * 63 + x * 28) + 0.008 * np.sin(z * 51 - y * 9)
     base = [
@@ -63,6 +65,7 @@ def coat(k, points):
         "db9c60",
         "f4ede3",
         "f3f1ed",
+        "242328",
     ][k]
     c = np.tile(rgb(base), (len(x), 1))
 
@@ -105,6 +108,24 @@ def coat(k, points):
         paint("fffdf9", ramp(0.5, 0.96, y + edge) * 0.58)
         paint("faf8f1", ramp(0.26, 0.095, y + edge) * 0.67)
         paint("dba978", 0.87 * ramp(1.4, 0.38, saddle + 12 * edge) * ramp(0.78, 0.94, y + edge))
+    if k == 12:
+        # Barkleigh's black sleeves taper farther down the outer forearms.
+        # Warm inner thighs and belly give way to sandy legs and ivory toes.
+        side = abs(x)
+        front = ramp(-0.13, 0.21, z)
+        cuff = 0.535 + 0.21 * ramp(0.24, 0.116, side) + 0.12 * (z - 0.52)
+        thigh = 0.433 + 0.38 * ramp(0.265, 0.107, side) + 0.17 * (z + 0.46)
+        hem = cuff * front + thigh * (1 - front)
+        legs = ramp(hem + 0.038, hem - 0.034, y + edge)
+        belly = ramp(0.86, 0.746, y + 0.76 * side + 0.13 * z + edge)
+        paint("c18a54", np.maximum(legs, belly))
+        paint("d9b58a", ramp(0.41, 0.095, y + edge) * 0.74 + belly * 0.41)
+        paint("e4d1b5", ramp(0.202, 0.094, y + edge))
+        # Two light patches, divided by the narrow black streak on her chest.
+        bib = ((side - 0.137) / 0.133) ** 2 + ((y - 0.813 - 0.19 * side) / 0.173) ** 2
+        bib = ramp(1.29, 0.67, bib + edge * 7) * ramp(0.55, 0.699, z + edge)
+        paint("d9b58a", bib)
+        paint("e4d1b5", bib * ramp(0.205, 0.081, side) * 0.61)
     if k == 4:
         paint("6a473c", ramp(-0.35, -1.08, z + edge) + ramp(0.41, 0.123, y) * 0.81)
         paint("fff2de", ramp(0.33, 0.71, z) + ramp(0.166, 0.095, y + edge))
@@ -165,7 +186,7 @@ class Skeleton:
         self.bird = k == 7
         self.emmy = k == 1
         self.hip = k == 6
-        self.dog = k in (3, 9, 11)
+        self.dog = k in (3, 9, 11, 12)
         self.body()
         self.rig()
         self.surface()
@@ -193,6 +214,8 @@ class Skeleton:
         self.radius = B = PROFILES[k][0]
         self.H = H = PROFILES[k][1]
         self.length = L = PROFILES[k][2]
+        if k in SPECIES:
+            return species(k).body(self)
         if k == 10:
             from dancer import body
 
@@ -323,6 +346,13 @@ class Skeleton:
                     (0.056 * u, -0.325 * np.sin(2.57 * u), -0.585 * u)
                     for u in [i / 12 for i in range(13)]
                 ]
+            elif k == 12:
+                # Her fine tail extends behind the croup before curving up.
+                ctr = V((0, H + 0.103, -L * 1.14))
+                path = [
+                    (0.049 * u, 0.441 * u**2 - 0.047 * u, -0.86 * u + 0.174 * u**2)
+                    for u in [i / 12 for i in range(13)]
+                ]
             elif self.dog:
                 path = [
                     (0, 0, 0),
@@ -357,6 +387,8 @@ class Skeleton:
                     self.muscle(
                         name, point + V((0, -fringe * 0.78, 0)), (rad, rad + fringe, rad * 1.16)
                     )
+                elif k == 12:
+                    rad = 0.065 - 0.028 * u - 0.014 * u**3
                 else:
                     rad = [0.048, 0.038, 0.073, 0.142, 0.099, 0.067, 0, 0, 0.086, 0.096][k] * (
                         1.0 - 0.33 * i / len(path)
@@ -369,6 +401,8 @@ class Skeleton:
                     )
                 if i:
                     self.bridge(name, prev, point, rad, 1.0, 0.839)
+                    if k == 12:
+                        self.muscle(name, prev.lerp(point, 0.5), (rad, rad, rad))
                 self.muscle(name, point, (rad, rad, rad))
                 prev = point
 
@@ -411,6 +445,11 @@ class Skeleton:
             step = 0.0196
         lo = np.array([-0.824, -0.13, -1.78])
         hi = np.array([0.824, 2.21, 1.18])
+        if k == 14:
+            # Broad shoulders and forward knuckles of the silverback.
+            lo[0], hi[0], hi[2], step = -1.055, 1.055, 1.32, 0.020764
+        if k == 15:
+            step = 0.01655
         shape = np.ceil((hi - lo) / step).astype(int)
         field = np.full(shape, 2.0, dtype=np.float32)
         parts = []
@@ -543,6 +582,13 @@ class Skeleton:
                 * ramp(0.14, 0.069, abs(x - pad.x))
             )
             colors *= 1.0 - 0.46 * crease[:, None]
+            if k == 12:
+                # Dark nails end each of her four pale toes.
+                d = abs(x - pad.x) / PAW[k]
+                tips = ramp(0.148, 0.166, z - pad.z + 0.015 * d)
+                tips *= ramp(0.08, 0.043, y) * ramp(1.29, 1.05, d) * ramp(0.218, 0.193, z - pad.z)
+                tips *= ramp(0.17, -0.72, line)
+                colors[:] += (rgb("2d2625") - colors) * tips[:, None]
         if k == 7:
             colors[abs(points[:, 0]) > 0.48] *= 0.72
         attr = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="POINT")

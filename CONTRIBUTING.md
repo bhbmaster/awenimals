@@ -36,7 +36,7 @@ Run the following from the project root on macOS. **This replaces `models/kabosu
 open blender/kabosu.blend
 ```
 
-The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all twelve. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
+The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all sixteen. In Blender, immediately use **Save As** to make `blender/clover.blend`. Keep editable scenes local because they can contain packed images and personal filesystem metadata.
 
 ### Shape the pet and preview the motion
 
@@ -48,6 +48,8 @@ The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all t
 The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py), [individual proportions and limb landmarks](blender/conformation.py), [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
 
 For a wearable that moves with the body, see [Rumi’s red harness](blender/harness.py). The straps share bone weights with the skin underneath. Check the fit as the dog stretches, twists and lands.
+
+For a different gait, compare [Honey Badger](blender/badger.py), [Harambe](blender/silverback.py) and [Punch](blender/punch.py). Look at how the weight shifts from paw to paw or onto the knuckles. [The research notes](PETS.md#honey-badger-harambe-and-punch) link to the animals and movements behind the poses.
 
 To check the full coat, press **F12** in Blender. The dense `Guard coat`, `Cheek down` and `Studio floor` objects are hidden in the viewport to keep posing responsive. The web version grows lightweight guard hairs directly from the moving skin. Moo Deng uses a wet skin shader.
 
@@ -107,6 +109,12 @@ New pets get a **Spark** shot using the `heavy` pose. To customize your pet’s 
 
 Winstony, Emmy and Micky show how to add crouching moves. The optional fourth and fifth arguments to `kit()` define `lowSkill` (**S+I**, free) and `lowSpecial` (**S+L**, 50 meter). Each needs a matching animation. Holding down selects these moves on the ground. Enhanced inputs take priority, and airborne inputs use the usual move. The `low: true` property separately controls whether a strike can catch a timed duck.
 
+### Give your pet eight directional attacks
+
+Add your pet’s ID to `styles` in [src/arts.js](src/arts.js). Use `strike()` for contact attacks and `shot()` for projectiles. Each attack needs a unique label, a clip on the fighter’s rig, an effect, a meter cost and seven stats in this order. Set the startup time and total duration in seconds, then reach, damage, stun time, push and lift. Give each input a clear purpose. Clover might duck under a high poke, rush across a gap or catch a jumping rival. Keep the ordinary sweep and uppercut available to everyone.
+
+The keys in [src/motions.js](src/motions.js) use `D` for down, `F` for forward and `B` for back, relative to the opponent. The last letter is the attack button from the single-keyboard layout. For example, `DFJ` means down, forward, light. The other seven keys are `DFK`, `DBJ`, `DBK`, `BFI`, `FDFK`, `BDFL` and `BDFO`. The [Motions guide](src/motionGuide.js) reads the names, costs and startup times directly from the moves.
+
 ## 5. Test and share
 
 ```sh
@@ -121,34 +129,35 @@ The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning
 
 For changes to the score, run `node --test tests/audio.test.js`. Switch themes with **N**, preview another one from Pause, and verify that **Music / Off** still lets you hear the pets.
 
-For changes to [controls](src/inputs.js), [motion inputs](src/motions.js), [match modes](src/modes.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/motions.test.js tests/modes.test.js tests/versus.test.js tests/food.test.js`.
+For changes to [controls](src/inputs.js), [motion inputs](src/motions.js), [match modes](src/modes.js), [share links](src/launch.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/motions.test.js tests/arts.test.js tests/modes.test.js tests/versus.test.js tests/saverPace.test.js tests/launch.test.js tests/food.test.js`.
 
 Check the result in play before sharing it.
 
-- [Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi) fills the last spot in the middle row. The thirteenth pet starts a fourth row. Check that you can reach the new tile with the arrow keys and on a touch screen. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
+- Check that you can reach the new tile with the arrow keys and on a touch screen. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
+- Try your pet in a [matchup link](README.md#share-a-matchup). Append `?p1=clover&p2=barkleigh&arena=spring` to the local game URL and check the roster. Add `&m=solo` and reload to start the fight.
 - Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
 - Launch with **S+K**, chase with **W** and try **J** and **K** in the air. If flips are enabled, check **Shift+W** toward and away from your rival. Fire **O** across the arena and confirm it costs 25 meter. Try **Shift+O** on the ground with a full bar.
-- Try the [motion inputs](README.md#motion-inputs) from both sides. Roll down, then toward the other pet and press light. Check that the shot matches **O** in pose, travel and meter cost. Try back, down, forward and range with a full bar. Check the result against **Shift+O**.
+- Try all eight [directional attacks](README.md#motion-inputs) from each side. Check the name, meter cost and windup against **Controls → Motions**. Verify that back, down, forward plus special and the same directions plus range produce distinct moves. Test **Shift+L** and **Shift+O** separately.
 - At 75 HP or less and at least 75 HP behind, hold **Shift+Space** on the ground for a quarter second. Check that **Second Wind** restores 18 HP and shows a four-second aura. Confirm that the attack bonus ends with the aura and that you can’t trigger it twice in one round.
-- Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in landscape. Rotate a phone upright during a round and verify it pauses. Check that a tablet can play in portrait and a narrow split view.
+- Cycle through all eight arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in landscape. Rotate a phone upright during a round and verify it pauses. Check that a tablet can play in portrait and a narrow split view.
 - Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
-- Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each round opens with 300 HP and 180 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.
+- Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each standard round opens with 300 HP and 180 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.
 
 Press **M** on the roster to check other modes.
 
 - **Local versus** lets you pick the same pet twice. Check the second pet’s blue collar at rest and in motion. The collar attaches to `nape`. If the default fit clips, add your pet’s measurements in roster order to `fit` in [src/snacks.js](src/snacks.js). Pause with **Esc** and verify both guides against the [shared keyboard layout](README.md#share-a-keyboard).
 - **CPU vs CPU** lets you watch the pet from either side. Check how it closes distance, reacts to a jump and mixes in shots and different combo endings. Wait five seconds on the results screen for the next matchup.
 - **Tournament** ends with Micky at Spring. Losing and choosing **Retry floor** should preserve the current rival and arena.
-- **Screensaver** lets you pick the opening pair. Put your pet on each side in turn and check the transition after the cuddle. Try **Esc → Next matchup** during a fight to test a quick exit. Watch for clipped paws or accessories, confirm the next pair lands on the floor and choose **Esc → Roster** to stop. Run `node --test tests/showProps.test.js` after changing a stage prop.
+- **Screensaver** opens each round with 225 HP and 135 seconds. Put your pet on each side in turn and check the transition after the cuddle. Try **Esc → Next matchup** during a fight to test a quick exit. Watch for clipped paws and accessories during the squirrel chase, confirm the next pair lands on the floor and choose **Esc → Roster** to stop. Run `node --test tests/showProps.test.js` after changing a stage prop.
 
-Add a line to [PETS.md](PETS.md) about the habit behind the move. Credit the artist and, with permission, the pet’s public account. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
+Add a line to [PETS.md](PETS.md) about the habit behind the move. Add the pet to the [animal credits](README.md#animal-credits). Credit the artist and, with permission, the pet’s public account there. Keep these credits out of the game UI. Keep personal details, private links, photos, raw recordings and source footage out of the repository and pull request. A public reference link is enough.
 
 The project uses the [MIT License](LICENSE) for code and documentation. Third-party assets keep their own terms. Include the source, creator and license for anything you reuse, and check that you have permission to distribute it with the game. Follow the [CC0 audio guide](audio/README.md) for pet calls.
 
 Stage the new files and any intentional source edits. Leave generated changes to the template fighter, editable Blender files, build output and dependencies out of the commit.
 
 ```sh
-git add models/clover.glb art/clover.webp src/pets.js PETS.md
+git add models/clover.glb art/clover.webp src/pets.js src/arts.js tests/routes.test.js PETS.md
 git diff --cached --stat
 git commit -m "Add Clover and the couch pounce"
 git push -u origin pet/clover

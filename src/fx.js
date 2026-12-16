@@ -3,7 +3,11 @@
 import * as T from 'three';
 import { moves } from './moves.js';
 import { arsenal, beam } from './arsenal.js';
+import { artByName } from './arts.js';
+import { drawArt, drawArtShot } from './artFX.js';
 import { drawArc, drawFlip, chargeShot, impactShot, drawShot } from './arcfx.js';
+import { BarkleighFX, isToy } from './barkleighFX.js';
+import { drawWildMove, WildShots } from './wildFX.js';
 import { drawRumi } from './rumiToys.js';
 import { drawLasers } from './rumiFX.js';
 import { drawSuper } from './superfx.js';
@@ -19,6 +23,7 @@ const TAU = 2 * PI,
   FOAM = '#d9ffff';
 const kits = new Map(moves.flatMap((kit) => Object.values(kit).map((v) => [v.name, v])));
 for (const { range } of arsenal) kits.set(range.name, range);
+for (const [name, art] of artByName) kits.set(name, art);
 const prism = ['#ff86c9', '#ffb35f', '#fff099', '#70f4c8', '#78cfff', '#c695ff'];
 const beats = (name) => kits.get(name)?.gap ?? (name === 'flurry' ? 0.115 : 0.133);
 const startsLow = (name) => name === 'sweep' || name === 'slam' || kits.get(name)?.low;
@@ -97,6 +102,7 @@ export class Effects {
     this.ink = new Layer(scene, false);
     this.light = new Layer(scene, true);
     this.bursts = [];
+    this.wild = new WildShots(scene);
   }
   resetPlush() {
     if (this.plush) {
@@ -105,6 +111,8 @@ export class Effects {
     }
   }
   clear() {
+    this.barkleigh?.clear();
+    this.wild.clear();
     this.resetPlush();
     this.bursts.length = this.ink.count = this.light.count = 0;
     this.ink.commit();
@@ -119,6 +127,9 @@ export class Effects {
       this.plush.dispose();
       this.plush = null;
     }
+    this.wild.dispose();
+    this.barkleigh?.dispose();
+    this.barkleigh = null;
     this.ink.dispose();
     this.light.dispose();
   }
@@ -262,8 +273,9 @@ export class Effects {
       const heavy = power >= 12;
       const r = heavy ? 0.84 : 0.54;
       const palette = arsenal[detail.by.id];
-      const projectile = name === palette.range.name;
-      const accent = name === 'nova' ? '#ab62ff' : name === beam.name ? AQUA : projectile ? palette.colors[0] : c;
+      const projectile = name === palette.range.name || isToy(name);
+      const accent = artByName.get(name)?.color ??
+        (name === 'nova' ? '#ab62ff' : name === beam.name ? AQUA : projectile ? palette.colors[0] : c);
       x += d * 0.36;
       y += startsLow(name) ? 0.39 : ['upper', 'breaker', 'snap', 'peek', 'flap', 'offer'].includes(name) ? 1.24 : 0.97;
       const z = 0.52;
@@ -891,8 +903,15 @@ export class Effects {
       }
     }
     if (!m) return;
+    const art = artByName.get(m.name);
+    if (art) return drawArt(this, p, other, art);
+    if (isToy(m.name) || m.name === 'yap' || m.name === 'stampede') return;
     if (m.name === arsenal[p.id].range.name) return chargeShot(this, p);
     switch (m.name) {
+      case 'scrabble': case 'roll': case 'houdini': case 'tunnel':
+      case 'knuckle': case 'shoulder': case 'drum': case 'tremor':
+      case 'perch': case 'blanket': case 'plush': case 'parade':
+        return drawWildMove(this, p, other);
       case 'tug': case 'dexter': case 'cling':
         return drawRumi(this, p, other, rig);
       case 'lasers':
@@ -939,13 +958,22 @@ export class Effects {
   }
   update(dt, match, rigs) {
     this.resetPlush();
+    this.wild.clear();
     this.ink.count = this.light.count = 0;
     if (match && match.winner == null) {
       const [p, b] = match.players;
+      if (p.pet.kind === 'squirrel' || b.pet.kind === 'squirrel') {
+        this.barkleigh ??= new BarkleighFX(this.ink.mesh.parent);
+        this.barkleigh.update(this, match, rigs);
+      } else this.barkleigh?.clear();
       this.fighter(p, b, match.time, rigs?.[0]);
       this.fighter(b, p, match.time, rigs?.[1]);
       for (const s of match.shots) {
-        if (s.m.name === arsenal[s.p.id].range.name) drawShot(this, s);
+        if (isToy(s.m.name)) continue;
+        const art = artByName.get(s.m.name);
+        if (art) drawArtShot(this, s, art);
+        else if (s.m.name === 'gravel' || s.m.name === 'melon' || s.m.name === 'fruit') this.wild.draw(this, s);
+        else if (s.m.name === arsenal[s.p.id].range.name) drawShot(this, s);
         else this.bubble(s);
       }
       for (let i = this.bursts.length - 1; i >= 0; i--) {
@@ -956,7 +984,7 @@ export class Effects {
           event.t += dt;
         }
       }
-    }
+    } else this.barkleigh?.clear();
     this.ink.commit();
     this.light.commit();
   }

@@ -1,0 +1,6 @@
+Awenimals audio recordings and rendered voice clips
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+For individual sources and production notes, see
+https://github.com/bhbmaster/awenimals/blob/main/audio/README.md

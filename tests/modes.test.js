@@ -15,6 +15,25 @@ test('Tournament visits six distinct stages, ending with Micky at Spring for eve
     assert.ok(run.slice(0, -1).every((f) => f.enemy !== player));
   }
 });
+test('all eight arenas and every new fighter can appear across six-floor tournaments', () => {
+  assert.ok(stages.length >= 8);
+  assert.deepEqual(pets.slice(12, 16).map((p) => p.id), ['barkleigh', 'badger', 'harambe', 'punch']);
+  const visited = new Set();
+  const rivals = new Set();
+  const player = pets.findIndex((p) => p.id === 'micky');
+  // Sample different shuffles to catch a list truncated before, instead of after, shuffling.
+  for (let i = 0; i < 64; i++) {
+    const run = tournament(pets, stages, player, () => i / 64);
+    assert.equal(run.length, 6);
+    for (const floor of run) {
+      visited.add(floor.stage);
+      rivals.add(floor.enemy);
+    }
+  }
+  assert.deepEqual(visited, new Set(stages.keys()));
+  assert.deepEqual(rivals, new Set(pets.keys()));
+});
+
 test('Match presets reserve distinct pads, permit shared keys, and support watching both CPUs', () => {
   for (const pads of [[], ['pad1'], ['pad1', 'pad3']]) {
     const devices = ['keyboard', ...pads, 'cpu'].map((id) => ({ id }));

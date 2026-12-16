@@ -1,9 +1,10 @@
 # Meet the pets
 
-The twelve fighters include internet favorites, a zoo hippo, an aquarium penguin and three family pets. The special moves and cuddle finishes are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
+The sixteen fighters include four family pets, internet favorites and animals from zoos and an aquarium. The special moves and cuddle finishes are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
 
 ## Family pets and a dancing cat
 
+- **[Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh)** (say “BARK-lee”) loves squirrels, tossing balls, tearing up bones and barking about it all. In the arena she lets out two barks for **Yappy Hour**. Land **Fetch** and bark within two seconds to see her chase the ball. **Squirrel Toss** gives one squirrel a lift. **Squirrel Stampede** calls in four at once. She winds down with **Couch Cuddles**.
 - **[Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi)** (say “ROOM-ee,” like “roomy”) is the curly white dog in the red harness. He wrestles his stuffy when someone makes it fight back, or takes on his buddy Dexter, the dog next door. That’s where **Stuffy Tug** and **Dexter Dash** come from. Most of the time he’s begging for treats. Pick someone else up and Rumi hugs your leg with a long “c’mon!” whine. Listen for it in **Pick Me Up**. His win ends with **Up You Go**.
 - **[Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo)** is a golden retriever. Watch his chin dip and his head tilt during **Puppy Eyes**. His **Best Friend** trait draws a grounded rival close enough for a heavy strike and a **High Five**. An airborne, guarding or armored rival can resist the pull. Listen for the whimper, the full bark in **Woof**, and a bark on the first and last of the three **Golden Zoomies** bounds. His win ends with a **Golden Snuggle**.
 - **[Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty)** takes inspiration from Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). In the game, a jab and two alternating paw taps from **Groove** activate **On Beat**. For one second, a standing heavy sends the other pet into the air. **Cat Dance** has three beats and **Disco Fever** has four kicks. The win ends with a **Slow Dance**. Kitty’s new synthetic voice and original percussion are made for the game. The audio contains no samples from the video or its song.
@@ -21,6 +22,28 @@ The twelve fighters include internet favorites, a zoo hippo, an aquarium penguin
 | Oatmeal | A bug caught this cat’s attention. An edit turned the little chirp into Pop Cat’s enormous round mouth. | [Clip credited to Oatmeal’s owner](https://knowyourmeme.com/videos/232595-pop-cat) · [Know Your Meme on Pop Cat](https://knowyourmeme.com/memes/pop-cat) |
 | Moo Deng | This rosy-cheeked pygmy hippo from Thailand’s Khao Kheow Open Zoo won fans with wobbly sprints and playful nibbles. | [The Guardian interviews her keeper](https://www.theguardian.com/world/2024/sep/13/moo-deng-hippo-tiktok-khao-kheow-open-zoo-thailand-viral) |
 | Pesto | For his fighting debut, the king penguin wears the fluffy brown coat he had as a giant chick at SEA LIFE Melbourne. | [SEA LIFE Melbourne](https://www.visitsealife.com/melbourne/whats-inside/animals/king-and-gentoo-penguins/visit-pesto/) · [ABC News on the record-sized chick](https://www.abc.net.au/news/2024-09-24/pesto-penguin-biggest-chick-at-melbourne-aquarium/104385040) |
+
+## Honey Badger, Harambe and Punch
+
+The following references separate the stories behind the memes from the movement and sound of each species. The [audio notes](audio/README.md) describe how the game voices were made.
+
+### Honey Badger
+
+[Randall’s 2011 YouTube narration](https://www.youtube.com/watch?v=4r7wHMg5Yjg) turned the honey badger’s persistence into a running joke. The narrator uses strong language. A different video, [the BBC’s profile of Stoffel](https://www.youtube.com/watch?v=c36UNSoJenI), shows how honey badgers can use mud balls and even a rake to escape. That ingenuity inspired **Houdini** and **Gravel Toss**.
+
+Watch the two ends of the body during a run. A foraging badger keeps its nose close to the ground and its tail high. The [South African National Biodiversity Institute](https://www.sanbi.org/animal-of-the-week/honey-badger/) describes a swinging stride, broad digging paws and enough loose skin to twist free of a grip. Those are cues for the low **Scrabble** stance and the turn in **Barrel Roll**. The [rattling roar](https://ielc.libguides.com/sdzg/factsheets/ratel/behavior) inspired a growl with a breathy ending. **Tunnel Trouble** adds a new vocal performance over a funk riff.
+
+### Harambe
+
+[Cincinnati Zoo’s introduction](https://cincinnatizoo.org/new-rookie-silverback-in-gorilla-world-for-spring-training/) describes Harambe as a curious young western lowland silverback who used sticks to reach things. The zoo filmed [his first outing in Gorilla World](https://www.youtube.com/watch?v=jKGSmRC7FUk) in 2015. After he died in 2016, [online memorials spread from Instagram to Twitter](https://www.theguardian.com/technology/2016/aug/12/harambe-the-meme-that-refused-to-die). His victory here ends in a **Big Bear Hug**.
+
+For **Knuckle Tap**, let his long arms take his weight first. For **Chest Beat**, lift the torso and cup the hands for a hollow sound. [San Diego Zoo](https://animals.sandiegozoo.org/animals/gorilla) describes both the knuckle walk and the cupped hands. The [Wisconsin National Primate Research Center](https://primate.wisc.edu/primate-info-net/pin-factsheets/pin-factsheet-gorilla/) describes a range of calls from grunts to a series of hoots that can accompany chest beats. Listen for two low grunts in the game, with the second one held longer.
+
+### Punch
+
+Punch was a young Japanese macaque [hand-reared at Ichikawa Zoo](https://www.city.ichikawa.lg.jp/site/zoo/52657.html). [Footage of him clutching a stuffed orangutan](https://www.youtube.com/watch?v=eb6vmXVOhsc) spread around the world in February 2026. The keepers used **#GambarePunch** to cheer him on. Their [account of one viral clip](https://www.city.ichikawa.lg.jp/uploaded/life/81399_914826_misc.pdf) adds a detail worth keeping. After a short visit to his toy, Punch went back to the other monkeys.
+
+That quick change from a cuddle to a burst of energy is the idea behind **Plush Bounce** and **Troop Dash**. Keep his [short tail and four-footed gait](https://primate.wisc.edu/primate-info-net/pin-factsheets/pin-factsheet-japanese-macaque/) in view as he gathers himself for **Branch Hop**. Listen for a high chirp followed by a rising and falling coo. [Japanese macaques use coos](https://pmc.ncbi.nlm.nih.gov/articles/PMC12680763/) to keep in touch with their group. His **Plush Pile** finish brings everyone in for a cuddle.
 
 ## Motion references
 
@@ -60,7 +83,7 @@ Compare Winstony’s [seated portrait](https://www.instagram.com/five_crazy_cats
 
 For a [walking cat](https://journals.physiology.org/doi/10.1152/jn.1998.79.4.1687), show four distinct contacts. Start with the right hind paw, then right front, left hind and left front. This [locomotion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the stagger between the hip and shoulder controls. Faster dashes bring diagonal paws closer together in time. A [trotting dog](https://era.ed.ac.uk/server/api/core/bitstreams/c78b9bde-1b48-44bc-9983-0c917897361a/content#page=114) brings opposite diagonal pairs down together. In both cases the planted paw should stay fixed on the floor while the body moves past it.
 
-In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring. Bender, Pop Cat and Kitty Cat can also flip on command. Winstony and Micky keep their ordinary jumps.
+In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring. Bender, Pop Cat, Kitty Cat and Punch can also flip on command. Winstony and Micky keep their ordinary jumps.
 
 ### Signature gestures
 

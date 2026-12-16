@@ -1,33 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Motions, motions } from '../src/motions.js';
-import { Inputs } from '../src/inputs.js';
-import { Match, STEP } from '../src/combat.js';
+import { Inputs, layouts } from '../src/inputs.js';
+import { Match, STEP, moveCost } from '../src/combat.js';
 import { pets } from '../src/pets.js';
-import { moves } from '../src/moves.js';
-import { arsenal, beam } from '../src/arsenal.js';
+import { arts } from '../src/arts.js';
+import { motionGuide } from '../src/motionGuide.js';
 
 const right = { D: 'down', B: 'left', F: 'right' };
 const left = { D: 'down', B: 'right', F: 'left' };
 const raw = (action, modifier = false, down = false) => ({ action, modifier, down });
 
 test('each guide recipe reaches the expected attack on every fighter, facing either way', () => {
+  const slots = ['DFJ', 'DFK', 'DBJ', 'DBK', 'BFI', 'FDFK', 'BDFL', 'BDFO'];
+  assert.deepEqual(
+    motions.filter((m) => m.slot).map((m) => m.slot),
+    slots,
+  );
   assert.equal(new Set(motions.map((m) => m.dirs + m.button)).size, 10);
   for (const [id, pet] of pets.entries()) {
-    const expected = {
-      sweep: 'sweep',
-      upper: 'upper',
-      flurry: 'flurry',
-      breaker: 'breaker',
-      range: arsenal[id].range.name,
-      tech: moves[id].tech.name,
-      signature: pet.id === 'winstony' ? 'honk' : pet.kind,
-      ultimate: moves[id].ultimate.name,
-      charged: pet.id === 'micky' ? beam.name : moves[id].ultimate.name,
-    };
     for (const side of [0, 1]) {
       const buffer = new Motions();
-      for (const { dirs, button, move, label } of motions) {
+      for (const { dirs, button, move, slot } of motions) {
         const match = new Match(id, id, 1, () => {}, { cpu: [false, false], food: false });
         const p = match.players[side];
         p.meter = 100;
@@ -42,11 +36,36 @@ test('each guide recipe reaches the expected attack on every fighter, facing eit
           const action = (side === 0 ? right : left)[dir];
           assert.deepEqual(press(action), raw(action), 'movement passes through immediately');
         }
-        assert.equal(press(button).label, label);
+        const command = press(button);
+        if (slot) assert.deepEqual(command, raw('motion:' + slot));
+        else assert.equal(command.down, true);
         match.step({}, STEP, {});
-        match.step({}, STEP, {}); // Winstony releases the tapped honk.
-        assert.equal(p.move?.name, expected[move], [pet.id, side, dirs, button].join(' '));
+        const expected = slot ? pet.id + '_' + slot : move;
+        assert.equal(p.move?.name, expected, [pet.id, side, dirs, button].join(' '));
+        assert.equal(p.meter, 100 - (slot ? arts[id][slot].cost : 0));
       }
+    }
+  }
+});
+
+test('guide lists individual attacks, startup and costs with mirrored device-specific commands', () => {
+  for (const [id] of pets.entries()) {
+    for (const keys of Object.values(layouts)) {
+      const keyCap = (key) => '<kbd>' + key + '</kbd>';
+      const facing = keys === layouts.keyboard2 ? -1 : 1;
+      const html = motionGuide(id, keys, keyCap, '⚡', facing);
+      assert.ok(!html.includes('undefined'));
+      assert.equal(html.match(/class="chord"/g).length, 10);
+      assert.equal(html.match(/All fighters/g).length, 2);
+      for (const art of Object.values(arts[id])) {
+        assert.ok(html.includes(art.label + '<span>⚡' + (moveCost(art.name) || 'Free') + '</span>'));
+        assert.ok(html.includes(Math.round(art.stats[0] * 1000) + ' ms startup'));
+      }
+      const first = html.split('class="chord">')[1].split('</div>')[0];
+      assert.ok(first.includes('motion-dir down'));
+      assert.ok(first.includes(facing === 1 ? 'motion-dir right' : 'motion-dir left'));
+      assert.ok(first.includes(keyCap(keys[5])));
+      assert.ok(html.includes(keyCap(keys[10])));
     }
   }
 });
@@ -57,7 +76,7 @@ test('direction gaps, final button and total duration are independently bounded'
     m.press('left', 0, 1, 100);
     m.press('down', 0, 1, 100 + first);
     m.press('right', 0, 1, 100 + first + second);
-    return m.press('special', 0, 1, 100 + first + second + attack).modifier;
+    return m.press('special', 0, 1, 100 + first + second + attack).action === 'motion:BDFL';
   }
   assert.ok(ultimate(0.24, 0.18, 0.18));
   assert.ok(!ultimate(0.241, 0.1, 0.1));
@@ -72,9 +91,9 @@ test('players have independent buffers, and one attack consumes only its own mot
   m.press('down', 1, -1, 0);
   m.press('right', 0, 1, 0.1, true);
   m.press('right', 1, -1, 0.1, true);
-  assert.equal(m.press('light', 0, 1, 0.15, true).action, 'range');
+  assert.deepEqual(m.press('light', 0, 1, 0.15, true), raw('motion:DFJ'));
   assert.deepEqual(m.press('heavy', 0, 1, 0.16), raw('heavy'));
-  assert.equal(m.press('heavy', 1, -1, 0.18, true).modifier, true);
+  assert.deepEqual(m.press('heavy', 1, -1, 0.18, true), raw('motion:DBK'));
   assert.deepEqual(m.press('light', 1, -1, 0.19), raw('light'));
 });
 
@@ -103,7 +122,7 @@ test('shift, jump, guard, side switches, resets and a reversed clock interrupt m
   assert.deepEqual(m.press('skill', 0, 1, 3, true), raw('skill', false, true));
 });
 
-test('a motion can end a real combo but cannot bypass meter costs', () => {
+test('Rumi can cancel Stuffy Tug into a super with enough meter', () => {
   const id = pets.findIndex((p) => p.id === 'rumi');
   for (const ready of [true, false]) {
     const hits = [];
@@ -126,10 +145,12 @@ test('a motion can end a real combo but cannot bypass meter costs', () => {
       for (let n = 0; n < ticks; n++) match.step({}, STEP, {});
     }
     tap('skill', 10);
-    tap('left', 8);
-    tap('right', 8);
-    tap('skill', 50);
-    assert.deepEqual(hits, ready ? ['tug', 'cling'] : ['tug']);
+    tap('left', 6);
+    tap('down', 6);
+    tap('right', 6);
+    tap('special', 7);
+    assert.equal(hits[0], 'tug');
+    assert.equal(match.players[0].move?.name, ready ? arts[id].BDFL.name : 'tug');
   }
 });
 
@@ -165,13 +186,13 @@ test('simultaneous stick or D-pad diagonals reach the buffer before the attack',
   pad.axes = [0.8, 0.8];
   buttons[2].pressed = true;
   input.poll();
-  assert.deepEqual(commands.splice(0), ['down', 'right', 'range']);
+  assert.deepEqual(commands.splice(0), ['down', 'right', 'motion:DFJ']);
   pad.axes = [0, 0];
   buttons[2].pressed = false;
   input.poll();
   buttons[13].pressed = buttons[15].pressed = buttons[3].pressed = true;
   input.poll();
-  assert.deepEqual(commands, ['down', 'right', 'skill']);
+  assert.deepEqual(commands, ['down', 'right', 'motion:DFK']);
 });
 
 test('split keyboard players roll in opposite directions and V stays menu-only', (t) => {
@@ -182,7 +203,7 @@ test('split keyboard players roll in opposite directions and V stays menu-only',
   input.assign('keyboard', 'keyboard');
   input.menu = false;
   for (const code of ['KeyV', 'KeyS', 'ArrowDown', 'KeyD', 'ArrowLeft', 'KeyF', 'KeyK']) key(code);
-  assert.deepEqual(commands, ['down', 'down', 'right', 'left', 'range', 'skill']);
+  assert.deepEqual(commands, ['down', 'down', 'right', 'left', 'motion:DFJ', 'motion:DFK']);
 });
 
 test('touch can slide down to forward and finish with a separate finger', (t) => {
@@ -202,5 +223,5 @@ test('touch can slide down to forward and finish with a separate finger', (t) =>
   down.onpointerdown(thumb);
   down.onpointermove(thumb);
   light.onpointerdown({ ...thumb, pointerId: 2 });
-  assert.deepEqual(commands, ['down', 'right', 'range']);
+  assert.deepEqual(commands, ['down', 'right', 'motion:DFJ']);
 });

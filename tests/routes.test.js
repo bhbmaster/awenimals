@@ -17,6 +17,10 @@ const routes = {
   enzo: ['plead', 'heavy', 'offer'],
   kitty: ['jab', 'groove', 'groove', 'upper', 'air', 'dive'],
   rumi: ['jab', 'tug', 'cling', 'air', 'dive'],
+  barkleigh: ['heavy', 'yap', 'yap', 'squirrel'],
+  badger: ['jab', 'cross', 'scrabble', 'scrabble', 'tunnel', 'air', 'dive'],
+  harambe: ['jab', 'knuckle', 'drum', 'drum', 'drum', 'drum'],
+  punch: ['jab', 'blanket', 'heavy', 'perch'],
 };
 
 function press(match, key) {
@@ -25,6 +29,40 @@ function press(match, key) {
   else if (key === 'upper') match.cmd('heavy', 0, false, true);
   else match.cmd(key);
 }
+
+test('Ball Chaser lets Yappy Hour reach after a clean Fetch, in either direction', () => {
+  const id = pets.findIndex((pet) => pet.id === 'barkleigh');
+  for (const side of [0, 1]) {
+    for (const [guard, wait, expected] of [
+      [false, 0.8, ['tennis', 'yap', 'yap']],
+      [true, 0.8, []],
+      [false, 3, ['tennis']],
+    ]) {
+      const hits = [];
+      const onEvent = (event, p, data) => {
+        if (event === 'hit') hits.push(data.name);
+      };
+      const match = new Match(id, id, 0, onEvent, { cpu: [false, false], food: false });
+      const p = match.players[side];
+      const advance = (time, defense = {}) => {
+        for (let n = 0; n < time / STEP; n++) match.step(side ? defense : {}, STEP, side ? {} : defense);
+      };
+      p.x = -1.75 * p.dir;
+      match.players[1 - side].x = -p.x;
+      match.cmd('range', side);
+      advance(wait, { guard });
+      const chasing = !guard && wait < 2;
+      assert.equal(p.traitLabel, chasing ? 'Ball Chaser' : '');
+      const start = p.x;
+      match.cmd('skill', side);
+      advance(0.9);
+      assert.deepEqual(hits, expected);
+      assert.equal(p.traitTime, 0);
+      if (chasing) assert.ok((p.x - start) * p.dir > 1.5);
+      else assert.equal(p.x, start);
+    }
+  }
+});
 
 for (const [id, expected] of Object.entries(routes)) {
   test(id + ' can connect every hit of the advertised combo at the listed cost', () => {

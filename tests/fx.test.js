@@ -1,25 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene } from 'three';
+import { Group, Scene } from 'three';
+import { attachPunchPlush } from '../src/punchPlush.js';
 import { Match, MAX_GAP, STEP } from '../src/combat.js';
 import { Effects } from '../src/fx.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
+import { arts } from '../src/arts.js';
 import { arsenal, beam } from '../src/arsenal.js';
 import { RALLY_HOLD, RALLY_SECONDS } from '../src/comeback.js';
 
+const checkedGeometry = new WeakMap();
+
 function checkGeometry(scene, name) {
   let visible = false;
-  for (const mesh of scene.children) {
-    if (!mesh.visible) continue;
+  scene.updateMatrixWorld();
+  scene.traverseVisible((mesh) => {
+    assert.ok(mesh.matrixWorld.elements.every(Number.isFinite), name);
+    if (!mesh.geometry) return;
     visible = true;
-    const { count } = mesh.geometry.drawRange;
-    const { data } = mesh.geometry.attributes.position;
-    assert.ok(count > 0 && count <= data.count && count % 3 === 0, name);
-    const end = count * data.stride;
+    const { drawRange, attributes, index } = mesh.geometry;
+    const capacity = index?.count ?? attributes.position.count;
+    const count = drawRange.count === Infinity ? capacity : drawRange.count;
+    assert.ok(count > 0 && count <= capacity && count % 3 === 0, name);
+    const data = attributes.position.data ?? attributes.position;
+    if (checkedGeometry.get(data) === data.version) return;
+    const end = index ? data.array.length : count * (data.stride ?? data.itemSize);
     for (let j = 0; j < end; j++)
       if (!Number.isFinite(data.array[j])) assert.fail(name + ' produced invalid geometry');
-  }
+    checkedGeometry.set(data, data.version);
+  });
   return visible;
 }
 
@@ -161,4 +171,79 @@ test('Second Wind draws during charge and activation and fades out on expiry', (
   assert.ok(p.rallyUsed && !p.rallyTime);
   fx.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('both Squirrel Toss buddies land and leave after their shots make contact', () => {
+  const scene = new Scene(), fx = new Effects(scene);
+  const id = pets.findIndex((pet) => pet.id === 'barkleigh');
+  const match = new Match(id, id, 0, undefined, { cpu: [false, false], food: false });
+  for (const p of match.players) {
+    p.x = (p.side - 0.5) * 5.2;
+    match.start(p, 'squirrel');
+  }
+  const visible = () => {
+    const buddies = [];
+    scene.traverseVisible((o) => { if (o.name === 'Red squirrel') buddies.push(o); });
+    return buddies;
+  };
+  let inFlight = false, landed = false;
+  for (let frame = 0; frame < 2 / STEP; frame++) {
+    match.step();
+    fx.update(STEP, match);
+    const buddies = visible();
+    if (match.shots.length === 2 && buddies.length === 2) inFlight = true;
+    if (inFlight && !match.shots.length && buddies.length === 2 &&
+        buddies.every((o) => o.position.y < 0.02)) landed = true;
+    checkGeometry(scene, 'Squirrel Toss');
+  }
+  assert.ok(inFlight && landed);
+  assert.equal(visible().length, 0);
+  fx.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('directional moves and their traveling effects stay finite through recovery', () => {
+  const scene = new Scene(), fx = new Effects(scene);
+  for (const [id, kit] of arts.entries()) for (const art of Object.values(kit)) {
+    const match = new Match(id, id ? 0 : 1, 0, undefined, { cpu: [false, false], food: false });
+    const [p, b] = match.players;
+    p.x = -MAX_GAP / 2;
+    b.x = MAX_GAP / 2;
+    p.meter = 100;
+    match.cmd('motion:' + art.slot, p.side);
+    let cast = false, flight = false;
+    for (let frame = 0; frame < 2 / STEP; frame++) {
+      match.step();
+      if (frame % 5 !== 0) continue;
+      fx.update(5 * STEP, match);
+      if (!checkGeometry(scene, art.name)) continue;
+      if (p.move?.name === art.name) cast = true;
+      if (match.shots.length) flight = true;
+    }
+    assert.ok(cast, art.name);
+    if (art.shot) assert.ok(flight, art.name);
+    fx.clear();
+  }
+  fx.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('Punch carries the same plush from a walking pose into a two-handed cuddle', () => {
+  const model = new Group(), pawL = new Group(), pawR = new Group();
+  model.position.set(-2, 0.41, 1);
+  model.rotation.y = 1.26;
+  model.scale.setScalar(0.88);
+  model.add(pawL, pawR);
+  pawL.position.set(-0.35, 0.46, -0.14);
+  pawR.position.set(0.38, 0.42, 0.42);
+  const pose = attachPunchPlush({ model, j: { pawL, pawR } });
+  pose({ walk: 1 }, 0, -1, false, 'stride', 0.2);
+  const plush = model.getObjectByName('Punch orangutan');
+  assert.ok(plush.visible && plush.position.x < -0.2);
+  pawL.position.set(-0.19, 0.64, 0.69);
+  pawR.position.set(0.19, 0.64, 0.69);
+  pose({ walk: 0 }, 0.5, 1, true, 'hug', 0.4);
+  assert.ok(checkGeometry(model, 'plush'));
+  assert.equal(model.getObjectByName('Punch orangutan'), plush);
+  assert.ok(Math.abs(plush.position.x) < 0.01 && plush.position.y > 0.49);
 });

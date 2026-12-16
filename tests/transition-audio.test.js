@@ -37,7 +37,7 @@ function track() {
 
 test('each screensaver transition has its own stereo cue confined to its animation', () => {
   const signatures = new Set();
-  for (const kind of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'drop']) {
+  for (const kind of ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'chase', 'drop']) {
     const { s, events } = track();
     s.play(kind);
     const duration = kind === 'drop' ? 1.45 : 4.4;
@@ -52,7 +52,7 @@ test('each screensaver transition has its own stereo cue confined to its animati
     for (const event of events) event.source.onended();
     assert.equal(s.transition, null);
   }
-  assert.equal(signatures.size, 7);
+  assert.equal(signatures.size, 8);
 });
 
 test('drop-in paw sounds meet the floor on the left, then the right, then rebound', () => {

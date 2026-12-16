@@ -30,20 +30,23 @@ for (const pet of pets) {
     assert.ok(specials.has(pet.kind) && moveData[pet.kind]);
     const { match, a, b, tick, seen } = duel(pet.id);
     match.cmd('special', 0, pet.kind === 'nova');
-    tick(1.4);
+    tick(STEP);
+    assert.equal(a.meter, 0);
+    tick(1.4 - STEP);
     assert.deepEqual(
       seen('special').map((e) => e.move),
       [pet.kind],
     );
     const hits = seen('hit');
-    assert.equal(hits.length, ['blitz', 'pop', 'dance'].includes(pet.kind) ? 3 : 1);
+    assert.equal(hits.length, { blitz: 3, pop: 3, dance: 3, drum: 4 }[pet.kind] ?? 1);
     assert.ok(hits.every((e) => e.side === 1 && e.damage > 0 && e.move === pet.kind));
     assert.equal(
       MAX_HP - b.hp,
       hits.reduce((total, e) => total + e.damage, 0),
     );
     assert.equal(a.hp, MAX_HP);
-    assert.ok(a.meter < 10);
+    const refund = pet.kind === 'drum' ? 25 : 0;
+    assert.ok(a.meter >= refund && a.meter < refund + 10);
     assert.equal(a.move, null);
     match.cmd('special', 0, pet.kind === 'nova');
     tick(0.1);
@@ -51,6 +54,58 @@ for (const pet of pets) {
     assert.equal(seen('special').length, 1);
   });
 }
+
+test('Chest Echo returns 25 meter on the fourth clean pulse, never after a blocked beat', () => {
+  for (const blockFirst of [false, true]) {
+    const { match, a, other, tick, seen } = duel('harambe');
+    other.guard = blockFirst;
+    match.cmd('special');
+    tick(0.22);
+    assert.equal(seen('block').length, Number(blockFirst));
+    other.guard = false;
+    tick(0.38);
+    assert.equal(seen('hit').length, blockFirst ? 2 : 3);
+    assert.ok(a.meter < 3);
+    const before = a.meter;
+    const time = match.time;
+    tick(0.6);
+    assert.equal(seen('hit').length, blockFirst ? 3 : 4);
+    const regeneration = (match.time - time) * 4;
+    assert.ok(Math.abs(a.meter - before - regeneration - (blockFirst ? 0 : 25)) < 1e-8);
+  }
+});
+
+test('Comfort Hug heals Punch only on contact and never beyond full health', () => {
+  for (const [lost, guard, healed] of [[15, false, 6], [3, false, 3], [15, true, 0]]) {
+    const { match, a, other, tick, seen } = duel('punch');
+    a.hp -= lost;
+    other.guard = guard;
+    match.cmd('special');
+    tick(0.18);
+    assert.equal(a.hp, MAX_HP - lost);
+    tick(0.6);
+    assert.equal(seen('hit').length, guard ? 0 : 1);
+    assert.equal(a.hp, MAX_HP - lost + healed);
+  }
+});
+
+test('Escape Artist can dodge two Chest Beat pulses in a row but the third gets through', () => {
+  const { match, a, tick, seen } = duel('badger', 'harambe');
+  match.cmd('special', 1);
+  tick(0.15);
+  tick(0.075, { down: true });
+  assert.equal(seen('evade').length, 1);
+  assert.equal(a.evadeCD, 0);
+  tick(0.06);
+  tick(0.09, { down: true });
+  assert.equal(seen('evade').length, 2);
+  assert.ok(a.evadeCD > 0);
+  tick(0.06);
+  tick(0.08, { down: true });
+  assert.equal(seen('evade').length, 2);
+  assert.equal(seen('hit').length, 1);
+  assert.ok(a.hp < MAX_HP);
+});
 
 test('Winstony taps, holds, or falls back to the affordable honk', () => {
   for (const [held, meter, expected, cost] of [

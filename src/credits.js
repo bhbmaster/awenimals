@@ -11,32 +11,28 @@ export function credits({ overlay, close }) {
     </div>
     <div id="credit-body">
       <div class="credit-intro">
-        <img alt="" draggable="false">
         <div>
           <small>Created by</small>
           <strong>bhbmaster (Kostia)</strong>
           ${link(repo, 'github.com/bhbmaster/awenimals')}
-          <p>For Micky, the biggest cat with the sweetest little meow.</p>
         </div>
       </div>
       <dl>
         <dt>Game code</dt><dd>${link(repo + '/blob/main/LICENSE', 'MIT License')}</dd>
         <dt>Art &amp; 3D</dt><dd>Blender rigs and Three.js (MIT). ${link(repo + '/blob/main/art/PROMPTS.md', 'Art notes')}</dd>
-        <dt>Sound</dt><dd>CC0 animal recordings by Joseph Sardin, Kerzoven, pauliuw, Zagzav12, AntumDeluge and Bidone.
-          Kokoro voice clips (CC0) and original Web Audio music. ${link(repo + '/blob/main/audio/README.md', 'Audio credits')}</dd>
+        <dt>Sound</dt><dd>Original score and effects. Recordings and voice clips released under CC0.</dd>
         <dt>Type</dt><dd>Anton, Barlow, Barlow Condensed and IBM Plex Mono under the SIL Open Font License.</dd>
-        <dt>Kitty Cat</dt><dd>Inspired by Steve Ibsen’s ${link('https://www.youtube.com/watch?v=SaA_cs4WZHM', 'The Kitty Cat Dance')}</dd>
+        <dt>Roster</dt><dd>${link(repo + '#animal-credits', 'Animal credits in the README')}</dd>
       </dl>
       <pre id="credit-notices" hidden></pre>
     </div>
-    <button id="credit-toggle" aria-controls="credit-notices" aria-expanded="false">Licenses &amp; recording notes</button>
+    <button id="credit-toggle" aria-controls="credit-notices" aria-expanded="false">License notices</button>
   </section>`;
   const sheet = overlay.firstElementChild;
   const body = sheet.querySelector('#credit-body');
   const notices = sheet.querySelector('#credit-notices');
   const toggle = sheet.querySelector('#credit-toggle');
   const exit = sheet.querySelector('#close-credits');
-  sheet.querySelector('img').src = files.images['micky.webp'];
   // Keep the offline notices in sync with the licenses bundled by build.mjs.
   notices.textContent = document.getElementById('licenses').textContent.trim();
   let previousTop = 0;
@@ -48,7 +44,7 @@ export function credits({ overlay, close }) {
     notices.hidden = !opening;
     body.scrollTop = opening ? 0 : previousTop;
     toggle.setAttribute('aria-expanded', String(opening));
-    toggle.textContent = opening ? 'Back to credits' : 'Licenses & recording notes';
+    toggle.textContent = opening ? 'Back to credits' : 'License notices';
     toggle.focus({ preventScroll: true });
   };
   exit.onclick = () => {

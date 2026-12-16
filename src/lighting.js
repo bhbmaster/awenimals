@@ -8,6 +8,8 @@ const palettes = [
   [0x8ccfff, 0x74efff, 0xffad6f, 0.61, 0.52], // moonlight
   [0xfff8ed, 0xffe3b7, 0xffd792, 0.73, 0.35], // afternoon sun on the spring
   [0xb7cfff, 0xffa1a4, 0xffc071, 0.55, 0.69], // dusk on the bay
+  [0xffedd8, 0xffd08d, 0xffbb77, 0.95, 0.38], // Kalahari
+  [0xdcf6eb, 0xffebb9, 0xb7e6bc, 0.54, 0.4], // filtered sunlight
 ];
 
 // Main light color and intensity, in linear space after the sRGB conversion.
@@ -18,6 +20,8 @@ const keyLights = [
   [0xd1eaff, 2.02],
   [0xffe4bd, 2.16],
   [0xffd3ae, 2.02],
+  [0xffddb3, 2.38],
+  [0xffebc5, 2.12],
 ];
 
 // WebGLRenderer selects lights per camera, not per mesh. On layer 1, use the
@@ -279,7 +283,7 @@ export class Lighting {
       petFill: { value: new THREE.Color(fill) },
       petRim: { value: new THREE.Color(rim) },
       petEdge: { value: new THREE.Color(edge) },
-      petDaylight: { value: stageIndex === 4 ? 1 : 0 },
+      petDaylight: { value: stageIndex === 4 || stageIndex >= 6 ? 1 : 0 },
       petSun: { value: new THREE.Color(key).multiplyScalar(intensity) },
       petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };

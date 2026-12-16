@@ -8,6 +8,7 @@ import bpy, json
 from math import pi, sin, cos, sqrt
 from mathutils import Vector as V, Euler, Quaternion
 from pathlib import Path
+from conformation import SPECIES, species
 
 
 def ramp(a, b, t):
@@ -32,6 +33,8 @@ def solve(shoulder, goal, pole, upper, lower):
 
 def sample(body, clip, t):
     k = body.k
+    if k in SPECIES:
+        return species(k).pose(body, clip, t)
     if k == 10:
         from dancer import pose
 
@@ -146,7 +149,7 @@ def sample(body, clip, t):
         # The hindquarters shift opposite the reaching paw. Each breed has a
         # separate reach, windup and center-of-mass trajectory.
         lead = 1 if clip in ("cross", "heavy") else -1
-        power = [1.09, 0.97, 0.86, 1.06, 0.83, 0.984, 1.0, 1.0, 1.14, 1.06, 1.0, 0.94][k]
+        power = [1.09, 0.97, 0.86, 1.06, 0.83, 0.984, 1.0, 1.0, 1.14, 1.06, 1.0, 0.94, 1.04][k]
         high = clip in ("upper", "breaker", "air")
         heavy = clip in ("breaker", "heavy", "dive")
         both = heavy or clip == "air"
@@ -213,6 +216,13 @@ def sample(body, clip, t):
             pitch -= 0.095 * hit
             liftPaw *= 0.92
             reach -= 0.102 * wind
+        if k == 12:
+            # Barkleigh leads with her shoulder, sweeping the nose past the paw.
+            chestUp -= 0.059 * wind
+            fwd += 0.087 * hit
+            side -= lead * 0.047 * hit
+            pitch += 0.097 * wind - 0.079 * hit
+            nod += 0.126 * wind - 0.028 * hit
     # Voice, skill and special clips.
     if clip in ("honk", "loud", "peek", "echo", "nova"):
         nod = 0.137 * wind - 0.282 * hit
@@ -534,6 +544,103 @@ def sample(body, clip, t):
             liftPaw = 0.357 * hit
             reach = 0.192 * hit
             side = 0.046 * hit
+    if k == 12:
+        if clip == "idle":
+            # Nose down, then track the toy across and look up to ask for it.
+            sniff = ramp(0.013, 0.31, t) * (1 - ramp(0.49, 0.813, t))
+            chestUp = -0.093 * sniff + 0.013 * sin(phase)
+            fwd = 0.064 * sniff
+            pitch = 0.107 * sniff
+            nod = 0.146 * sniff + 0.024 * sin(phase * 5) * sniff
+            yaw = 0.207 * sin(phase) * sniff
+            side = 0.038 * sin(phase)
+            roll = -0.089 * sin(phase)
+        elif stride:
+            # Low head carriage and a longer, flatter reach on the approach.
+            pitch += 0.074
+            nod = 0.086 + 0.037 * cos(phase * 2)
+            fwd += 0.046
+            chestUp -= 0.026
+        elif clip in ("nap", "guard"):
+            chestUp -= 0.127 * scoop
+            pitch = 0.196 * scoop
+            nod = (0.079 if clip == "nap" else -0.113) * scoop
+        elif clip == "hug":
+            # Rest her chin forward, the way she leans over her rope toy.
+            chestUp = -0.156 * a
+            pitch = 0.192 * a
+            nod = -0.094 * a
+            fwd = 0.063 * a
+            liftPaw = 0.411 * a
+            reach = 0.541 * a
+            swat = 0.064 * a
+        elif clip == "yap":
+            # A quick double bark. The second impulse follows the first by .15 s.
+            second = 0.4 + 0.6 * 0.15 / (0.57 - 0.102)
+            bark = ramp(0.124, 0.4, t) * (1 - ramp(0.4, 0.507, t))
+            bark += ramp(0.507, second, t) * (1 - ramp(second, 0.814, t))
+            chestUp = 0.089 * bark - 0.062 * wind
+            hipUp = -0.079 * sweep
+            pitch = -0.084 * bark
+            nod = 0.13 * wind - 0.239 * bark
+            fwd = 0.162 * bark - 0.069 * wind
+            roll = 0.07 * lift
+            both = True
+            swat = 0.079 * sweep
+            reach = 0.145 * sweep
+        elif clip == "chew":
+            # Brace over the bone, give two little bites, then pitch it ahead.
+            bite = wind * sin(4 * pi * min(1, t / 0.31))
+            pitch = 0.203 * wind - 0.078 * hit
+            chestUp = -0.189 * wind + 0.038 * hit
+            roll = 0.14 * wind - 0.086 * hit
+            nod = 0.097 * wind + 0.131 * bite - 0.113 * hit
+            fwd = 0.077 * wind + 0.186 * hit
+            both = True
+            reach = 0.301 * sweep
+            swat = -0.06 * wind
+        elif clip == "squirrel":
+            # Wind the shoulders to one side and whip the plush across the body.
+            throw = ramp(0.196, 0.4, t) * (1 - ramp(0.496, 0.84, t))
+            yaw = -0.361 * wind + 0.322 * throw
+            side = -0.114 * wind + 0.087 * throw
+            roll = 0.192 * wind - 0.172 * throw
+            nod = 0.171 * wind - 0.223 * throw
+            pitch = 0.147 * wind - 0.14 * throw
+            fwd = -0.104 * wind + 0.153 * throw
+            chestUp = -0.176 * wind + 0.091 * throw
+            hipUp = -0.113 * wind
+            liftPaw = 0.391 * throw
+            swat = 0.062 * throw
+            reach = 0.383 * throw
+        elif clip == "fetch":
+            # A straight, fast head flick followed by a low, watchful stance.
+            flick = ramp(0.201, 0.4, t) * (1 - ramp(0.42, 0.65, t))
+            watch = ramp(0.413, 0.64, t) * (1 - ramp(0.76, 1, t))
+            chestUp = -0.207 * wind + 0.068 * flick - 0.132 * watch
+            hipUp = -0.107 * wind
+            pitch = 0.211 * wind - 0.122 * flick + 0.096 * watch
+            nod = 0.178 * wind - 0.188 * flick - 0.142 * watch
+            fwd = 0.117 * sweep
+            both = True
+            reach = 0.317 * sweep
+            liftPaw = 0.174 * flick
+        elif clip == "stampede":
+            # Four calls at .13 s intervals. Alternate leading paws on each one.
+            call = (t - 0.4) / (0.6 * 0.13 / (0.98 - 0.22))
+            calling = ramp(-1.41, -0.16, call) * (1 - ramp(3.13, 4.23, call))
+            beat = calling * (0.5 + 0.5 * cos(2 * pi * call))
+            lean = calling * cos(pi * call)
+            chestUp = -0.182 * wind + 0.138 * calling + 0.052 * beat
+            hipUp = -0.096 * sweep
+            pitch = 0.147 * wind - 0.193 * calling
+            nod = -0.083 * wind - 0.143 * beat
+            fwd = -0.127 * wind + 0.069 * calling
+            roll = 0.109 * lean
+            side = 0.049 * lean
+            both = True
+            reach = 0.206 * sweep
+            liftPaw = 0.379 * calling
     if flip:
         # Rotate around the abdomen, with an actual takeoff, a shorter radius
         # through the inversion, then an open landing on her hind paws.
@@ -618,7 +725,7 @@ def sample(body, clip, t):
             rollBack = (
                 1.0 - 2.0 * (part - flight) / support if part >= flight else -cos(pi * part / flight)
             )
-            span = 0.207 if em else 0.184 if pen else 0.354 if dog else 0.367
+            span = 0.207 if em else 0.184 if pen else 0.388 if k == 12 else 0.354 if dog else 0.367
             target.z += rollBack * stride * span
             target.y += arc * (0.105 if hip or pen else 0.139 if front else 0.153)
             target.x -= s * arc * (0.036 if dog else 0.013)
@@ -631,6 +738,8 @@ def sample(body, clip, t):
             if clip == "flurry":
                 swipe = True
                 amount = liftPaw * (0.33 + 0.67 * (0.5 + 0.5 * cos((t - 0.32) * 14) * s))
+            if k == 12 and clip == "stampede":
+                amount *= 0.5 - 0.5 * s * cos(pi * call)
             if swipe:
                 target.z += reach
                 target.x += s * swat
@@ -654,7 +763,7 @@ def sample(body, clip, t):
             if em and clip in ("blitz", "skip", "spring", "rebound"):
                 target.y += 0.124 * abs(bounce)
                 target.z += 0.087 * lift * s
-        if k in (9, 11) and clip in ("guard", "nap"):
+        if k in (9, 11, 12) and clip in ("guard", "nap"):
             target = W + V((s * (0.068 if front else 0.157), 0, 0.59 if front else -0.36)) * scoop
             rot = 0.03 * scoop
         if k == 11:
@@ -684,7 +793,7 @@ def sample(body, clip, t):
             swing_angle += -0.46 * liftPaw if front and swipe else 0.391 * loaf
             if front:
                 swing_angle += 0.766 * loaf
-            if k in (9, 11) and clip in ("guard", "nap"):
+            if k in (9, 11, 12) and clip in ("guard", "nap"):
                 swing_angle = (-0.981 if front else 0.49) * scoop
             hinged = target + euler(swing_angle) @ (H0 - W)
         else:
@@ -754,6 +863,13 @@ def sample(body, clip, t):
                 (0.546 + 0.465 * u) * wag * energy,
                 -0.137 * wag * energy,
             )
+        if k == 12:
+            # Keep the tail's natural upward hook when she's alert. The tip
+            # follows the croup, trailing low as she stretches into a run.
+            wag = sin(phase * (2 if clip in ("idle", "hug") else 1) - 1.49 * u)
+            wag *= 0.65 if looping else 0.88 * sweep
+            carry = -0.283 * stride - 0.861 * loaf + 0.094 * hit
+            q = euler(carry, wag * (0.57 + 0.43 * u), -0.308 * wag * u)
         if fold > 0:
             q = euler(0, fold * u * 1.87, 0) @ q
         if sit:
@@ -787,6 +903,10 @@ traits = [
     ["offer", "plead", "woof", "zoomies"],
     ["groove", "shuffle", "dance", "disco"],
     ["cling", "tug", "dexter", "lasers", "biscuit"],
+    ["squirrel", "yap", "chew", "fetch", "stampede"],
+    ["scrabble", "roll", "houdini", "tunnel", "gravel"],
+    ["knuckle", "shoulder", "drum", "tremor", "melon"],
+    ["perch", "blanket", "plush", "parade", "fruit"],
 ]
 
 
@@ -821,7 +941,7 @@ def animate(body):
     for clip in clips:
         frames = (
             36
-            if clip in ("idle", "dexter")
+            if clip in ("idle", "dexter", "stampede")
             else 28
             if clip
             in (
@@ -842,9 +962,15 @@ def animate(body):
                 "tug",
                 "lasers",
                 "biscuit",
+                "squirrel",
+                "yap",
+                "chew",
+                "fetch",
             )
             else 14
         )
+        if body.k in SPECIES and clip in traits[body.k]:
+            frames = 48 if clip == "drum" else 28
         timeline[clip] = [at, frames]
         scene.timeline_markers.new(clip, frame=at)
         for j in range(frames + 1):

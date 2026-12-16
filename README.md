@@ -2,9 +2,9 @@
 
 [<img src="brand/awenimals.webp" width="520" alt="Awenimals">](https://bhbmaster.github.io/awenimals/)
 
-**[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Credits](#credits)
+**[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Start Screensaver](https://bhbmaster.github.io/awenimals/?m=screensaver) · [Share a matchup](#share-a-matchup) · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Animal credits](#animal-credits) · [Game credits](#credits)
 
-Twelve pets, six arenas and one rule for the winner. Cuddle your rival until they fall asleep.
+Sixteen pets, eight arenas and one rule for the winner. Cuddle your rival until they fall asleep.
 
 ![Micky and Kabosu on the fighter selection screen](preview/roster.jpg)
 
@@ -14,7 +14,17 @@ Twelve pets, six arenas and one rule for the winner. Cuddle your rival until the
 
 ## Your first match
 
-Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through Neon Heights, Sakura Steps, Couch Kingdom, Moonlit Cove, Spring and Treasure Island.
+Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through the eight arenas.
+
+Pick [Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh) and try **Squirrel Alert**. Start close with a full meter. Press **K**, then **I** as the heavy strike lands. The two barks draw your rival closer. Press **L** on the second bark for **Squirrel Toss**. Facing Barkleigh instead? Double jump or guard to get past all four squirrels in **Squirrel Stampede**.
+
+![Barkleigh in the arena](preview/barkleigh.jpg)
+
+Take [Honey Badger to the Kalahari dunes](https://bhbmaster.github.io/awenimals/?m=solo&p1=badger&arena=desert) or [choose Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/?p1=harambe&p2=punch&arena=zoo). Read [the stories behind their moves](PETS.md#honey-badger-harambe-and-punch) to see how a real escape artist and a stuffed orangutan made it into the game.
+
+| [Tunnel Trouble in the Desert](https://bhbmaster.github.io/awenimals/?m=solo&p1=badger&p2=barkleigh&arena=desert) | [Watch Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/?m=watch&p1=harambe&p2=punch&arena=zoo) |
+| --- | --- |
+| ![Honey Badger launches Barkleigh above the dunes](preview/desert.jpg) | ![Punch throws a persimmon to Harambe by the waterfall](preview/zoo.jpg) |
 
 Try [Rumi against Enzo at Spring](https://bhbmaster.github.io/awenimals/?pet=rumi). Look for the white curls and red harness. Move into reach and press **I** for **Stuffy Tug**. As Enzo slides closer, tap **L** for **Pick Me Up**. With a full meter, press **Shift+L** to fire four pulses of **Laser Eyes** across the arena.
 
@@ -26,19 +36,19 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo)
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash.
 
-**Win two rounds to take the battle.** Every round starts with **300 HP**, a full move meter and **180 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+**Win two rounds to take the battle.** A standard round starts with **300 HP**, a full move meter and **180 seconds**. Screensaver cuts health and the clock by 25% to **225 HP** and **135 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
 
 The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. All five modes use this format.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
-**Second Wind.** At **75 HP or less** and **at least 75 HP behind**, plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
+**Second Wind.** In a standard round, wait until you have **75 HP or less** and trail by **at least 75 HP**. Plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
 
 ![Second Wind surrounds Micky with a golden aura](preview/second-wind.jpg)
 
 ## Choose a mode
 
-Press **M** on the roster or select **Mode**. Choose a mode, set each player’s device and select **Apply**. If both sides pick the same pet, the second one wears a blue collar with a brass tag.
+Press **M** on the roster or select **Mode**. Choose a mode, set each player’s device and select **Apply**. If both sides pick the same pet, the second one wears a blue collar with a brass tag. For Punch, look for the blue band on his plush orangutan.
 
 | Mode | How to play |
 | --- | --- |
@@ -48,11 +58,37 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 | **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the cuddle, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
 
-**Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Watch both pets look up and take off after a flying drumstick. Other exits feature a broom, a giant fan, a tornado, balloons or a trampoline. Choose **Esc → Roster** to stop.
+**Skip ahead in Screensaver.** During a fight, press **Esc** or tap **Ⅱ**, then choose **Next matchup** to jump straight to the exit animation. Look for a squirrel leading both pets on a chase. Other exits feature a flying drumstick, a broom, a giant fan, a tornado, balloons or a trampoline. Choose **Esc → Roster** to stop.
 
 **Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings and try to avoid repeating the same attack. Watch for an uppercut if you jump in or a ranged shot when you back away.
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
+
+## Share a matchup
+
+Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
+
+```text
+https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard
+```
+
+| Try it | What opens |
+| --- | --- |
+| [`?m=screensaver`](https://bhbmaster.github.io/awenimals/?m=screensaver) | Two different random pets in a random arena. New matchups follow automatically. |
+| [`?m=screensaver&p1=barkleigh&exit=squirrel`](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&exit=squirrel) | Barkleigh faces a random rival. The first battle ends with a squirrel chase. |
+| [`?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy`](https://bhbmaster.github.io/awenimals/?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy) | Play Barkleigh against the CPU’s Rumi at Spring. |
+| [`?m=local&p1=micky&p2=winstony&arena=6`](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=winstony&arena=6) | Play Micky vs Winstony at Treasure Island on a [shared keyboard](#share-a-keyboard). |
+| [`?m=watch&p1=emmy&p2=kitty&level=normal`](https://bhbmaster.github.io/awenimals/?m=watch&p1=emmy&p2=kitty&level=normal) | Watch a standard CPU battle between Emmy and Kitty Cat in a random arena. |
+| [`?m=tower&p1=enzo&level=hard`](https://bhbmaster.github.io/awenimals/?m=tower&p1=enzo&level=hard) | Open Enzo’s tournament ladder. The tower chooses his opponents and arenas. |
+| [`?p1=barkleigh&p2=rumi&arena=treasure-island`](https://bhbmaster.github.io/awenimals/?p1=barkleigh&p2=rumi&arena=treasure-island) | Select both pets and Treasure Island on the roster. Press **Enter** when ready. |
+| [`?pet=barkleigh`](https://bhbmaster.github.io/awenimals/?pet=barkleigh) | Open the roster with Barkleigh and Rumi at Spring. |
+
+Use lowercase values. With a mode (`m`), the game goes straight into play or opens the tournament ladder. Turn a phone sideways to start. If your browser blocks audio, click or tap once to enable sound. Leave out `m` to stay on the roster.
+
+- **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
+- **Arena** (`arena`) accepts a name or number in order from 1 to 8. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert` or `zoo`. Omit it for a random arena in a direct match.
+- **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
+- **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline` or `squirrel`. Each battle advances to the next exit on that list.
 
 ## Controls
 
@@ -72,17 +108,17 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 Pair your controller, focus the browser tab and press and release a button to connect. A button held while connecting won’t start a match.
 
-Tap the arena picture or name to see all six full previews. Pick a picture to play there, or use **Q** and **E** on fighter select to cycle through the arenas. Tournament chooses its own arenas.
+Tap the arena picture or name to see all eight full previews. Pick a picture to play there, or use **Q** and **E** on fighter select to cycle through the arenas. Tournament chooses its own arenas.
 
 ### On a phone
 
 Turn your phone sideways to play. During a fight the touch controls suppress pinch and double-tap zoom so you can use both thumbs. If you turn it upright during a fight, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
 
-Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Tap **Range** to fire a shot. Emmy, Bender, Pop Cat and Kitty Cat also get a **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
+Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Tap **Range** to fire a shot. Emmy, Bender, Pop Cat, Kitty Cat and Punch also get a **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
 
 ### Ringside voice
 
-Turn on **Voice** next to the speaker and select Winstony, Micky or Rumi to hear their names. Rumi sounds like “roomy.” Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
+Turn on **Voice** next to the speaker and select Winstony, Micky, Rumi, Barkleigh, Honey Badger, Harambe or Punch to hear their names. Rumi sounds like “roomy” and Barkleigh sounds like “Bark-lee.” Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
 
 ### Share a keyboard
 
@@ -119,31 +155,78 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
-- **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos and controls.
-- **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs or losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart battle** resets both scores and returns you to round one.
+- **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos, motions and controls.
+- **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs pauses standard battles. Losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart battle** resets both scores and returns you to round one.
 
 ### Motion inputs
 
-Open **Controls → Motions** to see your fighter’s arrows, attack buttons and meter costs. Pause mid-fight to see the directions for the side you’re facing.
+Each pet has eight attacks you can only perform with a sequence of directions and a button. That’s **128 distinct directional attacks** across the roster. All pets also share the free sweep and uppercut. Open **Controls → Motions** to see your fighter’s move names, meter costs, startup times and tips. Pause mid-fight to see the arrows for the side you’re facing.
 
-Try **↓, → + Light** to fire a ranged shot while facing right. On a single keyboard, tap **S**, then **D** and **J**. Facing left, use **S**, then **A** and **J**. These shortcuts also work on a shared keyboard, a stick, the D-pad and the touch arrows. The usual attack buttons still work.
+Try **↓, → + Light**. On a single keyboard, tap **S**, then **D** and **J** while facing right. Facing left, use **S**, then **A** and **J**. You can also use a shared keyboard, a stick, the D-pad or the touch arrows. With Barkleigh this gives you a bouncing **Acorn Skip**. Winstony sends **Hush Ripple** along the floor and Micky fires **Kitten Whistle** high enough to duck under.
 
-Read each row from left to right. **→** means toward your rival and **←** means away. Press the attack as you finish the last direction. The examples in the middle column assume you face right.
+Read each row from left to right. **→** means toward your rival and **←** means away. Press the attack as you finish the last direction. The keyboard examples assume you face right.
 
-| Motion | Single keyboard | Result |
-| --- | --- | --- |
-| ↓ + Light | S + J | Sweep |
-| ↓ + Heavy | S + K | Uppercut |
-| ↓, → + Light | S, D + J | Ranged shot |
-| ↓, → + Heavy | S, D + K | Enhanced skill |
-| ↓, ← + Light | S, A + J | Flurry |
-| ↓, ← + Heavy | S, A + K | Breaker |
-| ←, → + Skill | A, D + I | Special, including Winstony’s Whisper Honk |
-| →, ↓, → + Heavy | D, S, D + K | Uppercut |
-| ←, ↓, → + Special | A, S, D + L | Enhanced special |
-| ←, ↓, → + Range | A, S, D + O | Micky’s Meowhamehamea or another pet’s enhanced special |
+| Motion | Single keyboard | Barkleigh’s move | Meter |
+| --- | --- | --- | ---: |
+| ↓, → + Light | S, D + J | Acorn Skip | 25 |
+| ↓, → + Heavy | S, D + K | Park Patrol | 25 |
+| ↓, ← + Light | S, A + J | Rope Shake | Free |
+| ↓, ← + Heavy | S, A + K | Paws Off | 25 |
+| ←, → + Skill | A, D + I | Doorbell Duet | 25 |
+| →, ↓, → + Heavy | D, S, D + K | Tree Scramble | 50 |
+| ←, ↓, → + Special | A, S, D + L | Backyard Blitz | 75 |
+| ←, ↓, → + Range | A, S, D + O | Acorn Avalanche | 75 |
+| ↓ + Light | S + J | Sweep | Free |
+| ↓ + Heavy | S + K | Acorn Pop (uppercut) | Free |
 
-Roll through the directions in one smooth motion. Allow up to 240 ms between directions and 180 ms for the final attack, all within 600 ms. The longest matching motion wins. Jumping, guarding or switching sides clears the sequence. Holding **Enhance** takes priority. Each move costs the same [meter](#signature-moves) either way.
+**Try both endings.** Press **A, S, D + L** to close the gap with three hits of **Backyard Blitz**. Finish the same directions with **O** to send three bouncing shots across the arena with **Acorn Avalanche**. The ordinary **Shift+L** and **Shift+O** still call in **Squirrel Stampede** for 100 meter.
+
+Roll through the directions in one smooth motion. Allow up to 240 ms between directions and 180 ms for the final attack, all within 600 ms. The longest matching motion wins. Jumping, guarding or switching sides clears the sequence. Holding **Enhance** takes priority, so release it before starting a motion.
+
+<details>
+<summary>All 128 directional attacks by fighter</summary>
+
+Numbers show meter costs. The cost for **← → Skill** varies by fighter, so it appears beside each move.
+
+| Fighter | ↓ → Light · 25 | ↓ → Heavy · 25 | ↓ ← Light · Free | ↓ ← Heavy · 25 |
+| --- | --- | --- | --- | --- |
+| Winstony | Hush Ripple | Marsh Stride | Beak Beats | Perch Retreat |
+| Emmy | Sugar Spiral | Pixie Skim | Neon Nudge | Afterimage |
+| Bender | Question Mark | Huh Again | Puzzled Paw | Wait a Sec |
+| Kabosu | Much Sunshine | Such Sprint | Tiny Bonk | Doge Dodge |
+| Grumpy Cat | Cold Shoulder | Move Over | Curt Reply | Closed Today |
+| Pop Cat | Soap Suds | Pop Goes the Cat | Lip Smack | Bubble Wrap |
+| Moo Deng | River Pebble | Hip Check | Ankle Nibble | Mudslide |
+| Pesto | Skating Fish | Pack Ice | Fin Slap | Snowplow |
+| Micky | Kitten Whistle | Loaf Convoy | Biscuits | Tuck and Bump |
+| Enzo | Gold Rush | Welcome Home | Wet Nose | Stay |
+| Kitty Cat | Syncopation | Two Step | Jazz Paws | Moonwalk |
+| Rumi | Treat Trail | Play Bow | Velcro Pup | Stuffy Shield |
+| Barkleigh | Acorn Skip | Park Patrol | Rope Shake | Paws Off |
+| Honey Badger | Honeycomb Hop | Burrow Break | Den Digger | Loose Skin |
+| Harambe | Leaf Cutter | Knuckle Run | Long Reach | Hold Your Ground |
+| Punch | Tangerine Dream | Troop Dash | Pocket Hug | Blanket Hideout |
+
+| Fighter | ← → Skill | → ↓ → Heavy · 50 | ← ↓ → Special · 75 | ← ↓ → Range · 75 |
+| --- | --- | --- | --- | --- |
+| Winstony | Bird Blind · 25 | Heron Flight | Event Horizon | Binary Honk |
+| Emmy | Kaleido Kick · 50 | Aurora Flip | Disco Mirage | Candy Rain |
+| Bender | Record Scratch · 25 | Plot Twist | Reality Check | Lost Signal |
+| Kabosu | Very Tail · 25 | So Airborne | Moon Mission | Wow Factor |
+| Grumpy Cat | Personal Space · 50 | Bad Landing | Last Nerve | Silent Treatment |
+| Pop Cat | Bass Drop · 25 | Bottle Rocket | Bubble Bath | Pop Symphony |
+| Moo Deng | Wobble Wall · 25 | Water Spout | Cannonball | Flash Flood |
+| Pesto | Polar Vortex · 50 | Flight School | Glacier Split | Arctic Front |
+| Micky | Motor Purr · 50 | Tank Takeoff | Saratoga Stomp | Little Voice, Big Echo |
+| Enzo | Big Sigh · 25 | Dock Jump | Bear Hug | Bay Breeze |
+| Kitty Cat | Freeze Frame · 50 | Kick Change | Encore | Key Change |
+| Rumi | Pretty Please · 25 | Pick Me First | Rug Wrestle | Starry Eyes |
+| Barkleigh | Doorbell Duet · 25 | Tree Scramble | Backyard Blitz | Acorn Avalanche |
+| Honey Badger | Hive Dive · 25 | Fence Vault | No Fences | Bee Line |
+| Harambe | Quiet Thunder · 50 | Canopy Crash | Forest King | Valley Echo |
+| Punch | Tiny Acrobat · 25 | Vine Swing | Best Friends | Orange Orbit |
+
+</details>
 
 ## Arcade soundtrack
 
@@ -157,8 +240,12 @@ Press **N** during a round to change the track. On a controller or touch screen,
 | Moonlit Cove | Riptide | 166 | Glassy sustained notes over a fast breakbeat |
 | Spring | Lionheart | 144 | A pulsing lead and an octave bass line for Micky |
 | Treasure Island | Bay Lights | 126 | Wide synth chords and a long rising hook |
+| Desert | Dune Runner | 150 | A driving pulse wave over a descending bass line |
+| Zoo | Canopy Hop | 132 | A swinging call and response on a marimba-like synth |
 
 The score runs continuously between rounds. A deciding third round brings in extra percussion and an octave harmony. The browser synthesizes the tracks locally from [the original score](src/score.js), so the offline game includes everything.
+
+Select Honey Badger to hear a hint of a separate funk riff. Press **Shift+L** with a full meter for **Tunnel Trouble** to hear the riff with its four-beat chant.
 
 ## Signature moves
 
@@ -178,6 +265,10 @@ The bar below health starts full. Each of the four segments holds 25 points. Lan
 | Enzo | High Five | Woof | Puppy Eyes | Golden Zoomies |
 | Kitty Cat | Groove | Cat Dance | Side Shuffle | Disco Fever |
 | Rumi | Stuffy Tug | Pick Me Up | Dexter Dash | Laser Eyes |
+| Barkleigh | Yappy Hour | Squirrel Toss | Bone Crunch | Squirrel Stampede |
+| Honey Badger | Scrabble | Houdini | Barrel Roll | Tunnel Trouble |
+| Harambe | Knuckle Tap | Chest Beat | Shoulder Check | Silverback Slam |
+| Punch | Branch Hop | Plush Bounce | Blanket Wrap | Plush Parade |
 
 ### Uppercuts, jump attacks and ranged shots
 
@@ -197,12 +288,16 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 | Enzo | Paw Toss | Sky Five | Puppy Pile | Fetch Ball |
 | Kitty Cat | Upbeat | Offbeat | Beat Drop | Bass Wave |
 | Rumi | Paw Lift | Plush Tap | Puppy Drop | Biscuit Toss |
+| Barkleigh | Acorn Pop | Bark Hop | Branch Dive | Fetch |
+| Honey Badger | Dig Out | Fence Hop | Burrow Dive | Gravel Toss |
+| Harambe | Canopy Lift | Palm Tap | Silver Drop | Melon Roll |
+| Punch | Tree Top | Swing By | Treetop Tumble | Persimmon Toss |
 
 **Full meter.** As Micky, make some room and press **Shift+O** on the ground. Listen for his high “Kaa Meow Ha Meow Ha!” as **Meowhamehamea** charges. A hit can interrupt him before the four pulses fire. **Shift+L** still gives him Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
 
 ![Micky fires Meowhamehamea across Spring](preview/meowhamehamea.jpg)
 
-**Flips.** Emmy, Bender, Pop Cat and Kitty Cat can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
+**Flips.** Emmy, Bender, Pop Cat, Kitty Cat and Punch can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
 
 ### Crouching moves
 
@@ -234,6 +329,10 @@ Press **C** and choose **Combos** for your current input device. The yellow entr
 | Enzo | **Shake on It** · Shift+I → K → I | **Best Friend** pulls a grounded rival close when Puppy Eyes lands. Release Shift, press heavy, then finish with High Five. |
 | Kitty Cat | **Dance Break** · J → I → K → W → J → K | Let both taps of Groove land. The third hit activates **On Beat** for one second. Press K to launch your rival and W to follow. |
 | Rumi | **Me Too!** · J → I → L → W → J → K | Jump toward your rival as Pick Me Up launches them. Hold guard for 0.2 seconds to activate **Treat Please**. Keep guarding to draw in a nearby snack Rumi can eat. |
+| Barkleigh | **Squirrel Alert** · K → I → L | Wait for both barks before Squirrel Toss. Land **Fetch** with O, then press I within two seconds. **Ball Chaser** sends Barkleigh rushing forward as she barks. |
+| Honey Badger | **Jailbreak** · J → J → I → Shift+L → W → J → K | With **Escape Artist**, evade one strike, release down, then duck again immediately to slip a second hit. |
+| Harambe | **Drumline** · J → I → L | Stay close for all four pulses of Chest Beat. **Chest Echo** gives you 25 meter back. |
+| Punch | **Blanket Fort** · J → Shift+I → K → I | Release Shift after Blanket Wrap. When you land Plush Bounce, **Comfort Hug** restores up to 6 HP. |
 
 ## Run locally
 
@@ -252,7 +351,7 @@ The last command is for macOS. You can also double-click the built HTML file. It
 
 The [contribution guide](CONTRIBUTING.md) walks through adapting a Blender rig, painting a portrait, choosing moves and opening a pull request. The [reference notes](PETS.md) pair each animal’s real habits with animation ideas.
 
-To inspect a single fighter in Blender on macOS, run this in a clean checkout. It creates a local editable scene and **replaces the selected GLB**. Omit `-- micky` to regenerate all twelve fighters.
+To inspect a single fighter in Blender on macOS, run this in a clean checkout. It creates a local editable scene and **replaces the selected GLB**. Omit `-- micky` to regenerate all sixteen fighters.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --threads 4 --python blender/fighters.py -- micky
@@ -261,13 +360,36 @@ open blender/micky.blend
 
 ## Credits
 
-Kostia ([bhbmaster](https://github.com/bhbmaster)) created Awenimals. Press **V** or select **Credits** on the roster for a link to the [source code](https://github.com/bhbmaster/awenimals). Choose **Licenses & recording notes** to read the notices even when playing offline.
+Kostia ([bhbmaster](https://github.com/bhbmaster)) created Awenimals. Press **V** or select **Credits** on the roster for a link to the [source code](https://github.com/bhbmaster/awenimals). Choose **License notices** to read the notices even when playing offline.
 
 The game uses Three.js, animated Blender rigs, original stages, edited animal recordings and synthesized music and effects. The recordings are stand-ins for the pets. Micky’s voice mixes a three-week-old kitten’s call with a cat’s meow. The ringside calls, Micky’s beam chant and Winstony’s Hakai use original synthetic voices.
 
-Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM) inspired Kitty Cat. The game gives the fighter a new synthetic voice and an original beat. It uses no samples of the song or video. See the [audio credits](audio/README.md) and [art notes](art/PROMPTS.md) for the voices, portraits, coat texture and the Spring and Treasure Island backdrops.
+See the [audio credits](audio/README.md) and [art notes](art/PROMPTS.md) for the voices, portraits, coat texture and arena backdrops.
 
-This is an unofficial fan project. The original pet accounts and institutions have not endorsed it.
+### Animal credits
+
+Thank you to the families, creators and keepers who shared these animals with the world. Awenimals is an unofficial fan project. These credits do not imply endorsement.
+
+| Fighter | Inspiration and credits |
+| --- | --- |
+| Winstony | Five Crazy Cats on Instagram [@five_crazy_cats](https://www.instagram.com/five_crazy_cats/). His honk and his seagull watch made it into the game. |
+| Emmy | [@trashygas1](https://www.instagram.com/trashygas1/) on Instagram, home of Emmy and her unmistakable side-eye. |
+| Bender | Nellie Cage and Bender, the Huh Cat, on Instagram [@huhcat_official](https://www.instagram.com/huhcat_official/). [Meet them in Melbourne](https://www.sbs.com.au/news/article/we-met-huh-cat-and-heres-how-the-melbourne-feline-became-a-major-internet-meme/0fyauilgs). |
+| Kabosu | Atsuko Sato and [the Shiba Inu behind Doge](https://time.com/6981968/shiba-inu-kabosu-dies-doge-meme/). |
+| Grumpy Cat | Tardar Sauce and [her family](https://www.grumpycats.com/about). |
+| Pop Cat | Oatmeal and his owner Xavier (@XavierBFB), who shared [the original chirping clip](https://knowyourmeme.com/videos/232595-pop-cat). |
+| Moo Deng | [Khao Kheow Open Zoo and her keeper](https://www.theguardian.com/world/2024/sep/13/moo-deng-hippo-tiktok-khao-kheow-open-zoo-thailand-viral) in Thailand. |
+| Pesto | The king penguin chick and his keepers at [SEA LIFE Melbourne Aquarium](https://www.visitsealife.com/melbourne/whats-inside/animals/king-and-gentoo-penguins/visit-pesto/). |
+| Micky | In loving memory of [Kostia’s fearless cat](PETS.md#in-memory-of-micky). The biggest cat with the sweetest little meow. |
+| Enzo | Gabe’s golden retriever. His family photos inspired the soft eyes and the head tilt. |
+| Kitty Cat | Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). The game uses a new voice and original beat, with no samples from the video. |
+| Rumi | His family shared his photos and stories about wrestling his stuffy, playing with Dexter and begging to be picked up. |
+| Barkleigh | Her family photos and stories inspired her tan eyebrows, teal collar, double bark and love of squirrels. |
+| Honey Badger | [Randall’s narration](https://www.youtube.com/watch?v=4r7wHMg5Yjg) (strong language) and [the BBC’s footage of Stoffel](https://www.youtube.com/watch?v=c36UNSoJenI). The game has its own chant and music. |
+| Harambe | The western lowland silverback and his keepers at [Cincinnati Zoo’s Gorilla World](https://cincinnatizoo.org/new-rookie-silverback-in-gorilla-world-for-spring-training/). |
+| Punch | The young Japanese macaque, his plush orangutan and the keepers at [Ichikawa City Zoo](https://www.city.ichikawa.lg.jp/site/zoo/52657.html). |
+
+[Meet the pets](PETS.md) for more about their real movements, voices and signature moves.
 
 ## License
 

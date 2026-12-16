@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { ShowProps } from '../src/showProps.js';
+import { createSquirrel, squirrelPosition } from '../src/Squirrel.js';
 
 const actors = [-1, 1].map((sign) =>
   Object.freeze({ x: sign * 1.08, y: 0, z: 0, size: 1 + sign * 0.15 }),
@@ -15,7 +16,25 @@ const choreography = {
   fan: (at) => at[0.3].max.x < -1 && at[0.6].max.x > 2 && at[1].max.x < -6,
   balloons: (at) => at[0.15].max.y < 1.5 && at[0.45].max.y > 2 && at[0.9].min.y > 4,
   trampoline: (at) => at[0.3].max.y > 0.25 && at[0.9].max.y > 2 && at[0.975].max.y < 0.2,
+  squirrel: (at) => at[0].max.x < -3.8 && at[0.3].min.x > 0.5 &&
+    at[0.5].max.y < 1 && at[0.5].max.x > 1.8 && at[0.9].min.x > 6.2,
 };
+
+test('squirrels share surfaces while independently running and nibbling', () => {
+  const running = createSquirrel(), eating = createSquirrel(running);
+  const a = running.group.getObjectByName('tail'), b = eating.group.getObjectByName('tail');
+  assert.equal(a.geometry, b.geometry);
+  assert.equal(a.material, b.material);
+  assert.notEqual(a, b);
+  eating.animate(1.8, 0, 1);
+  const pose = b.rotation.z;
+  running.animate(1.8, 1);
+  assert.equal(b.rotation.z, pose);
+  assert.notEqual(a.rotation.z, b.rotation.z);
+  assert.equal(running.group.getObjectByName('acorn').visible, false);
+  assert.equal(eating.group.getObjectByName('acorn').visible, true);
+  assert.equal(squirrelPosition(0.3, 3.8), squirrelPosition(0.6, 6.2));
+});
 
 function watchDisposal(group) {
   const releases = new Map();

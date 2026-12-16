@@ -339,6 +339,101 @@ export const moves = [
       { hits: 4, gap: 0.125, endPush: 6.3, endLift: 3.8 },
     ),
   ),
+  // Barkleigh
+  kit(
+    move(
+      'yap',
+      'Yappy Hour',
+      'Two quick barks draw your rival closer. Toss a squirrel as the second bark lands.',
+      [0.102, 0.57, 2.8, 4, 0.36, -1.5, 0],
+      { hits: 2, gap: 0.15 },
+    ),
+    move(
+      'chew',
+      'Bone Crunch',
+      'Chomp through a chew bone and fling a piece across the arena.',
+      [0.285, 0.79, 8.4, 17, 0.41, 4.8, 3.6],
+      { shot: true, pattern: 'bone', speed: 8.1, pose: 'chew' },
+    ),
+    move(
+      'stampede',
+      'Squirrel Stampede',
+      'Call in four squirrels to race along the ground. Double jump to clear the pack.',
+      [0.22, 0.98, 8.4, 7, 0.24, 0.4, 0],
+      { low: true, hits: 4, gap: 0.13, endPush: 5.9, endLift: 4.5 },
+    ),
+  ),
+  // Honey Badger
+  kit(
+    move(
+      'scrabble',
+      'Scrabble',
+      'Rake the ground twice. Dig into Tunnel Trouble on the second scrape.',
+      [0.11, 0.57, 2.08, 4, 0.4, 0.48, 0],
+      { low: true, hits: 2, gap: 0.16 },
+    ),
+    move(
+      'roll',
+      'Barrel Roll',
+      'Tuck into a roll under a high attack and bowl your rival over.',
+      [0.16, 0.65, 1.65, 15, 0.38, 4.5, 3.4],
+      { duck: true, low: true, drive: 7.25 },
+    ),
+    move(
+      'tunnel',
+      'Tunnel Trouble',
+      'Dig under high attacks, then burst through the ground. Jump to follow the launch.',
+      [0.28, 0.9, 1.83, 23, 0.49, 1.4, 6.78],
+      { duck: true, low: true, drive: 6.45 },
+    ),
+  ),
+  // Harambe
+  kit(
+    move(
+      'knuckle',
+      'Knuckle Tap',
+      'Reach out with one long arm. Follow the tap with Chest Beat.',
+      [0.15, 0.53, 2.36, 9, 0.36, 1.05, 0],
+    ),
+    move(
+      'shoulder',
+      'Shoulder Check',
+      'Lead with a shoulder and power through a hit during the windup.',
+      [0.19, 0.77, 1.88, 15, 0.45, 2.8, 5.95],
+      { armor: 0.19, drive: 6.3 },
+    ),
+    move(
+      'tremor',
+      'Silverback Slam',
+      'Slam both hands into the ground. The low shockwave catches a ducking rival.',
+      [0.38, 0.98, 5.15, 25, 0.54, 4.8, 5.3],
+      { low: true, armor: 0.24 },
+    ),
+  ),
+  // Punch
+  kit(
+    move(
+      'perch',
+      'Branch Hop',
+      'Spring over a low strike and bump your rival with both feet.',
+      [0.12, 0.48, 1.76, 8, 0.37, 0.42, 0.82],
+      { hop: 3.65, drive: 7.3 },
+    ),
+    move(
+      'blanket',
+      'Blanket Wrap',
+      'Toss a blanket over your rival. Press heavy while they wriggle free.',
+      [0.17, 0.63, 2.05, 9, 0.52, 0, 0],
+      { heavyLink: true },
+    ),
+    move(
+      'parade',
+      'Plush Parade',
+      'Take four dancing steps with your plush. The last one sends your rival flying.',
+      [0.18, 0.95, 1.81, 7, 0.25, 0.58, 0.7],
+      { drive: 6.78, hits: 4, gap: 0.145, endPush: 5.8, endLift: 4.5 },
+    ),
+  ),
 ];
 
 // A contributor can append a pet with an existing kind and immediately play

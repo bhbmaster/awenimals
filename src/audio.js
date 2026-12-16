@@ -1,6 +1,7 @@
 // Recorded animal calls and a local Web Audio score. Unlock on a user gesture.
 import { songs, scoreStep } from './score.js';
 import { pets } from './pets.js';
+import { arsenal, beam } from './arsenal.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const commentaryKey = 'awenimals.commentary';
 // The speaker answers a honk, or calls for Winston to chirp back on Long Look.
@@ -9,7 +10,7 @@ const replies = {
   loud: [0.56, 'now', 'tell'],
   echo: [0.73, 'turkey', 'bird'],
   peek: [0, 'winston', 'hey'],
-  nova: [0.79, 'whoa', 'tell'],
+  nova: [0.93, 'whoa', 'tell'],
 };
 const chords = [
   // Bass, then close voicings of Dm9, Bbmaj7, Fmaj7, Cadd9, Gm7, A7.
@@ -47,6 +48,7 @@ export class Soundtrack {
     this.preview = false;
     this.muted = false;
     this.last = {};
+    this.chantEnd = 0;
     this.commentary = true;
     this.nextReply = 0;
     this.answerAt = 0;
@@ -107,7 +109,10 @@ export class Soundtrack {
   setMuted(on) {
     if (this.muted === !!on) return;
     this.muted = !!on;
-    if (this.muted) this._hush();
+    if (this.muted) {
+      this._hush();
+      this._clearCalls();
+    }
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(on ? 0 : 0.84, this.ctx.currentTime, 0.012);
     this._score();
@@ -144,6 +149,7 @@ export class Soundtrack {
   setMode(mode) {
     if (this.mode === mode) return;
     this._hush();
+    this._clearCalls();
     this.preview = false;
     this.mode = mode;
     if (this.ctx) this._score();
@@ -174,6 +180,44 @@ export class Soundtrack {
     this.answerEnd = 0;
   }
 
+  // Cancel the whole vocal cue, including any accent still waiting to fire.
+  // Ordinary pet calls and ringside speech use separate buses.
+  cancelChant(owner) {
+    if (!this.chant || (owner !== undefined && owner !== this.chantOwner)) return;
+    const now = this.ctx.currentTime;
+    if (this.chantEnd > now) this._hush();
+    this.chant.gain.setTargetAtTime(0, now, 0.01);
+    this.chant = null;
+    if (this.music && this.chantEnd > now) {
+      this.music.gain.cancelScheduledValues(now);
+      this.music.gain.setTargetAtTime(this.musicLevel, now, 0.055);
+    }
+    this.chantEnd = 0;
+  }
+
+  _clearCalls() {
+    if (this.calls) {
+      this.calls.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
+      this.calls = null;
+    }
+    this.cancelChant();
+  }
+
+  _chant(t, name, owner) {
+    this._hush();
+    this._clearCalls();
+    this.chant = this.ctx.createGain();
+    this.chantOwner = owner;
+    this.chant.connect(this.master);
+    if (!this._voice(t, name, 1, 0.66, 0, this.chant)) return;
+    this.chantEnd = t + this.buffers.get(name).duration;
+    if (this.music) {
+      this.music.gain.cancelScheduledValues(t);
+      this.music.gain.setTargetAtTime(this.musicLevel * 0.44, t, 0.023);
+      this.music.gain.setTargetAtTime(this.musicLevel, this.chantEnd, 0.1);
+    }
+  }
+
   _bird(t, bus = this.master) {
     this._note(bus, t, 'sine', [2270, 3110, 3680, 2970], 0.091, 0.046, 0.018, -0.39);
     this._note(bus, t + 0.117, 'sine', [2790, 3670, 3190, 2370], 0.125, 0.043, 0.024, -0.29);
@@ -182,6 +226,7 @@ export class Soundtrack {
   _reply(t, id) {
     if (!this.commentary || this.mode !== 'fight' || t < this.nextReply) return;
     const [delay, first, second] = replies[id];
+    if (t + delay < this.chantEnd) return;
     let line = this.replyIndex[id] || first;
     if (line === this.lastReply) line = line === first ? second : first;
     const bus = this.ctx.createGain();
@@ -213,7 +258,8 @@ export class Soundtrack {
     const arena = this.mode === 'fight' || this.preview;
     if (this.muted || this.choice === 'off' || (!arena && !progressions[this.mode])) return;
     this.music = c.createGain();
-    this.music.gain.value = arena ? (this.preview ? 0.31 : 0.39) : 0.33;
+    this.musicLevel = arena ? (this.preview ? 0.31 : 0.39) : 0.33;
+    this.music.gain.value = this.musicLevel;
     this.music.connect(this.master);
     const step = 15 / (arena ? this.track.bpm : this.mode === 'win' ? 108 : 112);
     const swing = arena ? this.track.swing : 0.055;
@@ -307,7 +353,8 @@ export class Soundtrack {
 
   // The offline packer stores little-endian 24 kHz mono PCM. Decode each
   // clip once into a reusable buffer, even if a pet calls during selection.
-  _voice(t, name, rate = 1, level = 0.57, length = 0, bus = this.master) {
+  _voice(t, name, rate = 1, level = 0.57, length = 0, bus) {
+    if (!bus && t < this.chantEnd) return false;
     let buffer = this.buffers.get(name);
     if (!buffer) {
       const packed = this.voices?.[name];
@@ -320,6 +367,13 @@ export class Soundtrack {
         out[i] = (sample >= 32768 ? sample - 65536 : sample) / 32768;
       }
       this.buffers.set(name, buffer);
+    }
+    if (!bus) {
+      if (!this.calls) {
+        this.calls = this.ctx.createGain();
+        this.calls.connect(this.master);
+      }
+      bus = this.calls;
     }
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
@@ -337,18 +391,34 @@ export class Soundtrack {
   }
 
   _call(t, variant) {
+    if (t < this.chantEnd) return;
     const name = pets[variant]?.id;
     if (!this._voice(t, name))
       this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
-  play(id, variant = 0) {
+  play(id, variant = 0, owner = variant) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime + 0.003;
     if (t - this.last[id] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[id] = t;
+    const chant = id === 'nova' || id === 'beam';
+    if (chant) this._chant(t, id === 'nova' ? 'hakai' : 'beam', owner);
     if (pets[variant]?.id === 'winstony' && replies[id]) this._reply(t, id);
-    const n = (delay, ...args) => this._note(this.master, t + delay, ...args);
+    const n = (delay, wave, pitch, length, level, ...options) => {
+      // A hit still makes contact during a shout, at a lower level so the syllables carry.
+      const ducked = !chant && t + delay < this.chantEnd;
+      if (ducked && wave === 'honk') return;
+      this._note(
+        chant ? this.chant : this.master,
+        t + delay,
+        wave,
+        pitch,
+        length,
+        ducked ? level * 0.36 : level,
+        ...options,
+      );
+    };
     const chime = (notes, spacing, vol, delay = 0) =>
       notes.forEach((note, i) => {
         const d = delay + spacing * i,
@@ -361,11 +431,21 @@ export class Soundtrack {
         n(0, 'keys', [621, 872], 0.082, 0.061);
         n(0, 'noise', 3600, 0.036, 0.054);
         break;
-      case 'select':
+      case 'select': {
+        this._hush();
+        this._clearCalls();
         n(0, 'sine', [254, 105, 61], 0.17, 0.158);
         chime([74, 81], 0.056, 0.052);
+        const name = 'name-' + pets[variant]?.id;
+        if (this.commentary && this.voices?.[name]) {
+          this.ringside = this.ctx.createGain();
+          this.ringside.connect(this.master);
+          this._voice(t + 0.074, name, 1, 0.56, 0, this.ringside);
+          break;
+        }
         this._call(t + 0.074, variant);
         break;
+      }
       case 'back':
         chime([69, 62], 0.064, 0.077);
         break;
@@ -391,6 +471,43 @@ export class Soundtrack {
         n(0, 'noise', [541, 2800, 620], 0.178, 0.166, 0.064);
         n(0, 'triangle', [429, 101], 0.152, 0.069, 0.041);
         break;
+      case 'upper':
+        n(0, 'noise', [260, 1250, 4550], 0.213, 0.164, 0.073);
+        n(0.025, 'bass', [72, 211, 390], 0.186, 0.133, 0.051);
+        break;
+      case 'air':
+        n(0, 'noise', [1260, 7420, 2350], 0.119, 0.129, 0.023, -0.21);
+        n(0.026, 'sine', [628, 1330, 780], 0.123, 0.052);
+        break;
+      case 'dive':
+        n(0, 'noise', [3400, 890, 320], 0.24, 0.156, 0.077);
+        n(0, 'triangle', [860, 240, 65], 0.209, 0.121, 0.032, 0.22);
+        break;
+      case 'rally':
+        n(0, 'bass', [86, 172, 86, 43], 0.55, 0.192, 0.07);
+        n(0.01, 'noise', [510, 930, 5820], 0.49, 0.118, 0.191);
+        chime([62, 69, 74, 77, 81, 86], 0.046, 0.084, 0.045);
+        break;
+      case 'range':
+      case 'launch': {
+        // Wait for the simulation to emit launch. An interrupted windup is silent after the inhale.
+        const { stats, pattern, speed } = arsenal[variant].range;
+        const root = hz(35 + Math.round(speed * 3));
+        if (id === 'range') {
+          n(0, 'noise', [330, 1900, 4900], stats[0], 0.098, stats[0] * 0.68);
+          n(0, 'sine', [root, root * 2], stats[0], 0.082, stats[0] * 0.64);
+        } else if (pattern === 'wave') {
+          n(0, 'glass', [root * 2, root * 4, root * 2, root * 3, root], 0.36, 0.103, 0.013);
+          n(0, 'noise', [2750, 905], 0.142, 0.087);
+        } else if (pattern === 'bounce') {
+          for (const d of [0, 0.133, 0.235])
+            n(d, 'mallet', [root * 3, root, root * 1.5], 0.112, 0.149 - d * 0.42);
+        } else {
+          n(0, 'pulse', [root * 5, root * 1.5, root * 0.5], 0.204, 0.115, 0.007);
+          n(0, 'noise', [4150, 612], 0.24, 0.126, 0.029);
+        }
+        break;
+      }
       case 'hit':
       case 'heavy': {
         const heavy = id === 'heavy',
@@ -427,16 +544,23 @@ export class Soundtrack {
         n(0.019, 'bass', [154, 211, 207, 162], 0.281, 0.075, 0.028);
         break;
       case 'nova':
-        this._voice(t, 'honk', 0.91, 0.54, 0.32);
-        // Converging tones focus the charge before the bass drops.
-        n(0, 'keys', [147, 294, 587, 880], 0.237, 0.132, 0.157, -0.51);
-        n(0.019, 'sine', [1760, 1175, 880], 0.193, 0.088, 0.134, 0.51);
-        n(0, 'noise', [401, 4400, 7300], 0.234, 0.11, 0.164);
-        n(0.18, 'bass', [295, 104, 73, 57, 43, 35], 0.526, 0.39);
-        n(0.18, 'honk', [1624, 653, 311, 129], 0.174, 0.112);
-        n(0.187, 'noise', [4750, 919, 377], 0.405, 0.166);
-        chime([86, 81, 77, 74, 81], 0.067, 0.054, 0.219);
+        // An inward breath collapses on the second syllable of Hakai.
+        n(0, 'noise', [3600, 834, 187], 0.26, 0.075, 0.181, -0.34);
+        n(0.28, 'sine', [89, 54, 31], 0.53, 0.172, 0.025);
+        n(0.36, 'noise', [237, 854, 4730], 0.51, 0.062, 0.106, 0.32);
+        n(0.55, 'glass', [1174, 586, 146], 0.51, 0.046, 0.021);
         break;
+      case 'beam': {
+        // Keep the centre clear for Micky's tiny voice. The pulse train follows the beam.
+        const release = beam.stats[0];
+        for (const pan of [-0.65, 0.65]) {
+          n(0, 'sine', [66, 96, 147 + pan * 4], release, 0.056, release * 0.8, pan);
+          n(release, 'noise', [3760, 863, 291], 0.64, 0.079, 0.019, pan);
+        }
+        for (let i = 0; i < beam.hits; i++)
+          n(release + i * beam.gap, 'sine', [118, 58, 40], 0.19, 0.128, 0.012);
+        break;
+      }
       // Short windups finish before the impact sound. Enhanced attacks
       // repeat their accents at the same intervals as the physical hits.
       case 'flurry':

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Controls } from '../src/controls.js';
+import { layouts } from '../src/inputs.js';
 
 function rig(t) {
   const target = new EventTarget();
@@ -47,6 +48,8 @@ test('keyboard emits once per action, cancels native clicks and preserves browse
   assert.equal(key('keyup', 'Enter'), true);
   assert.equal(key('keydown', 'KeyR', { metaKey: true }), false);
   assert.equal(key('keydown', 'KeyZ'), false);
+  assert.equal(key('keydown', 'KeyY'), false);
+  assert.equal(key('keydown', 'KeyO'), false);
   for (const code of ['Space', 'Escape', 'Tab', 'KeyQ', 'KeyE', 'KeyC', 'KeyR', 'KeyF']) {
     key('keydown', code);
     key('keyup', code);
@@ -110,7 +113,7 @@ test('standard face buttons, shoulders, start and D-pad use the correct layout',
   for (const menu of [true, false]) {
     controls.menu = menu;
     events.length = 0;
-    for (const index of [0, 1, 2, 3, 4, 5, 6, 9, 12, 13, 14, 15]) {
+    for (const index of [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 14, 15]) {
       pad.buttons[index].pressed = true;
       for (let i = 0; i < 10; ++i) controls.poll();
       pad.buttons[index].pressed = false;
@@ -118,7 +121,7 @@ test('standard face buttons, shoulders, start and D-pad use the correct layout',
     }
     const expected = menu
       ? ['confirm', 'back', 'random', 'target', 'stagePrev', 'stageNext']
-      : ['up', 'special', 'light', 'heavy', 'guard', 'skill', 'modifier'];
+      : ['up', 'special', 'light', 'heavy', 'guard', 'skill', 'modifier', 'range'];
     assert.deepEqual(events, [...expected, 'pause', 'up', 'down', 'left', 'right']);
   }
   assert.deepEqual(labels, ['PlayStation']);
@@ -237,6 +240,31 @@ test('duck, jump, guard and modified skill have separate keyboard inputs', (t) =
 });
 
 for (const id of ['Xbox Wireless Controller', 'DualSense Wireless Controller']) {
+  test(id + ' fires range once per trigger pull and reads simultaneous modifiers', (t) => {
+    const { controls, connect } = rig(t);
+    const pad = connect(id);
+    const shots = [];
+    controls.press = (action, side) => {
+      if (action === 'range') shots.push([side, controls.held('modifier', side)]);
+    };
+    controls.menu = false;
+    assert.equal(controls.layout()[10], id.startsWith('Xbox') ? 'RT' : 'R2');
+    pad.buttons[6].value = 0.88;
+    for (const value of [0.4, 0.75, 0.44, 0.62, 0.35, 0.49]) {
+      pad.buttons[7].value = value;
+      controls.poll();
+    }
+    assert.deepEqual(shots, [[0, true]]);
+    assert.equal(controls.held('range'), true);
+    pad.buttons[7].value = 0.2;
+    pad.buttons[6].value = 0;
+    controls.poll();
+    assert.equal(controls.held('range'), false);
+    pad.buttons[7].value = 1;
+    controls.poll();
+    assert.deepEqual(shots, [[0, true], [0, false]]);
+  });
+
   test(id + ' can duck, guard and combine the left trigger with skill', (t) => {
     const { controls, events, connect } = rig(t);
     const pad = connect(id);
@@ -347,8 +375,8 @@ test('two keyboards share one physical keyboard without leaking movement, guard 
   assert.equal(controls.assign('keyboard', 'keyboard'), true);
   controls.menu = false;
   assert.equal(controls.sharedKeyboard, true);
-  assert.deepEqual(controls.layout(0), ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc']);
-  assert.deepEqual(controls.layout(1), ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc']);
+  assert.deepEqual(controls.layout(0), ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc', 'Y']);
+  assert.deepEqual(controls.layout(1), ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc', 'O']);
   for (const code of ['KeyA', 'ArrowRight', 'KeyS', 'ShiftRight', 'Space', 'KeyR', 'KeyL']) {
     key('keydown', code);
   }
@@ -360,7 +388,7 @@ test('two keyboards share one physical keyboard without leaking movement, guard 
   ]);
   controls.reset();
   moves.length = 0;
-  for (const code of ['ShiftLeft', 'Enter', 'KeyF', 'KeyG', 'KeyT', 'KeyJ', 'KeyK', 'KeyI'])
+  for (const code of ['ShiftLeft', 'Enter', 'KeyF', 'KeyG', 'KeyT', 'KeyJ', 'KeyK', 'KeyI', 'KeyY', 'KeyO'])
     key('keydown', code);
   assert.deepEqual(moves, [
     ['modifier', 0],
@@ -371,6 +399,8 @@ test('two keyboards share one physical keyboard without leaking movement, guard 
     ['light', 1],
     ['heavy', 1],
     ['skill', 1],
+    ['range', 0],
+    ['range', 1],
   ]);
 });
 
@@ -384,7 +414,10 @@ test('a solo keyboard keeps the normal bindings on either side and a CPU ignores
     assert.equal(controls.device(side), 'keyboard');
     assert.equal(controls.device(1 - side), 'CPU');
     assert.deepEqual(controls.layout(side).slice(5, 9), ['J', 'K', 'I', 'L']);
-    for (const code of ['KeyD', 'KeyS', 'KeyI', 'KeyL', 'ShiftRight', 'Space']) key('keydown', code);
+    assert.equal(controls.layout(side)[10], 'O');
+    for (const code of ['KeyD', 'KeyS', 'KeyI', 'KeyL', 'ShiftRight', 'Space', 'KeyO']) key('keydown', code);
+    assert.equal(controls.held('range', side), true);
+    assert.equal(controls.held('range', 1 - side), false);
     assert.deepEqual(controls.state(side), {
       axis: 1,
       down: true,
@@ -562,7 +595,7 @@ test('touch follows the human side, preserves multiple contacts and clears every
 });
 
 function touchRig(controls) {
-  const keys = ['left', 'down', 'right', 'guard', 'modifier', 'skill', 'special', 'up', 'flip'];
+  const keys = ['left', 'down', 'right', 'guard', 'modifier', 'skill', 'special', 'up', 'flip', 'range'];
   const buttons = {};
   const captures = new Map();
   for (const action of keys) {
@@ -594,6 +627,21 @@ function touchRig(controls) {
   controls.menu = false;
   return { buttons, pointer, captures };
 }
+
+test('touch range shares the human seat with Shift and releases independently on cancel', (t) => {
+  const { controls, events } = rig(t);
+  const { buttons, pointer } = touchRig(controls);
+  controls.assign('cpu', 'keyboard');
+  assert.equal(layouts.touch[10], 'Range');
+  buttons.modifier.onpointerdown(pointer(1));
+  buttons.range.onpointerdown(pointer(2));
+  assert.deepEqual(events, ['modifier', 'range']);
+  assert.equal(controls.held('range', 1), true);
+  assert.equal(controls.held('range', 0), false);
+  buttons.range.onpointercancel(pointer(2));
+  assert.equal(controls.held('range', 1), false);
+  assert.equal(controls.held('modifier', 1), true);
+});
 
 test('a captured thumb can steer, duck, move clear and return without lifting', (t) => {
   const { controls, events } = rig(t);

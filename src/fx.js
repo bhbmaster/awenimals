@@ -2,6 +2,10 @@
 // Depth testing lets an arc pass behind a fighter and emerge on the other side.
 import * as T from 'three';
 import { moves } from './moves.js';
+import { arsenal, beam } from './arsenal.js';
+import { drawArc, drawFlip, chargeShot, impactShot, drawShot } from './arcfx.js';
+import { drawSuper } from './superfx.js';
+import { drawRally } from './rallyfx.js';
 
 const { sin, cos, PI, abs, min, max } = Math;
 const TAU = 2 * PI,
@@ -12,6 +16,7 @@ const TAU = 2 * PI,
   ROSE = '#ff939d',
   FOAM = '#d9ffff';
 const kits = new Map(moves.flatMap((kit) => Object.values(kit).map((v) => [v.name, v])));
+for (const { range } of arsenal) kits.set(range.name, range);
 const prism = ['#ff86c9', '#ffb35f', '#fff099', '#70f4c8', '#78cfff', '#c695ff'];
 const beats = (name) => kits.get(name)?.gap ?? (name === 'flurry' ? 0.115 : 0.133);
 const startsLow = (name) => name === 'sweep' || name === 'slam' || kits.get(name)?.low;
@@ -225,7 +230,7 @@ export class Effects {
       : { block: 0.2, parry: 0.34, jump: 0.24, land: 0.23, dash: 0.21, pop: 0.14, evade: 0.23, heal: 0.36 }[type];
     if (!life) return;
     if (this.bursts.length >= 32) this.bursts.shift();
-    const d = hit ? -detail.by.dir : type === 'dash' ? Math.sign(p.vx) : p.dir;
+    const d = hit ? -(detail.dir ?? detail.by.dir) : type === 'dash' ? Math.sign(p.vx) : p.dir;
     const c = hit ? detail.by.pet.color : p.pet.color;
     const y = p.y + (type === 'pop' ? (startsLow(p.move?.name) ? 0.42 : 1.17) : 0);
     this.bursts.push({ type, p, x: p.x, y, d, c, life, t: 0, detail });
@@ -240,11 +245,14 @@ export class Effects {
       const { power, name, damage } = detail;
       const heavy = power >= 12;
       const r = heavy ? 0.84 : 0.54;
-      const accent = name === 'nova' ? '#ab62ff' : c;
+      const palette = arsenal[detail.by.id];
+      const projectile = name === palette.range.name;
+      const accent = name === 'nova' ? '#ab62ff' : name === beam.name ? AQUA : projectile ? palette.colors[0] : c;
       x += d * 0.36;
       y += startsLow(name) ? 0.39 : ['upper', 'breaker', 'snap', 'peek', 'flap', 'offer'].includes(name) ? 1.24 : 0.97;
       const z = 0.52;
       this.disc(x, y, z, r * 0.47, accent, a * 0.65);
+      if (projectile) impactShot(this, x, y, d, u, a, palette.colors);
       if (['bubble', 'pop', 'chorus'].includes(name)) {
         this.arc(x, y, z, 0.23 + u * 0.21, 0.21 + u * 0.17, 0.12, 0, TAU, 0.019 * a, accent, a);
       }
@@ -302,54 +310,6 @@ export class Effects {
       }
     }
   }
-  // Hakai draws spirals into a dark core before releasing the violet helix.
-  nova(p, other, m) {
-    const d = p.dir,
-      x = p.x + d * 0.57,
-      y = p.y + 1.15;
-    const t = m.age - m.start,
-      charge = unit(m.age / m.start),
-      a = unit(1 - t / 0.43);
-    const phase = m.age * 16,
-      r = (0.055 + 0.21 * charge) * a;
-    const violet = '#9628ff',
-      lilac = '#efa2ff';
-    this.disc(x, y, 0.29, r * 2.25, violet, 0.73 * a);
-    for (let i = 0; i < 3; ++i) {
-      const h = phase + (i * TAU) / 3;
-      this.ribbon(
-        (v) => {
-          const rad = r * (1 + v * 1.43);
-          return [x + cos(h + v * 3.45) * rad, y + sin(h + v * 3.45) * rad, 0.29 + sin(h) * 0.12];
-        },
-        0.036,
-        i === 0 ? lilac : violet,
-        a,
-      );
-    }
-    this.disc(x, y, 0.31, r, '#270054', a, false);
-    this.arc(x, y, 0.32, r, r, 0.06, phase, TAU, 0.05, lilac, a);
-    this.glint(x, y, 0.34, 0.13 * charge, WHITE, a);
-    if (t < 0) return;
-    const length = (m.landed ? min(4.6, abs(other.x - x)) : 4.03) * out((t + 0.035) / 0.11);
-    const rise = m.landed ? max(-0.65, min(0.7, other.y - p.y)) : 0;
-    for (let i = 0; i < 4; i++) {
-      this.ribbon(
-        (v) => {
-          const h = v * 8.5 - phase + i * PI * 0.5,
-            w = (0.095 + 0.3 * v) * a;
-          return [x + d * length * v, y + rise * v + cos(h) * w, 0.21 + sin(h) * w];
-        },
-        i % 2 ? 0.052 : 0.083,
-        i % 2 ? lilac : violet,
-        a,
-        false,
-        39,
-      );
-    }
-    this.ribbon((v) => [x + d * length * v, y + rise * v, 0.22], 0.048, lilac, a, false, 9);
-  }
-
   // A set of pressure fronts follows each contact, including the second beat.
   voice(p, other, m) {
     const { name, age, start } = m;
@@ -901,8 +861,10 @@ export class Effects {
     }
   }
 
-  fighter(p, other) {
+  fighter(p, other, time) {
     const m = p.move;
+    if (p.rallyTime > 0 || p.rallyCharge > 0) drawRally(this, p, time);
+    if (p.flip && p.flipDuration > 0) drawFlip(this, p);
     if (p.pet.id === 'enzo' && p.traitTime > 0) this.bestFriend(p, other);
     if (p.charge) {
       const q = unit(p.charge / 0.31);
@@ -913,9 +875,12 @@ export class Effects {
       }
     }
     if (!m) return;
+    if (m.name === arsenal[p.id].range.name) return chargeShot(this, p);
     switch (m.name) {
-      case 'nova':
-        return this.nova(p, other, m);
+      case 'nova': case beam.name:
+        return drawSuper(this, p, other, time);
+      case 'air': case 'dive': case 'upper':
+        return drawArc(this, p);
       case 'honk': case 'loud': case 'echo': case 'question': case 'stun': case 'meow': case 'roar':
         return this.voice(p, other, m);
       case 'peek': case 'tilt': case 'glare':
@@ -956,9 +921,12 @@ export class Effects {
     this.ink.count = this.light.count = 0;
     if (match && match.winner == null) {
       const [p, b] = match.players;
-      this.fighter(p, b);
-      this.fighter(b, p);
-      for (const s of match.shots) this.bubble(s);
+      this.fighter(p, b, match.time);
+      this.fighter(b, p, match.time);
+      for (const s of match.shots) {
+        if (s.m.name === arsenal[s.p.id].range.name) drawShot(this, s);
+        else this.bubble(s);
+      }
       for (let i = this.bursts.length - 1; i >= 0; i--) {
         const event = this.bursts[i];
         if (event.t >= event.life) this.bursts.splice(i, 1);

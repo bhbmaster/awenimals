@@ -307,6 +307,7 @@
   scrollbar-width: thin;
   scrollbar-color: #818790 transparent;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 0 1.55em;
 }
 .move-list,
@@ -336,7 +337,7 @@
   color: #ccd1d9;
 }
 .move-list.extended .technique {
-  padding-block: 0.43em;
+  padding-block: 0.32em;
   row-gap: 0.17em;
 }
 .move-list.extended .technique p {
@@ -369,6 +370,10 @@
 }
 .routes strong {
   font-size: 1.26em;
+}
+#overlay .routes strong small {
+  font-size: max(10px, 0.57em);
+  color: #bfc4cb;
 }
 .routes span {
   font-size: max(11px, 0.61em);
@@ -428,13 +433,16 @@
 }
 .control-list td,
 .control-list th {
-  padding: 0.2em 0.4em;
+  padding: 0.14em 0.4em;
   line-height: 1.2;
 }
 .control-list tr:not(:last-child) td {
   border-bottom: 1px solid var(--line);
 }
 .control-list th {
+  position: sticky;
+  top: 0;
+  background: var(--metal);
   font: 600 max(11px, 0.84em)/1.2 Mono;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -448,6 +456,7 @@
 .control-list td:first-child {
   font: normal 1.08em/1.1 Tall;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 .control-list td:not(:first-child) {
   font: 600 max(11px, 0.88em)/1.2 Mono;
@@ -649,6 +658,15 @@
   }
   .guide-content {
     height: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .guide-footer {
+    padding-inline: 0.45em;
+  }
+  .guide-footer span,
+  .guide-footer button {
+    gap: 0.25em;
   }
 }
 @media (max-width: 840px) and (pointer: coarse) {

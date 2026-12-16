@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Soundtrack } from '../src/audio.js';
+import { arsenal, beam } from '../src/arsenal.js';
+
+const voices = Object.fromEntries(
+  ['name-winstony', 'name-micky', 'hakai', 'beam', 'winstony', 'micky', 'honk', 'call-whoa'].map(
+    (name) => [
+      name,
+      readFileSync(new URL('../audio/' + name + '.wav', import.meta.url))
+        .subarray(44)
+        .toString('base64'),
+    ],
+  ),
+);
+
+// Use the real PCM decoder and record which buffers start on the Web Audio clock.
+function mix() {
+  const s = new Soundtrack(voices);
+  const clips = [];
+  const notes = [];
+  const node = { connect: (to) => to };
+  s.ctx = {
+    currentTime: 1,
+    createBuffer: (_, n, rate) => ({ duration: n / rate, getChannelData: () => new Float32Array(n) }),
+    createBufferSource: () => ({
+      ...node,
+      playbackRate: {},
+      start(at) {
+        const [name] = [...s.buffers].find(([, buffer]) => this.buffer === buffer);
+        clips.push({ name, at, end: at + this.buffer.duration / this.playbackRate.value });
+      },
+      stop() {},
+    }),
+    createGain: () => ({
+      ...node,
+      gain: {
+        cancelScheduledValues() {},
+        setTargetAtTime(value) {
+          this.value = value;
+        },
+        setValueAtTime() {},
+        linearRampToValueAtTime() {},
+      },
+    }),
+  };
+  s._note = (bus, t, wave, pitch, length, level) => notes.push({ bus, t, wave, pitch, length, level });
+  s._score = () => {};
+  s.master = s.ctx.createGain();
+  s.music = s.ctx.createGain();
+  s.musicLevel = 0.39;
+  s.commentary = true;
+  return { s, clips, notes };
+}
+
+test('the two spoken names respect the ringside switch and stop when changing selection', () => {
+  const { s, clips } = mix();
+  s.play('select', 0);
+  const first = s.ringside;
+  s.ctx.currentTime += 0.2;
+  s.play('select', 8);
+  assert.equal(first.gain.value, 0);
+  const second = s.ringside;
+  s.setMode('fight');
+  assert.equal(second.gain.value, 0);
+  s.setMode('select');
+  s.commentary = false;
+  for (const id of [0, 8]) {
+    s.ctx.currentTime += 1;
+    s.play('select', id);
+  }
+  assert.deepEqual(
+    clips.map((v) => v.name),
+    ['name-winstony', 'name-micky', 'winstony', 'micky'],
+  );
+});
+
+test('Hakai has a clear opening, a delayed reply and no overlapping honk', () => {
+  const { s, clips, notes } = mix();
+  s.setMode('fight');
+  s.play('nova', 0);
+  s.ctx.currentTime += 0.1;
+  s.play('quiet', 0);
+  assert.deepEqual(
+    clips.map((v) => v.name),
+    ['hakai', 'call-whoa'],
+  );
+  assert.ok(clips[0].end < clips[1].at);
+  assert.ok(notes.every((n) => n.wave !== 'honk'));
+});
+
+test('fighter chants survive commentary off, but not interrupt, mute or pause', () => {
+  for (const [move, id, name] of [
+    ['beam', 8, 'beam'],
+    ['nova', 0, 'hakai'],
+  ]) {
+    for (const stop of ['interrupt', 'mute', 'pause']) {
+      const { s, clips, notes } = mix();
+      s.setMode('fight');
+      s.commentary = false;
+      s.play(move, id);
+      assert.deepEqual(
+        clips.map((v) => v.name),
+        [name],
+      );
+      assert.ok(clips[0].at - s.ctx.currentTime < 0.01);
+      const bus = s.chant;
+      assert.ok(notes.every((n) => n.bus === bus));
+      if (move === 'beam') {
+        const pulses = notes.filter((n) => n.t >= clips[0].at + beam.stats[0] && n.wave === 'sine');
+        assert.equal(pulses.length, beam.hits);
+      }
+      s.cancelChant(1);
+      assert.equal(s.chant, bus);
+      if (stop === 'interrupt') s.cancelChant(id);
+      if (stop === 'mute') s.setMuted(true);
+      if (stop === 'pause') s.setMode('pause');
+      assert.equal(bus.gain.value, 0);
+      assert.equal(s.chantEnd, 0);
+      assert.equal(s.music.gain.value, s.musicLevel);
+    }
+  }
+});
+
+test('ranged windups, launches, jump strikes and the rally chime use playable notes for all pets', () => {
+  for (const [id, kit] of arsenal.entries()) {
+    const { s, notes } = mix();
+    s.play('range', id);
+    assert.ok(notes.length && notes.every((n) => n.length <= kit.range.stats[0]));
+    for (const cue of ['launch', 'upper', 'air', 'dive', 'rally']) {
+      const before = notes.length;
+      s.play(cue, id);
+      assert.ok(notes.length > before);
+    }
+    for (const n of notes) {
+      assert.ok([n.t, n.length, n.level].every(Number.isFinite));
+      assert.ok(n.length > 0 && n.level > 0 && n.level < 1);
+      for (const hz of [n.pitch].flat()) assert.ok(hz > 0 && hz < 22050);
+    }
+  }
+});
+
+test('interrupts in a mirror match only cancel the correct side’s chant', () => {
+  const { s } = mix();
+  s.play('beam', 8, 0);
+  s.ctx.currentTime += 0.2;
+  s.play('beam', 8, 1);
+  const last = s.chant;
+  s.cancelChant(0);
+  assert.equal(s.chant, last);
+  s.cancelChant(1);
+  assert.equal(s.chant, null);
+});

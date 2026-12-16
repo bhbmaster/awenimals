@@ -535,7 +535,7 @@
 #touch div:first-child button {
   grid-column: span 2;
 }
-#touch div:first-child button:nth-child(-n + 2) {
+#touch div:first-child:has([data-action='flip'][hidden]) button:nth-child(-n + 2) {
   grid-column: span 3;
 }
 #touch button {
@@ -563,9 +563,7 @@
 }
 #touch [data-action='up'] {
   grid-column: 1;
-  grid-row: 1 / 3;
-  align-self: center;
-  height: calc(var(--pad) * 1.29);
+  grid-row: 2;
 }
 #touch [data-action='up']::after {
   content: 'Jump';
@@ -575,13 +573,36 @@
     normal calc(var(--pad) * 0.235)/1 Tall,
     sans-serif;
 }
-#touch [data-action='flip'] {
+#touch [data-action='range'] {
   grid-column: 1;
   grid-row: 1;
+  color: #83ecff;
+  border-color: currentColor;
 }
-#touch div:has([data-action='flip']:not([hidden])) [data-action='up'] {
-  grid-row: 2;
-  height: 100%;
+#touch #wind {
+  position: absolute;
+  inset: auto auto 0 50%;
+  translate: -50% 0;
+  min-height: var(--pad);
+  max-width: calc(100% - 6.8 * var(--pad));
+  width: calc(2.75 * var(--pad));
+  background: linear-gradient(to right, #895001 var(--charge), #17160feb var(--charge));
+  color: var(--gold);
+  border-color: currentColor;
+}
+#bars .fighter.wind .power {
+  color: #ffe49a;
+}
+.touch:has(#hud:not([hidden])):has(#overlay[hidden]),
+.touch #hud, .touch #hud button {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+#buttons.enhanced span:last-child {
+  color: #83ecff;
+}
+#buttons {
+  column-gap: clamp(5px, 1.1vw, 24px);
 }
 #touch button:is([data-action='modifier'], [data-action='special'], [data-action='flip']) {
   color: var(--gold);

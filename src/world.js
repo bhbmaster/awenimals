@@ -8,6 +8,7 @@ import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
 import { Love } from './love.js';
 import { pets } from './pets.js';
+import { arsenal, beam } from './arsenal.js';
 import { clamp, specials, START_GAP } from './combat.js';
 
 const { sin, cos, exp, abs, PI, max, min } = Math;
@@ -168,6 +169,9 @@ async function loadPet(p) {
     mouth,
     play,
     rot: p.dir,
+    tumble: 0,
+    turnStart: 0,
+    lastTravel: null,
     step: 0,
     x: 0,
     y: 0,
@@ -231,6 +235,50 @@ const voice = {
   snap: 1,
   bubble: 1,
 };
+
+// These Blender rigs export each limb as sibling IK controls. Rotate the entire
+// chain about its socket, preserving bone lengths. The mixer samples fresh local
+// positions and rotations before every pose, including the landing blend.
+const xAxis = new T.Vector3(1, 0, 0);
+const flex = new T.Quaternion();
+const foreleg = ['arm', 'elbow', 'wrist', 'paw'];
+const hindleg = ['foot', 'shin', 'hock', 'toe'];
+function foldLimb(nodes, chain, side, angle) {
+  const socket = nodes[chain[0] + side].position;
+  flex.setFromAxisAngle(xAxis, angle);
+  for (const name of chain) {
+    const joint = nodes[name + side];
+    if (joint.position !== socket)
+      joint.position.sub(socket).applyQuaternion(flex).add(socket);
+    joint.quaternion.premultiply(flex);
+  }
+}
+
+// Start and end the turn with the paws out. The tighter radius at the apex
+// coincides with the fastest part of the spin. Emmy has her own authored clip.
+function somersault(r, p, dt, travel, kitty) {
+  if (travel === null && !r.tumble && r.lastTravel === null) return 0;
+  if (travel !== null) {
+    // An air hop can restart a turn while the cat is still upside down.
+    if (r.lastTravel == null || travel < r.lastTravel)
+      r.turnStart = Math.atan2(sin(r.tumble), cos(r.tumble));
+    r.tumble = blend(r.turnStart, p.flip * 2 * PI, ease(0.056, 0.924, travel));
+  } else {
+    // Getting hit or cancelling into a dive unwinds by the shortest arc.
+    r.tumble = Math.atan2(sin(r.tumble), cos(r.tumble)) * exp(-dt * 27);
+    if (abs(r.tumble) < 0.002 || p.y <= 0) r.tumble = 0;
+  }
+  r.lastTravel = travel;
+  const tuck = travel === null ? 0 : pulse(travel, 0.063, 0.31, 0.66, 0.93);
+  if (tuck) {
+    for (const side of ['L', 'R']) {
+      foldLimb(r.j, foreleg, side, (kitty ? 0.38 : 0.88) * tuck);
+      foldLimb(r.j, hindleg, side, (kitty ? -0.98 : -0.82) * tuck);
+    }
+  }
+  return tuck;
+}
+
 function pose(r, p, t, dt, intro, end, won, answer) {
   const { j, model } = r,
     id = p.id,
@@ -246,11 +294,17 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     sleep = done && !won ? ease(1.93, 3.43, end) : 0;
   const move = done ? null : p.move,
     n = move?.name || '';
+  const style = arsenal[id];
+  const shot = n === style.range.name;
+  const casting = n === beam.name;
+  const release = move ? move.age - move.start : 0;
+  const recoil = pulse(release, 0, 0.065, 0.082, 0.31);
   const beat = move ? pulse(move.age, 0, move.start, move.start + 0.04, move.dur) : 0;
   const wind = move ? sin(PI * sat(move.age / move.start)) : 0;
   const u = move ? sat(move.age / move.dur) : 0;
   const jogging = abs(p.walk) > 0.001 || p.dash > 0,
     airborne = p.y > 0.008 || p.vy > 0.04;
+  const catFlip = !done && !move && airborne && p.flip && style.flip && !em;
   const hurt = done ? 0 : sat(p.stun * 8),
     struck = done ? 0 : sat(p.flash * 7);
   const speed = p.dash
@@ -267,7 +321,7 @@ function pose(r, p, t, dt, intro, end, won, answer) {
       (p.stun
         ? 'hit'
         : airborne
-          ? p.flip
+          ? p.flip && em
             ? p.flip > 0
               ? 'flip'
               : 'backflip'
@@ -311,10 +365,20 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     phase = (t * (em ? 0.92 : hip ? 0.78 : micky ? 0.54 : kitty ? 0.916 : 0.675) + id * 0.12) % 1;
     transition = id === 0 ? 0.24 : 0.132;
   }
-  r.play(action, phase, dt, transition);
+  if (casting) {
+    // Gather low in a loaf through the long first note. Keep both paws planted
+    // forward from the first impact until the last of the four pulses.
+    phase = release < 0
+      ? 0.14 * ease(0, 0.35, move.age) + 0.26 * ease(-0.26, 0, release)
+      : 0.4 + 0.09 * sat(release / 0.35) + 0.51 * ease(0.35, move.dur - move.start, release);
+  }
+  const clip = casting ? beam.pose : shot ? style.range.pose : action;
+  r.play(clip, phase, dt, transition);
+  const travel = catFlip && p.flipDuration > 0 ? sat(p.flipAge / p.flipDuration) : null;
+  const tuck = somersault(r, p, dt, travel, kitty);
   const cycle = (t + id * 0.51) % 4.15;
   const scan = pulse(cycle, 0.1, 0.46, 1.46, 1.89) * (intro > 0 ? 1 : action === 'idle' ? 0.83 : 0);
-  const attack = move && !specials.has(n) ? beat : 0;
+  const attack = move && !shot && !casting && !specials.has(n) ? beat : 0;
   const twirl = (revolutions[n] || 0) * 2 * PI * ease(0.03, 0.951, u);
   const pulseN = voice[n] || 0;
   const voiceBeat = pulseN <= 1 ? beat : sin(PI * pulseN * u) ** 2;
@@ -333,6 +397,18 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   // Mouth envelopes follow the vowel and bark onsets in audio/ instead
   // of the moment the hit connects. A held puppy look relaxes into a pant.
   const age = move?.age ?? 0;
+  if (casting)
+    vocal = max(
+      0.61 * pulse(age, 0, 0.086, 0.35, 0.43),
+      0.88 * pulse(age, 0.43, 0.53, 0.71, 0.79),
+      pulse(age, 0.79, 0.86, 0.95, 1.02),
+      0.84 * pulse(age, 1.01, 1.1, 1.23, 1.3),
+      pulse(age, 1.29, 1.36, 1.53, 1.63),
+    );
+  if (n === 'nova')
+    vocal = max(0.54 * pulse(age, 0, 0.065, 0.2, 0.285), pulse(age, 0.28, 0.37, 0.55, 0.72));
+  if (shot && (id === 0 || id === 2 || id === 5 || micky || hip))
+    vocal = pulse(release, -0.13, -0.017, 0.076, 0.27);
   const pleading = n === 'plead' ? pulse(age, 0, 0.171, 0.386, 0.624) : 0;
   if (enzo) {
     if (n === 'woof') vocal = pulse(age, 0, 0.052, 0.194, 0.355);
@@ -365,7 +441,10 @@ function pose(r, p, t, dt, intro, end, won, answer) {
         : hip
           ? 1.086
           : 1.076;
-  const front = angle * (1 - 0.458 * snuggle);
+  const rise = n === 'upper' || n === 'breaker' ? beat : 0;
+  const airborneStrike = n === 'air' || n === 'dive';
+  const cast = casting ? pulse(age, 0, 0.58, 1.36, move.dur) : 0;
+  const front = angle * (1 - 0.458 * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;
   model.scale.x = d * p.pet.size;
@@ -377,12 +456,34 @@ function pose(r, p, t, dt, intro, end, won, answer) {
         : n === 'bonk'
           ? 0.129 * beat
           : 0;
-  model.rotation.set(0, front * side + d * (twirl + pivot), 0);
+  // Drive the uppercut from a shoulder turn. A heavy animal leans its weight
+  // forward while the dancer, penguin and two-legged Chihuahua bank into it.
+  const drive = [1.02, 1.24, 0.92, 1.1, 0.86, 1.14, 0.8, 1.24, 0.76, 0.97, 1.22][id] ?? 1;
+  const twist = rise * drive * (pen || kitty ? -0.29 : 0.137);
+  const lob = shot && (pen || enzo || kitty) ? (pen ? -0.28 : 0.19) * beat : 0;
+  const tail = shot && id === 3 ? 2 * PI * ease(0, 0.71, u) : 0;
+  const yaw = front * side + d * (twirl + pivot + twist + lob + tail);
+  const airTilt = airborneStrike
+    ? (n === 'dive' ? (pen ? 0.61 : 0.37) : -0.14) * drive * beat * ease(0, 0.56, p.y)
+    : 0;
+  const tilt = airTilt + r.tumble;
+  model.rotation.set(tilt, yaw, 0, 'YXZ');
   let px =
     p.x -
     side * (em ? 0.05 : pen || kitty ? 0.065 : hip ? 0.345 : 0.343) * p.pet.size +
     side * (attack * 0.117 - wind * 0.071);
   let py = p.y;
+  if (shot) px += side * (0.08 * beat - 0.112 * recoil - 0.045 * wind);
+  if (casting) {
+    const wave = 2 * PI * max(0, release) / beam.gap;
+    px -= side * (0.09 * wind + 0.115 * recoil + 0.046 * cos(wave) * pulse(release, 0, 0.05, 0.35, 0.5));
+  }
+  if (rise) {
+    px += side * (enzo || hip ? 0.13 : kitty ? 0.069 : 0.033) * rise;
+    if (kitty || pen) py += 0.122 * rise;
+    if (id === 0 || id === 5 || enzo) foldLimb(j, foreleg, 'L', -0.24 * rise);
+  }
+  if (tuck && !kitty) px += 0.188 * side * tuck;
   if (em) {
     py += attack * (n === 'upper' || n === 'breaker' ? 0.31 : 0.145);
     if (n === 'blitz') py += 0.158 * abs(sin(u * PI * 3));
@@ -412,6 +513,15 @@ function pose(r, p, t, dt, intro, end, won, answer) {
   r.y = py;
   r.z = done ? (won ? -0.076 : 0.102) * snuggle : 0;
   model.position.set(px, py, r.z);
+  if (tilt) {
+    // The exported origin is between the feet. Translate around the abdomen
+    // instead of orbiting around that origin. Keep the floor shadow under p.
+    const radius = p.pet.size * (kitty ? 0.94 : 0.84);
+    const offset = radius * sin(tilt);
+    model.position.x -= offset * sin(yaw);
+    model.position.y += radius * (1 - cos(tilt));
+    model.position.z -= offset * cos(yaw);
+  }
   // The unbaked gaze follows the rival independently from the body and neck.
   const h = j.head;
   let pitch = -0.022 + 0.029 * cos(t * 2.8),
@@ -466,6 +576,21 @@ function pose(r, p, t, dt, intro, end, won, answer) {
     turn -= 0.093 * (p.guard || p.duck);
     pitch -= 0.071 * vocal;
   }
+  if (shot) {
+    pitch += 0.105 * wind - 0.111 * recoil;
+    turn += 0.25 * beat;
+    if (id === 2) roll += 0.29 * wind;
+    if (id === 4) roll -= 0.132 * beat;
+  }
+  if (casting || n === 'nova') {
+    // Counter the Blender nape tilt to keep the shout aimed along the beam.
+    const aim = casting ? cast : beat;
+    pitch = blend(pitch, -j.nape.rotation.x + 0.065 * wind - 0.06 * recoil, aim);
+    turn = blend(turn, casting ? 1.095 : 0.912, aim);
+    roll *= 1 - aim;
+  }
+  pitch += 0.32 * tuck - 0.121 * rise;
+  if (airborneStrike) roll += 0.128 * drive * beat * (n === 'air' ? 1 : -1);
   if (done) {
     turn = blend(turn, won ? 0.37 : 0.14, snuggle);
     roll += (won ? -0.116 : 0.188) * snuggle + nod;
@@ -510,11 +635,13 @@ function pose(r, p, t, dt, intro, end, won, answer) {
       }
     }
   }
+  const glow = casting ? 0.078 * cast : n === 'nova' ? 0.11 * beat : shot ? 0.054 * beat : 0;
+  const tint = glow ? style.colors[casting ? 1 : 0] : p.parry > 0 ? 0x73dfff : p.purr > 0 ? 0xffae36 : 0xff6229;
   for (const mat of r.mats) {
-    mat.emissive.set(p.parry > 0 ? 0x73dfff : p.purr > 0 ? 0xffae36 : 0xff6229);
+    mat.emissive.set(tint);
     mat.emissiveIntensity = done
       ? 0
-      : struck * 0.133 + (p.parry > 0 ? 0.18 : p.purr > 0 ? 0.047 + 0.021 * sin(14 * t) : 0);
+      : glow + struck * 0.133 + (p.parry > 0 ? 0.18 : p.purr > 0 ? 0.047 + 0.021 * sin(14 * t) : 0);
   }
 }
 
@@ -565,6 +692,8 @@ export class World {
     this.rigs.forEach((rig, i) => {
       rig.rot = match.players[i].dir;
       rig.step = 0;
+      rig.turnStart = rig.tumble = 0;
+      rig.lastTravel = null;
     });
   }
   event(type, p, detail) {

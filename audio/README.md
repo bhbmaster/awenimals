@@ -52,6 +52,15 @@ The spectator uses the stock `af_heart` voice.
 | `call-turkey.wav` | Is it the turkeys again? |
 | `call-whoa.wav` | Whoa, big guy! |
 
+### Fighter names and special calls
+
+| File | Line | Performance |
+| --- | --- | --- |
+| `name-winstony.wav` | Winstony! | The stock `af_heart` voice blends “Wins” into “Tony” with the stress on “To”. |
+| `name-micky.wav` | Micky! | The stock `af_heart` voice says “Mick-ee”. |
+| `beam.wav` | Kaaaa-MEOW-HA-Meow-HA!!!! | Five individually timed, pitched-up syllables from `af_heart` with two kitten calls from `micky.wav`, a chirp from `mew.wav` and a short echo. |
+| `hakai.wav` | Hakai! | A lowered `am_fenrir` take with a quiet second layer and echo. |
+
 ## Adding a pet voice
 
 Use a recording you made and can dedicate to CC0, or a documented CC0 recording. List the original creator, source, and edits here. Keep human voices and personal metadata out of the clip. Use the pet ID as the filename. A pet without a recording gets a musical cue.

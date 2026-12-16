@@ -43,7 +43,7 @@ The last argument is the built-in pet’s ID. Omit `-- kabosu` to generate all e
 - **Body.** Edit the skinned mesh named `Body` and its active vertex colors. Keep the armature named `Rig`, the armature modifier and the existing weights. Use at most four bone influences per vertex. The feet rest on the floor and the pet faces −Y in Blender, which becomes +Z in the game. A standing fighter is roughly two units tall.
 - **Head.** Keep the `head` object attached to the `nape` bone. Preserve `head-face`, the `face` material and the eye, ear and jaw pivots. Check the `JawOpen` shape key at both 0 and 1 after changing the muzzle. The body uses `fur` or `skin`. Keep the body’s `Coat` UV map separate from the face UVs.
 - **Texture.** The editable scene for Kabosu uses a quadrant of a shared portrait sheet. Replace its face image with your own square WebP. Remap the head and ears to the **whole square** in the UV Editor. Project the front view and align the eyes, nose and ear tips. Check the profile for stray patches of background. The browser assigns the portrait at runtime.
-- **Motion.** Scrub the timeline markers in the `Choreography` action. The scene runs at 24 fps. Keep the frame range, keyframes and `timings` custom property on `Rig`. It maps each clip name to a start frame and duration in frames. For Clover, inspect `curl`, `wow`, `leap` and `orbit` as well as `guard`, `duck`, `hug` and `nap`. When changing a gesture, keep the paws planted through the windup and time the contact pose to the move.
+- **Motion.** Scrub the timeline markers in the `Choreography` action. The scene runs at 24 fps. Keep the frame range, keyframes and `timings` custom property on `Rig`. It maps each clip name to a start frame and duration in frames. For Clover, inspect `curl`, `wow`, `leap` and `orbit` as well as `guard`, `duck`, `hug` and `nap`. Check `upper` for the uppercut, `air` for the jumping light and `dive` for the jumping heavy. When changing a gesture, keep the paws planted through the windup and time the contact pose to the move.
 
 The generator splits the work across [head geometry and export](blender/fighters.py), [body, coat and skin weights](blender/anatomy.py), [individual proportions and limb landmarks](blender/conformation.py), [poses and animation timing](blender/actions.py) and [the render groom](blender/groom.py). You can add a fighter without changing the generator.
 
@@ -98,6 +98,11 @@ Append an object to the `pets` array in [src/pets.js](src/pets.js). Keep the ori
 
 For unique moves, add a matching entry in [src/moves.js](src/moves.js) in roster order. New signature behaviors need matching rules in [src/combat.js](src/combat.js). Keep move names consistent with the Blender timeline and add any custom rendering in [src/fx.js](src/fx.js). The [combat tests](tests/combat.test.js) exercise every roster entry.
 
+New pets get a **Spark** shot using the `heavy` pose. To customize your pet’s attacks, add its ID to `styles` in [src/arsenal.js](src/arsenal.js).
+
+- Give the shared actions `upper`, `air` and `dive` display names. Tune the uppercut’s reach and lift with `upperReach` and `upperLift`. Use `airDrive` for forward movement on a jumping light and `diveSpeed` for downward speed on a jumping heavy.
+- Pick three effect colors, set `flip` and choose a `range` shot. Give the shot a unique internal name, a pose on your rig and a flight pattern (`straight`, `wave` or `bounce`). Test its height against a duck and a jump. Enzo’s **Fetch Ball** bounces low, while Winstony’s **Star Honk** flies high enough to duck under.
+
 Winstony, Emmy and Micky show how to add crouching moves. The optional fourth and fifth arguments to `kit()` define `lowSkill` (**S+I**, free) and `lowSpecial` (**S+L**, 50 meter). Each needs a matching animation. Holding down selects these moves on the ground. Enhanced inputs take priority, and airborne inputs use the usual move. The `low: true` property separately controls whether a strike can catch a timed duck.
 
 ## 5. Test and share
@@ -120,6 +125,8 @@ Check the result in play before sharing it.
 
 - The twelfth pet fills the middle row. Later additions start a new row. Pick your pet on each side in turn. Look for a clean profile, grounded paws and natural blinks. Check the jaw in close-up.
 - Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
+- Launch with **S+K**, chase with **W** and try **J** and **K** in the air. If flips are enabled, check **Shift+W** toward and away from your rival. Fire **O** across the arena and confirm it costs 25 meter. Try **Shift+O** on the ground with a full bar.
+- At 75 HP or less and at least 75 HP behind, hold **Shift+Space** on the ground for a quarter second. Check that **Second Wind** restores 18 HP and shows a four-second aura. Confirm that the attack bonus ends with the aura and that you can’t trigger it twice in one round.
 - Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in landscape. Rotate a phone upright during a round and verify it pauses. Check that a tablet can play in portrait and a narrow split view.
 - Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
 - Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each round opens with 300 HP and 180 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.

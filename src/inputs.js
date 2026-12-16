@@ -1,17 +1,19 @@
-// Actions and labels share one ordering across the guide, HUD and input devices.
-const actions = ['left', 'right', 'up', 'down', 'guard', 'modifier', 'light', 'heavy', 'skill', 'special'];
+// Keyboard codes below follow this action order. The HUD groups left and right.
+const actions = [
+  'left', 'right', 'up', 'down', 'guard', 'modifier', 'light', 'heavy', 'skill', 'special', 'range',
+];
 const letters = (...codes) =>
   Object.fromEntries(codes.map((code, i) => [code.length === 1 ? 'Key' + code : code, actions[i]]));
 const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const wasd = ['A', 'D', 'W', 'S'];
 const normal = {
-  ...letters(...wasd, 'Space', 'ShiftLeft', 'J', 'K', 'I', 'L'),
+  ...letters(...wasd, 'Space', 'ShiftLeft', 'J', 'K', 'I', 'L', 'O'),
   ...letters(...arrows),
   ShiftRight: 'modifier',
 };
 const split = [
-  letters(...wasd, 'Space', 'ShiftLeft', 'F', 'G', 'R', 'T'),
-  letters(...arrows, 'Enter', 'ShiftRight', 'J', 'K', 'I', 'L'),
+  letters(...wasd, 'Space', 'ShiftLeft', 'F', 'G', 'R', 'T', 'Y'),
+  letters(...arrows, 'Enter', 'ShiftRight', 'J', 'K', 'I', 'L', 'O'),
 ];
 const menuKeys = {
   ...letters(...arrows),
@@ -30,12 +32,12 @@ const menuKeys = {
 };
 
 export const layouts = {
-  keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc'],
-  keyboard1: ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc'],
-  keyboard2: ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc'],
-  Xbox: ['Stick', 'A', '↓', 'LB', 'LT', 'X', 'Y', 'RB', 'B', 'Menu'],
-  PlayStation: ['Stick', '×', '↓', 'L1', 'L2', '□', '△', 'R1', '○', 'Options'],
-  touch: ['← →', '↑', '↓', 'Guard', 'Shift', 'Light', 'Heavy', 'Skill', 'Special', 'Ⅱ'],
+  keyboard: ['A D', 'W', 'S', 'Space', 'Shift', 'J', 'K', 'I', 'L', 'Esc', 'O'],
+  keyboard1: ['A D', 'W', 'S', 'Space', 'L Shift', 'F', 'G', 'R', 'T', 'Esc', 'Y'],
+  keyboard2: ['← →', '↑', '↓', 'Enter', 'R Shift', 'J', 'K', 'I', 'L', 'Esc', 'O'],
+  Xbox: ['Stick', 'A', '↓', 'LB', 'LT', 'X', 'Y', 'RB', 'B', 'Menu', 'RT'],
+  PlayStation: ['Stick', '×', '↓', 'L1', 'L2', '□', '△', 'R1', '○', 'Options', 'R2'],
+  touch: ['← →', '↑', '↓', 'Guard', 'Shift', 'Light', 'Heavy', 'Skill', 'Special', 'Ⅱ', 'Range'],
 };
 
 // Standard Gamepad API indices, independent of manufacturer and player number.
@@ -59,6 +61,7 @@ const matchPad = {
   4: 'guard',
   5: 'skill',
   6: 'modifier',
+  7: 'range',
 };
 
 function controllerName(id) {
@@ -81,7 +84,7 @@ function readPad(pad, previous) {
   const buttons = new Set();
   for (let i = 0; i < 16; i++) {
     const button = pad.buttons?.[i];
-    const threshold = i === 6 && previous?.buttons.has(i) ? 0.3 : 0.5;
+    const threshold = (i === 6 || i === 7) && previous?.buttons.has(i) ? 0.3 : 0.5;
     if (button?.pressed || button?.value > threshold) buttons.add(i);
   }
   // Separate press and release thresholds avoid repeated inputs near the dead zone.
@@ -220,8 +223,8 @@ export class Inputs {
     return {
       axis: +held('right') - held('left'),
       down: held('down'),
-      guard: held('guard'),
-      modifier: held('modifier'),
+      guard: held('guard') || held('rally'),
+      modifier: held('modifier') || held('rally'),
       special: held('special'),
     };
   }

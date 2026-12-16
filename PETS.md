@@ -6,7 +6,7 @@ The eleven fighters include internet favorites, a zoo hippo, an aquarium penguin
 
 - **[Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo)** is a golden retriever. Watch his chin dip and his head tilt during **Puppy Eyes**. His **Best Friend** trait draws a grounded rival close enough for a heavy strike and a **High Five**. An airborne, guarding or armored rival can resist the pull. Listen for the whimper, the full bark in **Woof**, and a bark on the first and last of the three **Golden Zoomies** bounds. His win ends with a **Golden Snuggle**.
 - **[Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty)** takes inspiration from Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). In the game, a jab and two alternating paw taps from **Groove** activate **On Beat**. For one second, a standing heavy sends the other pet into the air. **Cat Dance** has three beats and **Disco Fever** has four kicks. The win ends with a **Slow Dance**. Kitty’s new synthetic voice and original percussion are made for the game. The audio contains no samples from the video or its song.
-- **Micky** tucks into a loaf when other pets get close. His [family tribute](#in-memory-of-micky) explains how a tiny meow and a very long purr became **High Note**.
+- **Micky** (pronounced “Mickey”) tucks into a loaf when other pets get close. His [family tribute](#in-memory-of-micky) explains how a tiny meow and a very long purr became **High Note**.
 
 ## Public references
 
@@ -40,6 +40,8 @@ These notes describe the animals in the linked clips. Timings are approximate in
 
 The [voice credits](audio/README.md) list the recordings of other animals used to create these sounds. The linked videos show the pets who inspired the fighters.
 
+Say **Winstony** as **win-STOH-nee**, blending Winston and Tony. Listen for the change from his little honk to his deep **Hakai** call. Micky goes the other way. His high kitten voice stretches into “Kaaaa-MEOW-HA-Meow-HA!!!!” for **Meowhamehamea**. These Dragon Ball nods use voices created for the game.
+
 - **Winstony** answers his owner in [HONK](https://www.youtube.com/shorts/inpvvW2e_8c). She calls Winston’s name, he pauses for a beat and answers with a pitched honk. She replies and he honks again. **Bird Watch** borrows that rhythm, with original dialogue from a fictional spectator. Winstony barely makes a sound when [a gull lands on the car](https://paradepets.com/pet-news/oriental-shorthair-cat-starts-beef-with-seagull). Tap **L** for **Whisper Honk**, hold **L** for **Honk**, or press **S+L** for a **Silent Honk** that travels along the floor. His watchful pause inspired **Observe**. Press **S+I** to catch an incoming strike and fill his meter for **Hakai**.
 - **Bender** was meowing by the fridge. [His owner told SBS](https://www.sbs.com.au/news/article/we-met-huh-cat-and-heres-how-the-melbourne-feline-became-a-major-internet-meme/0fyauilgs) he sometimes turns away just as she starts filming. His game call rises like a question. Blank Stare makes the opponent freeze for a moment when Head Tilt opens a combo.
 - **Oatmeal** watches a bug and chirps. Listen for the gap between calls. A [study of three cats watching birds](https://lucris.lub.lu.se/ws/portalfiles/portal/5454179/4252044.pdf) distinguishes short voiced chirps from the clicking of chattering jaws. The game adds the pop and rewards Bug Snap for catching an opponent in the air.
@@ -57,7 +59,7 @@ Compare Winstony’s [seated portrait](https://www.instagram.com/five_crazy_cats
 
 For a [walking cat](https://journals.physiology.org/doi/10.1152/jn.1998.79.4.1687), show four distinct contacts. Start with the right hind paw, then right front, left hind and left front. This [locomotion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the stagger between the hip and shoulder controls. Faster dashes bring diagonal paws closer together in time. A [trotting dog](https://era.ed.ac.uk/server/api/core/bitstreams/c78b9bde-1b48-44bc-9983-0c917897361a/content#page=114) brings opposite diagonal pairs down together. In both cases the planted paw should stay fixed on the floor while the body moves past it.
 
-In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring.
+In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring. Bender, Pop Cat and Kitty Cat can also flip on command. Winstony and Micky keep their ordinary jumps.
 
 ### Signature gestures
 

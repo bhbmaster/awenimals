@@ -1,0 +1,32 @@
+export const RALLY_HOLD = 0.25;
+export const RALLY_HEAL = 18;
+export const RALLY_SECONDS = 4;
+export const RALLY_POWER = 1.15;
+
+// Second Wind is a rescue for a trailing fighter, never a bonus in a close finish.
+export function canRally(p, rival) {
+  const quarter = p.maxHp / 4;
+  return !p.rallyUsed && p.hp > 0 && p.hp <= quarter && rival.hp - p.hp >= quarter;
+}
+
+// Advance on combat ticks only. A blocked or released input loses its progress,
+// but once activated the aura stays up while attacking, jumping or taking a hit.
+export function updateRally(p, rival, input, dt, emit) {
+  if (p.rallyTime > 0) {
+    p.rallyTime -= dt;
+    if (p.rallyTime <= 1e-8) p.rallyTime = 0;
+  }
+  if (!input.guard || !input.modifier || !p.guard || !canRally(p, rival)) {
+    p.rallyCharge = 0;
+    return;
+  }
+  p.rallyCharge += dt;
+  if (p.rallyCharge + 1e-8 < RALLY_HOLD) return;
+
+  p.rallyCharge = 0;
+  p.rallyUsed = true;
+  p.rallyTime = RALLY_SECONDS;
+  const amount = Math.min(RALLY_HEAL, p.maxHp - p.hp);
+  p.hp += amount;
+  emit('rally', p, amount);
+}

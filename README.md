@@ -28,6 +28,10 @@ The gold diamonds beside each name show rounds won. A 1–1 split sends you to t
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
+**Second Wind.** At **75 HP or less** and **at least 75 HP behind**, plant your feet and hold **Guard + Enhance** together for a quarter second. On touch screens you can hold **Second Wind** directly when it appears. You get **18 HP** back immediately. While your aura shines, you have **15% more attack power for four seconds**. Release guard and make those seconds count. You can do this once per round, before overtime. If you catch a golden fish, only the stronger boost applies while both are active.
+
+![Second Wind surrounds Micky with a golden aura](preview/second-wind.jpg)
+
 ## Choose a mode
 
 Press **M** on the roster or select **Mode**. Choose a mode, set each player’s device and select **Apply**. If both sides pick the same pet, the second one wears a blue collar with a brass tag.
@@ -62,11 +66,13 @@ Tap the arena picture or name to see all six full previews. Pick a picture to pl
 
 ### On a phone
 
-Turn your phone sideways to play. If you turn it upright during a fight, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
+Turn your phone sideways to play. During a fight the touch controls suppress pinch and double-tap zoom so you can use both thumbs. If you turn it upright during a fight, the game pauses. Turn it sideways again and tap **Resume** when you’re ready.
 
-Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Emmy gets a dedicated **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
+Slide your left thumb between the arrows to move or duck. Guard and Shift sit just above them. Use your right thumb to jump and attack. Tap **Range** to fire a shot. Emmy, Bender, Pop Cat and Kitty Cat also get a **Flip** button. To play local versus with one touch screen, set one player to **Touch / keys** and pair a controller for the other.
 
-The **Voice** button beside the speaker controls occasional ringside calls for Winstony. Try **I** for Bird Watch, then listen to his answer. Kitty Cat’s spoken lines play even with ringside commentary off. The speaker button mutes all sound.
+### Ringside voice
+
+Turn on **Voice** next to the speaker and select Winstony or Micky to hear their names. Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
 
 ### Share a keyboard
 
@@ -78,6 +84,7 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 | Guard / enhance | Space / Left Shift | Enter / Right Shift |
 | Light / heavy | F / G | J / K |
 | Skill / special | R / T | I / L |
+| Range | Y | O |
 
 ### In the arena
 
@@ -91,13 +98,16 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 | Heavy strike | K | Y | Triangle |
 | Skill | I | RB | R1 |
 | Special | L | B | Circle |
+| Range | O | RT | R2 |
 | Crouching skill | S+I | Down + RB | Down + R1 |
 | Crouching special | S+L | Down + B | Down + Circle |
 | Enhance an attack | Hold Shift | Hold LT | Hold L2 |
+| Enhanced range | Shift+O | LT + RT | L2 + R2 |
+| Second Wind | Shift+Space | LT + LB | L2 + L1 |
 | Pause or resume | Escape | Menu | Options |
 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
-- **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy to launch a rival into the air.
+- **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
 - **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos and controls.
 - **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs or losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart battle** resets both scores and returns you to round one.
@@ -135,6 +145,30 @@ The bar below health starts full. Each of the four segments holds 25 points. Lan
 | Enzo | High Five | Woof | Puppy Eyes | Golden Zoomies |
 | Kitty Cat | Groove | Cat Dance | Side Shuffle | Disco Fever |
 
+### Uppercuts, jump attacks and ranged shots
+
+Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**, and spend one segment of meter to fire **O** from the ground or in a jump. Watch the height of the shot. Duck under Winstony’s Star Honk or Grumpy Cat’s Veto. Jump over Enzo’s Fetch Ball or Moo Deng’s Puddle Skip.
+
+| Pet | Uppercut | Jump light | Jump heavy | Range · 25 |
+| --- | --- | --- | --- | --- |
+| Micky | Loaf Lift | Tiny Tap | Tank Drop | Tiny Mew |
+| Winstony | Heron Hook | Wing Tap | Hawk Dive | Star Honk |
+| Emmy | Rocket Hop | Nub Bump | Pixie Drop | Prism Pulse |
+| Bender | Chin Check | Wait, What? | Double Down | Huh Wave |
+| Kabosu | Much Lift | Very Sky | Such Drop | Wow Comet |
+| Grumpy Cat | Go Away | As If | Hard No | Veto |
+| Pop Cat | Pop Up | Fly Trap | Pop Drop | Fizz Pop |
+| Moo Deng | Hippo Heave | Air Nibble | Mud Plunge | Puddle Skip |
+| Pesto | Icebreaker | Wing Clip | Polar Plunge | Ice Floe |
+| Enzo | Paw Toss | Sky Five | Puppy Pile | Fetch Ball |
+| Kitty Cat | Upbeat | Offbeat | Beat Drop | Bass Wave |
+
+**Full meter.** As Micky, make some room and press **Shift+O** on the ground. Listen for his high “Kaaaa-MEOW-HA-Meow-HA!!!!” as **Meowhamehamea** charges. A hit can interrupt him before the four pulses fire. **Shift+L** still gives him Lionheart. For every other pet, **Shift+O** triggers their enhanced special. Try it with Winstony to hear his low **Hakai**.
+
+![Micky fires Meowhamehamea across Spring](preview/meowhamehamea.jpg)
+
+**Flips.** Emmy, Bender, Pop Cat and Kitty Cat can flip with **Shift+W**, **LT+A** on Xbox or **L2+Cross** on PlayStation. Hold away from your rival for a backflip. Only Emmy flips automatically on her second jump.
+
 ### Crouching moves
 
 Winstony, Emmy and Micky have dedicated crouching moves. While grounded, hold **S** or **↓** and tap **I** for a free skill or **L** for a 50-point special. On touch screens, hold **↓** to see the move names on the attack buttons. Other pets keep their usual skills, specials and costs. Holding **Shift**, **LT** or **L2** takes priority over crouching.
@@ -165,8 +199,6 @@ Press **C** and choose **Combos** for your current input device. The yellow entr
 | Enzo | **Shake on It** · Shift+I → K → I | **Best Friend** pulls a grounded rival close when Puppy Eyes lands. Release Shift, press heavy, then finish with High Five. |
 | Kitty Cat | **Dance Break** · J → I → K → W → J → K | Let both taps of Groove land. The third hit activates **On Beat** for one second. Press K to launch your rival and W to follow. |
 
-**Emmy’s flips** work with Shift+W, LT+A on Xbox or L2+Cross on PlayStation. Hold away from your rival for a backflip. Her second jump also flips. Try her Tiny Tornado with Shift+L for five quick hits.
-
 ## Run locally
 
 Use a recent browser with WebGL 2. To build from source, install Node.js 20 or newer with npm. The repository includes the exported models, so Blender is optional.
@@ -193,7 +225,7 @@ open blender/micky.blend
 
 ## Credits
 
-The game uses Three.js, animated Blender rigs, original stages, edited animal recordings and synthesized music and effects. The recordings are stand-ins for the pets. Micky’s voice mixes a three-week-old kitten’s call with a cat’s meow. The optional ringside lines use a stock synthetic voice with original dialogue.
+The game uses Three.js, animated Blender rigs, original stages, edited animal recordings and synthesized music and effects. The recordings are stand-ins for the pets. Micky’s voice mixes a three-week-old kitten’s call with a cat’s meow. The ringside calls, Micky’s beam chant and Winstony’s Hakai use original synthetic voices.
 
 Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM) inspired Kitty Cat. The game gives the fighter a new synthetic voice and an original beat. It uses no samples of the song or video. See the [audio credits](audio/README.md) and [art notes](art/PROMPTS.md) for the voices, portraits, coat texture and the Spring and Treasure Island backdrops.
 

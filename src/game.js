@@ -3,7 +3,9 @@ import { stages } from './arenas.js';
 import { Inputs, layouts as bindings } from './inputs.js';
 import { Battle, modeNames, tournament } from './modes.js';
 import { setup } from './setup.js';
-import { screenMode } from './mobile.js';
+import { arsenal, beam } from './arsenal.js';
+import { canRally, RALLY_HOLD } from './comeback.js';
+import { preventPlayZoom, screenMode } from './mobile.js';
 import { Match, STEP } from './combat.js';
 import { moves } from './moves.js';
 import { World } from './world.js';
@@ -46,7 +48,7 @@ const roundBreak = 1.65;
 let between = 0;
 const activeRound = () => ['play', 'intro', 'between'].includes(phase);
 const audio = new Soundtrack();
-const sound = (id, n = 0) => audio.play(id, n);
+const sound = (id, n = 0, side) => audio.play(id, n, side);
 let mode = 'solo',
   devices = ['keyboard', 'cpu'],
   assigned = false,
@@ -242,18 +244,23 @@ function battleHints() {
   const seat = hintSeat();
   enhanced = held('modifier', seat);
   crouching = groundedLow(seat);
-  const kit = moves[seat ? enemy : player];
+  const id = seat ? enemy : player;
+  const kit = moves[id];
+  const ranged = enhanced ? (pets[id].id === 'micky' ? beam.label : kit.ultimate.label) : 'Range';
   const strikes = enhanced
     ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
     : crouching
-      ? ['Sweep', 'Rising strike', kit.lowSkill?.label || 'Skill', kit.lowSpecial?.label || 'Special']
+      ? ['Sweep', 'Uppercut', kit.lowSkill?.label || 'Skill', kit.lowSpecial?.label || 'Special']
       : ['Light', 'Heavy', 'Skill', 'Special'];
-  const labels = ['Move', 'Jump', 'Duck', 'Guard', 'Enhance', ...strikes, 'Pause'];
+  const labels = ['Move', 'Jump', 'Duck', 'Guard', 'Enhance', ...strikes, 'Pause', ranged];
   const codes = layout();
   $('buttons').classList.toggle('enhanced', enhanced);
   $('buttons').classList.toggle('crouching', crouching && !enhanced);
   $('hud').classList.toggle('controller', touchSeat() < 0);
-  $('touch').querySelector('[data-action="flip"]').hidden = pets[seat ? enemy : player].id !== 'emmy';
+  $('touch').querySelector('[data-action="flip"]').hidden = !arsenal[id].flip;
+  const range = $('touch').querySelector('[data-action="range"]');
+  range.textContent = enhanced ? (pets[id].id === 'micky' ? 'Beam' : 'Super') : 'Range';
+  range.setAttribute('aria-label', ranged);
   ['light', 'heavy', 'skill', 'special'].forEach((action, i) => {
     const button = $('touch').querySelector('[data-action="' + action + '"]');
     button.textContent = strikes[i];
@@ -271,7 +278,7 @@ function battleHints() {
         const row = layout(i);
         return `<div class="versus-keys"><b>${tag(i)}</b><span>${row.slice(0, 3).join(' ')}</span>
         <span><kbd>${row.slice(5, 9).join(' ')}</kbd> Attacks</span>
-        <span><kbd>${row[3]}</kbd> Guard</span><span><kbd>${row[4]}</kbd> Enhance</span></div>`;
+        <span><kbd>${row[10]}</kbd> Range</span><span><kbd>${row[3]}</kbd> Guard</span><span><kbd>${row[4]}</kbd> Enhance</span></div>`;
       })
       .join('');
     return;
@@ -499,7 +506,7 @@ const keyCap = (word) => `<kbd>${word}</kbd>`;
 function moveList(id) {
   const p = pets[id],
     kit = moves[id];
-  const [, , duck, , mod, , , skill, special] = layout();
+  const [, , duck, , mod, , , skill, special, , range] = layout();
   const main = {
     label: p.kind === 'nova' ? 'Whisper Honk / Honk' : p.move,
     hint: p.hint,
@@ -508,12 +515,14 @@ function moveList(id) {
   const rows = [
     [[skill], kit.skill],
     [[special], main],
+    [[range], arsenal[id].range],
+    [[mod, range], p.id === 'micky' && beam],
     [[duck, skill], kit.lowSkill],
     [[duck, special], kit.lowSpecial],
     [[mod, skill], kit.tech],
     [[mod, special], kit.ultimate],
   ].filter(([, move]) => move);
-  return `<div class="move-list${rows.length > 4 ? ' extended' : ''}">${rows
+  return `<div class="move-list${rows.length > 5 ? ' extended' : ''}">${rows
     .map(
       ([buttons, move]) => `
     <div class="technique">
@@ -527,6 +536,7 @@ function moveList(id) {
 }
 function combos(id) {
   const [, jump, duck, , mod, j, k, skill, special] = layout();
+  const style = arsenal[id];
   const sequence = (...keys) =>
     keys.map((k) => (Array.isArray(k) ? k.map(keyCap).join(' + ') : keyCap(k))).join(' <i>›</i> ');
   const routes = [
@@ -534,7 +544,9 @@ function combos(id) {
     ['Air chase', sequence(j, j, k, jump, j, k)],
     ['Skill into special', sequence(j, skill, special)],
     ['Sweep', sequence([duck, j])],
-    ['Rising strike', sequence([duck, k])],
+    [style.upper, sequence([duck, k]), 0, 'Uppercut'],
+    [style.air, sequence(jump, j), 0, 'Air light'],
+    [style.dive, sequence(jump, k), 0, 'Dive'],
     ['Flurry', sequence([mod, j], k), 25],
     ['Armored launcher', sequence([mod, k], jump, j, k), 25],
   ];
@@ -554,19 +566,19 @@ function combos(id) {
     };
     routes.splice(2, 1, [combo.name, sequence(...combo.keys.map((key) => inputs[key])), combo.cost]);
   }
-  if (pets[id].id === 'emmy')
-    routes.splice(2, 0, [
+  if (style.flip)
+    routes.splice(-2, 0, [
       'Flip',
       layout() === bindings.touch ? sequence('Flip') : sequence([mod, jump]),
     ]);
   return `<div class="routes">${routes
     .map(
-      ([label, input, cost]) => `
-      <div class="${label === combo?.name ? 'signature-route' : ''}"><strong>${label}${cost ? '<span>' + bolt + cost + '</span>' : ''}</strong>
+      ([label, input, cost, type]) => `
+      <div class="${label === combo?.name ? 'signature-route' : ''}"><strong>${label}${type ? '<small>' + type + '</small>' : ''}${cost ? '<span>' + bolt + cost + '</span>' : ''}</strong>
         <div class="chord">${input}</div></div>`,
     )
     .join('')}</div>
-    <div class="guide-tip">${pets[id].id === 'emmy' ? '<b>Backflip</b> Hold away to flip backward. For Sky Bounce, jump toward your rival after the second hit.' : '<b>Timing</b> Press the next key as the last hit of each move lands. Hold toward your rival to chase a launch.'}</div>`;
+    <div class="guide-tip">${style.flip ? '<b>Backflip</b> Hold away as you flip to go backward. ' : ''}<b>Timing</b> ${pets[id].id === 'emmy' ? 'For Sky Bounce, jump toward your rival after the second hit.' : 'Press the next key as each hit lands. Jump toward your rival after an uppercut.'}</div>`;
 }
 function controlList(id) {
   const labels = [
@@ -580,6 +592,7 @@ function controlList(id) {
     'Skill',
     'Special',
     'Pause',
+    'Range',
   ];
   const keyboard = ['A D / ← →', 'W / ↑', 'S / ↓', ...bindings.keyboard.slice(3)];
   const touch = layout() === bindings.touch;
@@ -594,17 +607,26 @@ function controlList(id) {
       ? [bindings.touch, keyboard]
       : [keyboard, bindings.Xbox, bindings.PlayStation];
   const kit = moves[id];
-  const lowRows = [kit.lowSkill, kit.lowSpecial]
-    .map((move, i) =>
-      move
-        ? `<tr><td>${move.label}</td>${columns.map((codes) => `<td>${codes === keyboard ? 'S' : codes[2]} + ${codes[i + 7]}</td>`).join('')}</tr>`
-        : '',
-    )
-    .join('');
+  const rows = [
+    ...labels.map((label, i) => [label, i]),
+    ['Uppercut', 2, 6],
+    [kit.lowSkill?.label, 2, 7],
+    [kit.lowSpecial?.label, 2, 8],
+    [pets[id].id === 'micky' ? beam.label : kit.ultimate.label, 4, 10],
+    ['Second Wind', 3, 4],
+  ].filter(([label]) => label);
+  const row = ([label, ...keys]) => {
+    const cell = (codes) => {
+      const names = keys.map((k) => (codes === keyboard && k === 2 && keys.length > 1 ? 'S' : codes[k]));
+      return `<td>${names.join(' + ')}</td>`;
+    };
+    return `<tr><td>${label}</td>${columns.map(cell).join('')}</tr>`;
+  };
   return `<table class="control-list"><thead><tr>${heading.map((h) => '<th>' + h + '</th>').join('')}</tr></thead><tbody>
-    ${labels.map((label, i) => `<tr><td>${label}</td>${columns.map((layout) => '<td>' + layout[i] + '</td>').join('')}</tr>`).join('')}
-    ${lowRows}
-    </tbody></table><div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
+    ${rows.map(row).join('')}
+    </tbody></table>
+    <div class="guide-tip"><b>Second Wind</b> At 75 HP or less and at least 75 HP behind, hold Guard + Enhance for 0.25s. Regain 18 HP and deal 15% more damage for 4s. Once per round. Only the stronger bonus applies with a golden fish.</div>
+    <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
 }
 function switchGuide(index) {
   guideTab = (index + 3) % 3;
@@ -656,7 +678,7 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
         <button class="close-guide" aria-label="Close">${svg('<path d="m5 5 14 14M5 19 19 5"/>')}</button>
       </div>
       <div id="guide-body" role="tabpanel"></div>
-      <div class="guide-footer"><span>${keyCap(padGuide ? 'D-pad' : '← →')} Switch tab</span><button>${keyCap(back)} ${inGame ? 'Back' : 'Close'}</button></div>
+      <div class="guide-footer"><span>${keyCap('← →')} Tabs</span><span>${keyCap('↑ ↓')} Scroll</span><button>${keyCap(back)} ${inGame ? 'Back' : 'Close'}</button></div>
     </div>
   </section>`;
   guide.querySelectorAll('.guide-tabs button').forEach((button, i) => {
@@ -803,7 +825,15 @@ function flash(label, time = 0.65) {
 }
 function event(type, p, d) {
   world.event(type, p, d);
-  if (type === 'pickup') {
+  if (type === 'rally') {
+    sound('rally', p.id);
+    flash(`${tag(p.side)}  Second Wind  +${d} HP`, 1);
+  } else if (type === 'interrupt') {
+    audio.cancelChant(p.side);
+    flash('Interrupted', 0.42);
+  } else if (type === 'launch') {
+    sound('launch', p.id);
+  } else if (type === 'pickup') {
     sound(d.kind === 'heal' ? 'heart' : 'combo', p.id);
     flash(
       tag(p.side) +
@@ -817,12 +847,24 @@ function event(type, p, d) {
     sound(d.power > 11 ? 'heavy' : 'hit', p.id);
     if (d.by.combo === 3) sound('combo', p.id);
   } else if (type === 'special') {
-    sound({ honk: 'quiet', loud: 'loud' }[d] || d, p.id);
-    const custom = Object.values(moves[p.id]).find((entry) => entry.name === d);
-    flash({ honk: 'Whisper Honk', loud: 'Honk' }[d] || custom?.label || p.pet.move);
+    const shot = arsenal[p.id].range;
+    const custom =
+      d === shot.name
+        ? shot
+        : d === beam.name
+          ? beam
+          : Object.values(moves[p.id]).find((entry) => entry.name === d);
+    sound(d === shot.name ? 'range' : { honk: 'quiet', loud: 'loud' }[d] || d, p.id, p.side);
+    flash(
+      { honk: 'Whisper Honk', loud: 'Honk' }[d] || custom?.label || p.pet.move,
+      d === beam.name ? beam.stats[1] : 0.65,
+    );
   } else if (type === 'pop') {
     const { name, n } = p.move;
     sound('release', name === 'bubble' ? 221 : name === 'chorus' ? 315 + n * 61 : 487 - n * 47);
+  } else if (type === 'swipe' && ['upper', 'air', 'dive'].includes(d)) {
+    sound(d, p.id);
+    flash(arsenal[p.id][d], 0.49);
   } else if (type === 'swipe' && (d === 'flurry' || d === 'breaker')) {
     sound(d, p.id);
     flash(d, 0.43);
@@ -894,11 +936,30 @@ function hud() {
     else if (p.pet.kind === 'nova' && !enhanced && p.meter < 100)
       label = p.meter >= 50 ? 'Honk' : 'Whisper Honk';
     if (p.powerTime > 0) label = 'Power +25%  ' + Math.ceil(p.powerTime) + 's';
+    const ready = canRally(p, match.players[1 - i]);
+    if (p.rallyTime > 0 && !p.powerTime) label = 'Wind +15%  ' + Math.ceil(p.rallyTime) + 's';
+    if (ready) {
+      const keys = layout(i);
+      label =
+        p.rallyCharge > 0
+          ? 'Second Wind…'
+          : cpu(i) || i === touchSeat()
+            ? 'Second Wind'
+            : 'Hold ' + keys[3] + ' + ' + keys[4];
+    }
+    if (i === touchSeat()) {
+      const wind = $('wind');
+      wind.hidden = !ready;
+      if (ready) wind.style.setProperty('--charge', (100 * p.rallyCharge) / RALLY_HOLD + '%');
+    }
+    bar.classList.toggle('wind', ready || p.rallyTime > 0);
     bar.classList.toggle('boost', p.powerTime > 0);
     const amount = p.meter >= 99.99 ? 'Ready' : Math.floor(p.meter) + '%';
     const power = bar.querySelector('.power');
     const text =
-      innerWidth < 366 || (innerWidth <= 550 && p.meter >= 99.99) ? label : label + '  •  ' + amount;
+      ready || innerWidth < 366 || (innerWidth <= 550 && p.meter >= 99.99)
+        ? label
+        : label + '  •  ' + amount;
     if (power.textContent !== text) power.textContent = text;
     const c = $('combos').children[i];
     if (c.dataset.n != p.combo) {
@@ -1213,13 +1274,14 @@ for (const side of [
   [
     ['guard', 'Guard'],
     ['modifier', 'Shift'],
+    ['flip', 'Flip'],
     ['left', '←'],
     ['down', '↓'],
     ['right', '→'],
   ],
   [
     ['up', '↑'],
-    ['flip', 'Flip'],
+    ['range', 'Range'],
     ['skill', 'Skill'],
     ['special', 'Special'],
     ['light', 'Light'],
@@ -1247,7 +1309,15 @@ for (const side of [
     );
   }
 }
+// One thumb can hold Second Wind while the other finishes a movement.
+const wind = document.createElement('button');
+wind.id = 'wind';
+wind.dataset.action = 'rally';
+wind.hidden = true;
+wind.textContent = 'Hold · Second Wind';
+$('touch').append(wind);
 controls.attachTouch($('touch'));
+preventPlayZoom();
 $('turn').querySelector('.brand').append($('menu').querySelector('.logo').cloneNode(true));
 coarse.addEventListener('change', syncScreen);
 window.addEventListener('resize', syncScreen);

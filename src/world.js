@@ -27,6 +27,33 @@ export function cameraDistance(dist, aspect, air = 0) {
   const frame = (dist + margin) / (aspect * 0.533);
   return max(ground / (1 - 0.25 * wide) + max(0, dist - START_GAP) * 0.78, 5.1 + 2.27 * air, frame);
 }
+// Use the live pose, including head tilts and forward lunges. Fit the taller
+// fighter between the scoreboard and the floor without zooming idle pets out.
+const head = new T.Sphere();
+export function frameHeads(camera, rigs, aim, inset) {
+  const eye = camera.position;
+  const half = Math.tan((camera.fov * PI) / 360);
+  const top = Math.atan(half * (1 - 2 * inset));
+  const span = 2 * half * (1 - inset - 0.045);
+  for (const rig of rigs) {
+    const mesh = rig.j['head-face'];
+    head.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld);
+    // Allow for the paws in front of the fighting plane. Ease back in via
+    // the normal camera chase, but never let a jump outrun the pullback.
+    const z = max(0.52, head.center.z);
+    eye.z = max(eye.z, z + (head.center.y + head.radius) / span);
+  }
+  for (const rig of rigs) {
+    const mesh = rig.j['head-face'];
+    head.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld);
+    const dy = head.center.y - eye.y, dz = eye.z - head.center.z;
+    // Pitch to the upper tangent, not just the center of the face.
+    const edge = Math.atan2(dy, dz) + Math.asin(head.radius / Math.hypot(dy, dz));
+    aim = max(aim, eye.y + eye.z * Math.tan(edge - top));
+  }
+  return aim;
+}
+
 const pulse = (x, a, b, c, d) => ease(a, b, x) * (1 - ease(c, d, x));
 const eyes = [
   [259, 228, 407, 228, 34, 24],
@@ -125,6 +152,9 @@ async function loadPet(p) {
     if (o.material?.emissive) mats.add(o.material);
   });
   const mouth = { value: 0 };
+  // GLTFLoader estimates a sphere from the box diagonal, too loose for
+  // framing. Measure the actual vertices once, never in the render loop.
+  meshes['head-face'].geometry.computeBoundingSphere();
   expression(meshes['head-face'], id, blink, mouth);
   const play = rigPlayer(meshes, animations[0]);
   root.scale.setScalar(pet.size);
@@ -507,6 +537,7 @@ export class World {
     this.cx = 0;
     this.cz = cameraDistance(START_GAP, innerWidth / min(innerHeight, innerWidth * 1.13));
     this.jolt = 0;
+    this.headLift = 0;
     this.w = 0;
     this.h = 0;
     this.stage = makeArena(stage);
@@ -542,6 +573,19 @@ export class World {
       cam.updateProjectionMatrix();
       this.w = width;
       this.h = height;
+      this.scoreInset = 0;
+    }
+    if (this.viewportHeight !== innerHeight) {
+      this.viewportHeight = innerHeight;
+      this.scoreInset = 0;
+    }
+    // The HUD becomes visible one frame after the initial arena render.
+    if (!this.scoreInset) {
+      const bottom = document.getElementById('bars')?.getBoundingClientRect().bottom;
+      if (bottom) {
+        const offset = this.r.domElement.getBoundingClientRect().top;
+        this.scoreInset = clamp((bottom - offset) / height, 0, 0.4) + 0.014;
+      }
     }
     const done = end >= 0,
       t = (this.t += dt);
@@ -565,10 +609,15 @@ export class World {
       1.48 + lift * 0.31 + this.jolt * sin(t * 132) + 0.12 * close,
       this.cz + 0.36 * intro,
     );
-    cam.lookAt(this.cx, 1.1 + lift - 0.16 * close, 0);
     this.stage.update(t, dt);
     rigs.forEach((rig, i) => pose(rig, match.players[i], t, dt, intro, end, match.winner === i, answer));
     scene.updateMatrixWorld();
+    const aim = 1.1 + lift - 0.16 * close;
+    const inset = done ? 0.025 : this.scoreInset;
+    const target = frameHeads(cam, rigs, aim, inset);
+    this.cz = cam.position.z - 0.36 * intro;
+    this.headLift = max(target - aim, this.headLift * exp(-dt * 8));
+    cam.lookAt(this.cx, aim + this.headLift, 0);
     this.lights.update(rigs);
     this.fx.update(dt, match);
     this.snacks.update(dt, match);
@@ -579,12 +628,12 @@ export class World {
   }
   clear() {
     if (!this.scene) return;
-    this.love.dispose();
-    this.fx.dispose();
-    this.snacks.dispose();
-    this.focus.dispose();
-    this.lights.dispose();
-    this.stage.dispose();
+    // A partially loaded arena can also be dismissed. Helpers hold scene
+    // references even after releasing their WebGL resources.
+    for (const key of ['love', 'fx', 'snacks', 'focus', 'lights', 'stage']) {
+      this[key]?.dispose();
+      this[key] = null;
+    }
     for (const r of this.rigs || []) {
       r.model.traverse((o) => {
         o.skeleton?.dispose();
@@ -595,7 +644,9 @@ export class World {
       r.map.dispose();
     }
     this.rigs = [];
+    this.scene.clear();
     this.scene = null;
+    this.cam = null;
     this.match = null;
   }
 }

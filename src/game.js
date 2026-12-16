@@ -169,10 +169,10 @@ function soundIcon() {
 }
 const coarse = matchMedia('(pointer: coarse)');
 let guideSide = 0;
+const touchSeat = () => (coarse.matches ? controls.touchSide() : -1);
+const hintSeat = () => (touchSeat() >= 0 ? touchSeat() : primary());
 const layout = (i = phase === 'help' || phase === 'moves' ? guideSide : primary()) =>
-  !cpu(i) && !controls.sharedKeyboard && coarse.matches && controls.device(i) === 'keyboard'
-    ? bindings.touch
-    : controls.layout(cpu(i) ? primary() : i);
+  i === touchSeat() ? bindings.touch : controls.layout(cpu(i) ? primary() : i);
 let enhanced = false,
   crouching = false;
 const groundedLow = (i = primary()) =>
@@ -208,9 +208,10 @@ function hints() {
   battleHints();
 }
 function battleHints() {
-  enhanced = held('modifier');
-  crouching = groundedLow();
-  const kit = moves[primary() ? enemy : player];
+  const seat = hintSeat();
+  enhanced = held('modifier', seat);
+  crouching = groundedLow(seat);
+  const kit = moves[seat ? enemy : player];
   const strikes = enhanced
     ? ['Flurry', 'Breaker', kit.tech.label, kit.ultimate.label]
     : crouching
@@ -220,7 +221,7 @@ function battleHints() {
   const codes = layout();
   $('buttons').classList.toggle('enhanced', enhanced);
   $('buttons').classList.toggle('crouching', crouching && !enhanced);
-  $('hud').classList.toggle('controller', watching() || layout() !== bindings.touch);
+  $('hud').classList.toggle('controller', touchSeat() < 0);
   ['light', 'heavy', 'skill', 'special'].forEach((action, i) => {
     const button = $('touch').querySelector('[data-action="' + action + '"]');
     button.textContent = strikes[i];
@@ -384,11 +385,39 @@ function dialog(next, body, actions, initial = 0) {
       run();
     };
     const pos = row.children.length;
-    e.onpointerenter = () => highlight(pos);
+    e.onpointermove = () => highlight(pos);
     row.append(e);
   }
   highlight(initial);
 }
+// Keep the current bracket or result intact when a temporary dialog covers it.
+// Restoring the same nodes also preserves their callbacks and selection.
+function keepPanel() {
+  const o = $('overlay');
+  const panel = o.firstElementChild,
+    name = phase,
+    actions = choosing,
+    selected = cursor;
+  return () => {
+    phase = name;
+    o.className = name;
+    o.replaceChildren(panel);
+    choosing = actions;
+    controls.reset();
+    highlight(selected);
+  };
+}
+function askLeave() {
+  dialog(
+    'leave',
+    '<small>Tournament</small><h2>Leave the tower?</h2><p>Leaving ends this run and clears your progress.</p>',
+    [
+      ['Keep playing', keepPanel()],
+      ['Leave tournament', backToMenu],
+    ],
+  );
+}
+let restoreGuidePanel = null;
 let guideTab = 0;
 const keyCap = (word) => `<kbd>${word}</kbd>`;
 function moveList(id) {
@@ -473,7 +502,7 @@ function controlList(id) {
     'Pause',
   ];
   const keyboard = ['A D / ← →', 'W / ↑', 'S / ↓', ...bindings.keyboard.slice(3)];
-  const touch = coarse.matches && !controller;
+  const touch = layout() === bindings.touch;
   const heading = controls.sharedKeyboard
     ? ['Action', 'P1', 'P2']
     : touch
@@ -508,6 +537,11 @@ function switchGuide(index) {
   text.scrollTop = 0;
 }
 function closeGuide() {
+  if (restoreGuidePanel) {
+    const restore = restoreGuidePanel;
+    restoreGuidePanel = null;
+    return restore();
+  }
   if (phase === 'moves') return pause();
   $('overlay').hidden = true;
   phase = 'select';
@@ -521,6 +555,9 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
   phase = inGame ? 'moves' : 'help';
   controls.menu = true;
   controls.reset();
+  const keys = layout();
+  const padGuide = keys === bindings.PlayStation || keys === bindings.Xbox;
+  const back = padGuide ? (keys === bindings.PlayStation ? '○' : 'B') : 'Esc';
   guide.hidden = false;
   guide.className = phase;
   guide.innerHTML = `<section class="guide" role="dialog" aria-label="${pet.name} moves and controls" style="--c:var(${i ? '--b' : '--a'})">
@@ -539,7 +576,7 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
         <button class="close-guide" aria-label="Close">${svg('<path d="m5 5 14 14M5 19 19 5"/>')}</button>
       </div>
       <div id="guide-body" role="tabpanel"></div>
-      <div class="guide-footer"><span>${keyCap(controller ? 'D-pad' : '← →')} Switch tab</span><button>${keyCap(controller ? (controller === 'PlayStation' ? '○' : 'B') : 'Esc')} ${inGame ? 'Back' : 'Close'}</button></div>
+      <div class="guide-footer"><span>${keyCap(padGuide ? 'D-pad' : '← →')} Switch tab</span><button>${keyCap(back)} ${inGame ? 'Back' : 'Close'}</button></div>
     </div>
   </section>`;
   guide.querySelectorAll('.guide-tabs button').forEach((button, i) => {
@@ -593,7 +630,7 @@ function pause() {
       },
     ],
     ['Restart', start],
-    [run ? 'Leave tournament' : 'Roster', backToMenu],
+    run ? ['Leave tournament', askLeave] : ['Roster', backToMenu],
   ];
   dialog('paused', `<small>${stages[stage].name} / ${modeNames[mode]}</small><h2>Paused</h2>`, actions);
 }
@@ -626,7 +663,7 @@ function press(a, i = 0) {
   } else if (phase === 'play' || phase === 'intro') {
     if (a === 'pause' || a === 'help') {
       pause();
-      if (a === 'help') help(true);
+      if (a === 'help') help(true, 0, cpu(i) ? primary() : i);
       return;
     }
     if (!cpu(i) && (phase === 'play' || opening < 0.19))
@@ -641,8 +678,19 @@ function press(a, i = 0) {
     if (a === 'right' || a === 'down') highlight(cursor + 1);
     if (a === 'confirm') return choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
-      if (phase === 'paused') resume();
-      else backToMenu();
+      if (phase === 'paused') {
+        const keyboard = devices.indexOf('keyboard');
+        return a === 'help' ? help(true, 0, keyboard >= 0 ? keyboard : primary()) : resume();
+      }
+      if (phase === 'leave') return choosing[0][1]();
+      if (run && (phase === 'ladder' || phase === 'result')) {
+        if (a === 'help') {
+          restoreGuidePanel = keepPanel();
+          return help(false, 0, 0);
+        }
+        return askLeave();
+      }
+      backToMenu();
     }
   }
 }
@@ -705,7 +753,8 @@ function banner(msg) {
   $('banner').textContent = msg;
 }
 function hud() {
-  if (held('modifier') !== enhanced || groundedLow() !== crouching) battleHints();
+  const seat = hintSeat();
+  if (held('modifier', seat) !== enhanced || groundedLow(seat) !== crouching) battleHints();
   $('clock').textContent = String(Math.ceil(match.remaining)).padStart(2, '0');
   match.players.forEach((p, i) => {
     const bar = $('bars').children[i];
@@ -829,7 +878,7 @@ function showTower() {
     <div class="ladder-list">${list}</div>`,
     [
       ['Fight ' + pets[enemy].name, start],
-      ['Leave tournament', backToMenu],
+      ['Leave tournament', askLeave],
     ],
   );
 }
@@ -866,7 +915,7 @@ function result() {
     if (!win)
       actions = [
         ['Retry floor', start],
-        ['Leave tournament', backToMenu],
+        ['Leave tournament', askLeave],
       ];
     else if (final) {
       victory = `${w.pet.name} <em>takes the tower!</em>`;
@@ -889,7 +938,7 @@ function result() {
             showTower();
           },
         ],
-        ['Leave tournament', backToMenu],
+        ['Leave tournament', askLeave],
       ];
     }
   } else if (watching()) {

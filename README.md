@@ -33,7 +33,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a fight, **New rival** changes your opponent and advances to the next arena. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After each win, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
-| **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** keeps your opponent, arena and progress. **Leave tournament** ends the run. |
+| **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** keeps your opponent, arena and progress. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
 
@@ -52,7 +52,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | Moves and controls | C | B | Circle |
 | Fight or confirm | Enter or Space | A | Cross |
 
-Pair your controller and press a button while the browser tab is focused. On a touch screen, tap a pet and use the on-screen controls in the arena. Landscape gives you more space.
+Pair your controller, focus the browser tab and press and release a button to connect. A button held while connecting won’t start a match. On a touch screen, the on-screen controls follow the player assigned to the keyboard. For a local match on one tablet, assign one player a controller and the other the keyboard. Landscape gives you more space.
 
 The **Voice** button beside the speaker controls occasional ringside calls for Winstony. Try **I** for Bird Watch, then listen to his answer. Kitty Cat’s spoken lines play even with ringside commentary off. The speaker button mutes all sound.
 
@@ -87,7 +87,7 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy to launch a rival into the air.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
-- **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. Use left and right to switch between moves, combos and controls.
+- **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos and controls.
 - **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs or losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart** starts the current fight over.
 
 ## Signature moves

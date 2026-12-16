@@ -58,8 +58,7 @@
   color: var(--dark);
   background: var(--gold);
 }
-.setup .cursor,
-.setup button:hover:enabled {
+.setup .cursor {
   outline: 2px solid var(--paper);
   outline-offset: -4px;
 }
@@ -131,8 +130,7 @@
   padding: 0.67em 2.76em;
   font-family: Impact;
 }
-.setup #apply.cursor,
-.setup #apply:hover {
+.setup #apply.cursor {
   outline-color: var(--dark);
 }
 #device-hint {
@@ -237,6 +235,11 @@
   }
   #hints span:nth-child(5) {
     display: none;
+  }
+}
+@media (max-width: 340px) {
+  #menu .logo {
+    font-size: 4.12vw;
   }
 }
 @media (max-width: 675px) {

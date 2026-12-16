@@ -108,14 +108,11 @@
   border-left: 0.45em solid currentColor;
   opacity: 0;
 }
-.choices button.active,
-.choices button:focus-visible,
-.choices button:hover {
+.choices button.active {
   background: var(--gold);
   color: var(--dark);
 }
-.choices button.active::after,
-.choices button:hover::after {
+.choices button.active::after {
   opacity: 1;
 }
 #overlay.loading {

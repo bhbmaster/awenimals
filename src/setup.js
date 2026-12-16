@@ -103,7 +103,7 @@ export function setup({
     refresh();
   }
   buttons.forEach((button, i) => {
-    button.onpointerenter = () => {
+    button.onpointermove = () => {
       if (!button.disabled) focus(i, false);
     };
     button.onclick = () => {

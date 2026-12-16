@@ -93,7 +93,8 @@ function readPad(pad, previous) {
   stick('right', x);
   stick('up', -y);
   stick('down', y);
-  const blocked = previous?.blocked ?? new Set();
+  // Browsers can first expose a pad while the player is pressing a button to connect it.
+  const blocked = previous?.blocked ?? new Set(buttons);
   for (const button of blocked) if (!buttons.has(button)) blocked.delete(button);
   return { id: pad.id, name: previous?.name ?? controllerName(pad.id), buttons, blocked };
 }
@@ -180,6 +181,13 @@ export class Inputs {
     return side === 1 ? 'cpu' : (this.#pads.keys().next().value ?? 'keyboard');
   }
 
+  // The on-screen controls can replace one keyboard seat, never a gamepad or shared keyboard.
+  touchSide() {
+    if (this.sharedKeyboard) return -1;
+    if (this.#source(0) === 'keyboard') return 0;
+    return this.#source(1) === 'keyboard' ? 1 : -1;
+  }
+
   device(side = 0) {
     const id = this.#source(side);
     if (id === 'cpu') return 'CPU';
@@ -222,7 +230,7 @@ export class Inputs {
       button.onpointerdown = (event) => {
         event.preventDefault();
         if (!this.#focused || this.menu || this.#touches.has(event.pointerId)) return;
-        const side = this.#source(0) !== 'cpu' ? 0 : this.#source(1) !== 'cpu' ? 1 : -1;
+        const side = this.touchSide();
         if (side === -1) return;
         button.setPointerCapture(event.pointerId);
         button.classList.add('pressed');

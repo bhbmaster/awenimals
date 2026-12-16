@@ -80,6 +80,57 @@ test('identical simultaneous strikes in a mirror match do not always favor P1', 
   }
 });
 
+test('a retreating rival at the edge of jab range can be hit from either seat', () => {
+  const w = id('winstony');
+  const damage = [];
+  for (const side of [0, 1]) {
+    const match = new Match(w, w, 1, undefined, { cpu: [false, false] });
+    match.players[0].x = -0.65;
+    match.players[1].x = 0.65;
+    match.cmd('light', side);
+    play(match, 0.4, side === 1 ? { axis: -1 } : {}, side === 0 ? { axis: 1 } : {});
+    damage.push(100 - match.players[1 - side].hp);
+  }
+  assert.ok(damage[0] > 0);
+  assert.equal(damage[0], damage[1]);
+});
+
+test('a bubble due on a jab tick leaves the fighter before interruption on either side', () => {
+  for (const side of [0, 1]) {
+    const fighters = [id('oatmeal'), id('micky')];
+    const match = new Match(fighters[side], fighters[1 - side], 1, undefined, { cpu: [false, false] });
+    match.players[0].x = -0.65;
+    match.players[1].x = 0.65;
+    match.cmd('special', side);
+    play(match, 5 * STEP);
+    match.cmd('light', 1 - side);
+    play(match, 0.25);
+    assert.ok(match.players.every((p) => p.hp < 100));
+  }
+});
+
+test('sudden cuddle repeats without extending tap or attack buffers', () => {
+  const ties = [];
+  const match = new Match(0, 1, 1, (event) => {
+    if (event === 'overtime') ties.push(match.time);
+  }, { cpu: [false, false], food: false });
+  match.time = 59.9;
+  match.cmd('right');
+  const [p, b] = match.players;
+  b.stun = 0.6;
+  match.cmd('light', 1);
+  play(match, 0.5);
+  match.cmd('right');
+  assert.equal(p.dash, 0);
+  assert.equal(b.queue.length, 0);
+  assert.ok(match.remaining > 7.5 && match.remaining < 7.7);
+  play(match, 8);
+  assert.equal(ties.length, 2);
+  assert.ok(ties[0] >= 60 && ties[1] >= ties[0] + 8);
+  assert.ok(match.remaining > 7.5 && match.remaining < 7.7);
+  assert.equal(match.winner, null);
+});
+
 test('every CPU can play a mirror bout to completion without player input', () => {
   let seed = 13579;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);

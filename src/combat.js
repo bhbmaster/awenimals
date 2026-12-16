@@ -78,15 +78,15 @@ const canCancel = (m, action) => {
 };
 const loaf = (p) => p.guard && p.pet.id === 'micky';
 const planted = (p) => loaf(p) || p.move?.name === 'fort';
-// Seconds until a direct hit can connect on this tick. Projectiles make
-// contact separately, after both players and their shots have moved.
-function contactTime(m, dt) {
+// Seconds until an attack can act on this tick. Shots due for release
+// launch at the start of the tick and check contact after both sides move.
+function attackTime(m, dt) {
   if (!m) return Infinity;
   const spec = props[m.name];
-  if (spec?.shot || m.n >= (spec?.hits ?? 1) || (spec?.requiresCounter && !m.boost)) return Infinity;
+  if (m.n >= (spec?.hits ?? 1) || (spec?.requiresCounter && !m.boost)) return Infinity;
   const due = m.start + m.n * (spec?.gap ?? 0);
   if (m.age + dt < due || m.age + dt >= due + (spec?.active ?? 0.112)) return Infinity;
-  return Math.max(0, due - m.age);
+  return spec?.shot ? 0 : Math.max(0, due - m.age);
 }
 function player(id, side) {
   return {
@@ -154,7 +154,8 @@ export class Match {
     this.level = level;
     this.emit = emit;
     this.time = 0;
-    this.remaining = 60;
+    this.deadline = 60;
+    this.remaining = this.deadline;
     this.winner = null;
     this.freeze = 0;
     this.shots = [];
@@ -633,7 +634,7 @@ export class Match {
       return;
     }
     this.time += dt;
-    this.remaining = Math.max(0, 60 - this.time);
+    this.remaining = Math.max(0, this.deadline - this.time);
     const [p, b] = this.players;
     const first = this.cpuSides[0] ? this.cpu(p, b, dt) : input;
     const second = this.cpuSides[1] ? this.cpu(b, p, dt) : input2;
@@ -641,11 +642,11 @@ export class Match {
     // on the last possible frame.
     this.prepare(p, b, first, dt);
     this.prepare(b, p, second, dt);
-    // Two attacks can enter their active windows on the same tick. Resolve
-    // the earlier one first, breaking exact ties without preferring a seat.
-    const t1 = contactTime(p.move, dt);
-    const t2 = contactTime(b.move, dt);
-    const reverse = t1 !== Infinity && (Math.abs(t1 - t2) < 1e-8 ? this.random() < 0.5 : t2 < t1);
+    // The attacking side checks reach before its rival moves. When both
+    // can connect, resolve the earlier one first and break ties fairly.
+    const t1 = attackTime(p.move, dt);
+    const t2 = attackTime(b.move, dt);
+    const reverse = t2 !== Infinity && (Math.abs(t1 - t2) < 1e-8 ? this.random() < 0.5 : t2 < t1);
     if (reverse) {
       this.updatePlayer(b, p, dt);
       this.updatePlayer(p, b, dt);
@@ -686,8 +687,9 @@ export class Match {
       if (p.hp === b.hp) {
         p.hp = b.hp = 1;
         p.purr = b.purr = 0;
-        this.time = 52;
+        // Taps and buffered actions use elapsed time, even across ties.
         this.remaining = 8;
+        this.deadline = this.time + this.remaining;
         this.emit('overtime', p);
       } else {
         this.winner = p.hp > b.hp ? 0 : 1;

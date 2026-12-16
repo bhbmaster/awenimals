@@ -288,6 +288,33 @@ function padAt(pads, index, id) {
   return pads[index];
 }
 
+test('a pad must release inputs held at connection or reconnection before acting', (t) => {
+  const { controls, events, pads } = rig(t);
+  const pad = padAt(pads, 0, 'Xbox');
+  pad.buttons[0].pressed = true;
+  pad.axes[0] = 0.96;
+  controls.poll();
+  controls.poll();
+  assert.deepEqual(events, []);
+  pad.buttons[0].pressed = false;
+  controls.poll();
+  pad.buttons[0].pressed = true;
+  controls.poll();
+  assert.deepEqual(events, ['confirm']);
+  pad.connected = false;
+  controls.poll();
+  pad.connected = true;
+  controls.poll();
+  assert.deepEqual(events, ['confirm']);
+  pad.buttons[0].pressed = false;
+  pad.axes[0] = 0;
+  controls.poll();
+  pad.buttons[0].pressed = true;
+  pad.axes[0] = 0.96;
+  controls.poll();
+  assert.deepEqual(events, ['confirm', 'confirm', 'right']);
+});
+
 test('settings, navigation and confirmation are available from keyboard and every pad slot', (t) => {
   const { controls, key, pads, events } = rig(t);
   key('keydown', 'KeyM');
@@ -460,6 +487,44 @@ test('CPU spectators can pause with Escape or any controller without sending fig
   controls.menu = true;
   controls.poll();
   assert.deepEqual(events, ['pause', 'pause']);
+});
+
+test('touch and the C guide follow the keyboard seat when paired with a controller', (t) => {
+  const { controls, key, pads } = rig(t);
+  const presses = [];
+  controls.press = (action, side) => presses.push([action, side]);
+  const button = {
+    dataset: { action: 'skill' },
+    setPointerCapture() {},
+    classList: { add() {}, remove() {} },
+  };
+  const pointer = { pointerId: 1, preventDefault() {} };
+  controls.attachTouch({ querySelectorAll: () => [button] });
+  controls.menu = false;
+  assert.equal(controls.touchSide(), 0);
+  padAt(pads, 0, 'DualSense');
+  padAt(pads, 1, 'Xbox');
+  controls.poll();
+  assert.equal(controls.touchSide(), -1);
+  for (const side of [1, 0]) {
+    const seats = ['pad0', 'pad0'];
+    seats[side] = 'keyboard';
+    assert.ok(controls.assign(...seats));
+    assert.equal(controls.touchSide(), side);
+    button.onpointerdown(pointer);
+    assert.equal(controls.held('skill', side), true);
+    assert.equal(controls.held('skill', 1 - side), false);
+    button.onpointerup(pointer);
+    key('keydown', 'KeyC');
+    key('keyup', 'KeyC');
+    assert.deepEqual(presses.splice(0), [['skill', side], ['help', side]]);
+  }
+  for (const seats of [['keyboard', 'keyboard'], ['cpu', 'cpu'], ['cpu', 'pad0'], ['pad0', 'pad1']]) {
+    assert.ok(controls.assign(...seats));
+    assert.equal(controls.touchSide(), -1);
+    button.onpointerdown(pointer);
+    assert.deepEqual(presses, []);
+  }
 });
 
 test('touch follows the human side, preserves multiple contacts and clears every pressed style on reset', (t) => {

@@ -95,13 +95,30 @@
   margin-inline-end: 1.48em;
   overflow: hidden;
 }
-#bars h2 i {
+#bars h2 > i {
   font:
     normal 0.7em/1.26 Mono,
     monospace;
   color: #090a0c;
   background: var(--c);
   padding: 0 0.32em;
+}
+#bars .round-wins {
+  display: flex;
+  flex: none;
+  gap: 0.36em;
+  padding: 0.16em;
+}
+#bars .round-wins i {
+  width: 0.47em;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: var(--stroke) solid #818690;
+  background: var(--metal);
+}
+#bars .round-wins .won {
+  border-color: var(--gold);
+  background: var(--gold);
 }
 #bars h2::after {
   content: '';
@@ -170,11 +187,31 @@
   transform: translateX(-50%);
   width: var(--timer);
   font:
-    normal 0.68em/1 Title,
+    normal 0.55em/1 Title,
     sans-serif;
   letter-spacing: 0.025em;
   border-inline: var(--stroke) solid var(--paper);
   font-variant-numeric: tabular-nums;
+  padding-top: 0.56em;
+}
+/* Keep the floor and round inside the timer, clear of the pause button. */
+#round:not(:empty) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  top: calc(var(--top) + 1px);
+  width: calc(var(--timer) - 2 * var(--stroke));
+  height: calc(var(--rail) * 0.33);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  text-align: center;
+  font: normal max(10px, 0.185em)/0.94 Tall, sans-serif;
+  white-space: normal;
+  text-wrap: balance;
+  letter-spacing: 0.025em;
+  pointer-events: none;
 }
 #pause {
   position: absolute;
@@ -251,11 +288,12 @@
   animation: hud-in 150ms ease-out;
 }
 #banner:not(:empty) {
-  top: 36%;
+  /* Keep the opening call below the faces and above the key legends. */
+  bottom: max(11vh, 60px);
   padding: 0.16em 0.38em;
   border-inline: 0.09em solid var(--a);
   border-inline-end-color: var(--b);
-  font-size: min(8vw, 13vh);
+  font-size: min(9vw, 9.7vh);
 }
 #call:not(:empty) {
   top: calc(var(--top) + var(--rail) + var(--stroke));
@@ -269,6 +307,42 @@
 }
 #hud.end > :not(#call) {
   display: none;
+}
+/* The break replaces the controls at the foot of the screen. */
+#round-result {
+  position: absolute;
+  bottom: max(6vh, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: stretch;
+  background: var(--dark);
+  border-top: max(2px, 0.07em) solid var(--gold);
+  font: normal min(5.3vw, 6vh, 82px)/1 Title, sans-serif;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hud-in 150ms ease-out;
+}
+#round-result > * {
+  display: grid;
+  place-items: center;
+  font-weight: normal;
+}
+#round-result small {
+  font: normal 0.44em/1 Mono, monospace;
+  color: var(--gold);
+  letter-spacing: 0.03em;
+  padding: 0 1em;
+}
+#round-result strong {
+  border-left: var(--stroke) solid var(--line);
+  padding: 0.33em 0.62em;
+}
+#round-result b {
+  padding: 0 0.56em;
+  background: var(--gold);
+  color: var(--dark);
 }
 @keyframes hud-in {
   from {
@@ -365,9 +439,10 @@
     grid-template-rows: 32% 28% 17% 23%;
   }
   #bars .avatar {
-    width: min(11vw, 53px);
+    width: min(11vw, 48px);
   }
   #bars .fighter {
+    position: relative;
     gap: 0.05em;
     padding-inline: 0.04em;
   }
@@ -375,8 +450,18 @@
     padding-inline: 0.04em;
   }
   #bars h2 {
-    font-size: min(4vw, 15px);
+    font-size: min(3.7vw, 15px);
+    letter-spacing: 0.01em;
     margin: 0;
+  }
+  #bars h2 > i {
+    position: absolute;
+    bottom: 2px;
+    inset-inline-start: 3px;
+    width: min(11vw, 48px);
+    padding: 0;
+    font-size: 9px;
+    text-align: center;
   }
   #bars h2::after {
     display: none;
@@ -390,17 +475,21 @@
     text-align: center;
   }
   #clock {
-    height: calc(var(--rail) * 0.57);
-    font-size: 31px;
-    padding-top: 0.1em;
+    height: calc(var(--rail) * 0.67);
+    font-size: 25px;
+    padding-top: 0.82em;
+  }
+  #round:not(:empty) {
+    height: 20px;
+    font-size: 10px;
   }
   #pause {
     left: 50%;
     translate: -50% 0;
-    top: calc(var(--top) + var(--rail) * 0.57);
+    top: calc(var(--top) + var(--rail) * 0.67);
     width: var(--timer);
     border-inline: var(--stroke) solid var(--paper);
-    height: calc(var(--rail) * 0.43);
+    height: calc(var(--rail) * 0.33);
   }
   #combos {
     top: calc(var(--top) + var(--rail) * 1.58);
@@ -413,11 +502,14 @@
   #hud:not(.controller) #buttons {
     display: none;
   }
-  #hud:not(.controller) #touch {
+  #hud:not(.controller) {
     --pad: clamp(40px, min(15.8vw, 13.2vh), 72px);
+    --touch-bottom: max(2.7vh, env(safe-area-inset-bottom));
+  }
+  #hud:not(.controller) #touch {
     position: absolute;
     display: flex;
-    bottom: max(2.7vh, env(safe-area-inset-bottom));
+    bottom: var(--touch-bottom);
     inset-inline: var(--inset);
     justify-content: space-between;
   }
@@ -461,9 +553,19 @@
     translate: 0 2px;
   }
 }
+@media (pointer: coarse) and (max-aspect-ratio: 3/2) {
+  /* Narrow screens have no center gap between the two button banks. */
+  #hud:not(.controller) #banner:not(:empty) {
+    bottom: calc(var(--touch-bottom) + 2.09 * var(--pad) + 2vh);
+  }
+}
+#hud.end #touch,
+#hud.between :is(#buttons, #touch, #combos, #banner, #call) {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   #hud *,
-  #hud :is(#banner, #call) {
+  #hud :is(#banner, #call, #round-result) {
     transition: none;
     animation: none;
   }

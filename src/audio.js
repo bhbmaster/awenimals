@@ -1,4 +1,5 @@
 // Recorded animal calls and a local Web Audio score. Unlock on a user gesture.
+import { songs, scoreStep } from './score.js';
 import { pets } from './pets.js';
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const commentaryKey = 'meme-versus.commentary';
@@ -21,7 +22,6 @@ const chords = [
 ];
 const progressions = {
   select: [0, 1, 2, 3, 0, 1, 4, 5],
-  fight: [0, 0, 1, 3, 0, 4, 1, 5],
   win: [2, 3, 1, 2],
 };
 const tune = [
@@ -40,6 +40,11 @@ export class Soundtrack {
     this.voices = voices;
     this.buffers = new Map();
     this.mode = 'select';
+    this.arenaSong = 0;
+    this.choice = 'auto';
+    this.fightTick = 0;
+    this.decider = false;
+    this.preview = false;
     this.muted = false;
     this.last = {};
     this.commentary = true;
@@ -79,6 +84,12 @@ export class Soundtrack {
       const wave = (partials) =>
         c.createPeriodicWave(new Float32Array(partials.length + 1), Float32Array.from([0, ...partials]));
       this.waves = {
+        chip: wave([1, 0.38, 0.49, 0.09, 0.19, 0.04, 0.12, 0.07]),
+        mallet: wave([1, 0.35, 0.025, 0.017, 0.21, 0, 0.05, 0.08]),
+        funk: wave([1, 0.62, 0.23, 0.43, 0.092, 0.17, 0.08]),
+        glass: wave([1, 0.15, 0.04, 0.34, 0.01, 0.03, 0.12]),
+        pulse: wave([1, 0, 0.31, 0, 0.16, 0, 0.09, 0, 0.052]),
+        neon: wave([1, 0.51, 0.33, 0.19, 0.14, 0.1, 0.09, 0.055, 0.043]),
         bass: wave([1, 0.44, 0.23, 0.14, 0.05]),
         keys: wave([1, 0.24, 0.04, 0.15, 0.025, 0.01, 0.018]),
         honk: wave([1, 0.73, 0.46, 0.59, 0.17, 0.055, 0.028]),
@@ -99,9 +110,38 @@ export class Soundtrack {
     this._score();
   }
 
+  get track() {
+    return songs[typeof this.choice === 'number' ? this.choice : this.arenaSong];
+  }
+
+  get musicLabel() {
+    if (this.choice === 'off') return 'Music / Off';
+    const label = this.choice === 'auto' ? 'Auto' : String(this.choice + 1).padStart(2, '0');
+    return 'Music ' + label + ' / ' + this.track.name;
+  }
+
+  startBattle(stage) {
+    this.arenaSong = stage % songs.length;
+    this.fightTick = 0;
+    this.decider = false;
+    this.setMode('fight');
+  }
+
+  // Auto uses the arena theme. Cycle through the others before the original,
+  // then through music-off and back to auto. Sound effects remain independent.
+  nextMusic() {
+    if (this.choice === 'off') this.choice = 'auto';
+    else if (this.choice === this.arenaSong) this.choice = 'off';
+    else this.choice = (songs.indexOf(this.track) + 1) % songs.length;
+    this.preview = this.mode === 'pause';
+    this.fightTick = 0;
+    if (this.ctx) this._score();
+  }
+
   setMode(mode) {
     if (this.mode === mode) return;
     this._hush();
+    this.preview = false;
     this.mode = mode;
     if (this.ctx) this._score();
   }
@@ -167,20 +207,23 @@ export class Soundtrack {
       this.music.gain.setTargetAtTime(0, c.currentTime, 0.045);
       this.music = null;
     }
-    if (this.muted || !progressions[this.mode]) return;
+    const arena = this.mode === 'fight' || this.preview;
+    if (this.muted || this.choice === 'off' || (!arena && !progressions[this.mode])) return;
     this.music = c.createGain();
-    this.music.gain.value = this.mode === 'fight' ? 0.25 : 0.29;
+    this.music.gain.value = arena ? (this.preview ? 0.31 : 0.39) : 0.33;
     this.music.connect(this.master);
-    const step = 15 / { select: 100, fight: 134, win: 108 }[this.mode];
-    let tick = 0,
+    const step = 15 / (arena ? this.track.bpm : this.mode === 'win' ? 108 : 112);
+    const swing = arena ? this.track.swing : 0.055;
+    let tick = arena ? this.fightTick : 0,
       at = c.currentTime + (this.mode === 'win' ? 0.92 : 0.03);
     const schedule = () => {
       if (globalThis.document?.hidden) return;
       const now = c.currentTime;
       if (at < now) at = now + 0.01;
       while (at < now + 0.16) {
-        this._beat(tick, at + (tick % 2 ? step * 0.055 : 0), step);
+        this._beat(tick, at + (tick % 2 ? step * swing : 0), step);
         tick++;
+        if (arena) this.fightTick = tick;
         at += step;
       }
     };
@@ -227,8 +270,8 @@ export class Soundtrack {
   }
 
   _beat(tick, t, s) {
-    const mode = this.mode,
-      fight = mode === 'fight';
+    const mode = this.mode;
+    if (mode === 'fight' || this.preview) return scoreStep(this, this.track, tick, t, s, this.decider);
     const bar = (tick >> 4) % progressions[mode].length,
       beat = tick % 16;
     const chord = chords[progressions[mode][bar]];
@@ -238,32 +281,25 @@ export class Soundtrack {
         n('keys', hz(chord[i]) * (i % 2 ? 0.998 : 1.002), s * 20, 0.052, s * 2, i % 2 ? 0.47 : -0.47);
       if (bar % 4 === 0) n('noise', [8500, 3200], 0.9, 0.05, 0.03, -0.35);
     }
-    if ((fight ? [0, 3, 6, 8, 10, 14] : [0, 6, 10]).includes(beat)) {
+    if ([0, 6, 10].includes(beat)) {
       const root = chord[0] + (beat === 6 || beat === 14 ? 12 : 0);
-      n('bass', hz(root), s * (fight ? 2.8 : 5.5), 0.19, 0.015);
+      n('bass', hz(root), s * 5.5, 0.19, 0.015);
     }
-    if ((fight ? [0, 6, 8, 11] : [0, 8]).includes(beat)) {
+    if ([0, 8].includes(beat)) {
       n('sine', [151, 57, 48, 39, 32], 0.27, 0.41, 0.002);
       n('noise', [2700, 680], 0.052, 0.1);
     }
-    if (beat === 4 || beat === 12 || (fight && bar % 4 === 3 && beat === 15)) {
+    if (beat === 4 || beat === 12) {
       n('noise', [2900, 1250], 0.2, 0.17);
       n('triangle', [212, 138], 0.14, 0.1);
     }
-    if (beat % 4 === 2 || (fight && beat % 2 === 0) || beat === 15)
+    if (beat % 4 === 2 || beat === 15)
       n('noise', [9300, 6400], beat === 14 ? 0.14 : 0.062, beat % 4 === 2 ? 0.081 : 0.042, 0.002, 0.34);
-    if (fight) {
-      if (beat % 2 === 0) {
-        const index = [1, 2, 3, 4, 3, 2, 4, 2][beat / 2];
-        n('keys', hz(chord[index] + (bar % 4 === 3 ? 12 : 0)), s * 2.7, 0.07, 0.008, beat % 4 ? 0.3 : -0.3);
-      }
-    } else {
-      const i = [0, 3, 7, 10].indexOf(beat);
-      if (i < 0 || (bar % 2 && i === 1)) return;
-      const note = mode === 'win' ? chord[[2, 1, 3, 4][i]] + 12 : tune[bar][i];
-      n('keys', hz(note), s * 6.2, 0.087, 0.011, -0.19);
-      this._note(this.music, t + 3 * s, 'sine', hz(note), s * 5, 0.036, 0.008, 0.42);
-    }
+    const i = [0, 3, 7, 10].indexOf(beat);
+    if (i < 0 || (bar % 2 && i === 1)) return;
+    const note = mode === 'win' ? chord[[2, 1, 3, 4][i]] + 12 : tune[bar][i];
+    n('keys', hz(note), s * 6.2, 0.087, 0.011, -0.19);
+    this._note(this.music, t + 3 * s, 'sine', hz(note), s * 5, 0.036, 0.008, 0.42);
   }
 
   // The offline packer stores little-endian 24 kHz mono PCM. Decode each
@@ -299,7 +335,8 @@ export class Soundtrack {
 
   _call(t, variant) {
     const name = pets[variant]?.id;
-    if (!this._voice(t, name)) this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
+    if (!this._voice(t, name))
+      this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
   play(id, variant = 0) {
@@ -356,7 +393,13 @@ export class Soundtrack {
         const heavy = id === 'heavy',
           rate = 0.94 + Math.random() * 0.12;
         n(0, 'noise', [3980, 657], heavy ? 0.19 : 0.108, heavy ? 0.24 : 0.19, 0.002);
-        n(0, 'bass', [rate * (heavy ? 182 : 234), 78, 49, 36], heavy ? 0.35 : 0.208, heavy ? 0.4 : 0.296);
+        n(
+          0,
+          'bass',
+          [rate * (heavy ? 182 : 234), 78, 49, 36],
+          heavy ? 0.35 : 0.208,
+          heavy ? 0.4 : 0.296,
+        );
         n(0.012, 'sine', [506 * rate, 102], 0.078, 0.128);
         if (heavy) n(0.046, 'noise', [968, 226], 0.334, 0.28);
         break;
@@ -433,7 +476,9 @@ export class Soundtrack {
       case 'spring':
       case 'blitz':
       case 'rebound': {
-        const [count, gap] = { skip: [1, 0], spring: [2, 0.22], blitz: [3, 0.133], rebound: [5, 0.116] }[id];
+        const [count, gap] = { skip: [1, 0], spring: [2, 0.22], blitz: [3, 0.133], rebound: [5, 0.116] }[
+          id
+        ];
         for (let i = 0; i < count; i++) {
           const delay = i * gap,
             pan = i % 2 ? 0.18 : -0.18;
@@ -627,13 +672,19 @@ export class Soundtrack {
       case 'shuffle':
       case 'dance':
       case 'disco': {
-        // Original syncopated accents at the fight score's 134 BPM.
-        const beat = 15 / 134;
+        // Keep the percussion in tempo with the current arena.
+        const beat = 15 / this.track.bpm;
         const big = id === 'disco' || id === 'dance';
         if (big) this._voice(t, 'kitty-' + id, 1, 0.52);
         else this._voice(t, 'kitty', id === 'shuffle' ? 1.04 : 0.94, 0.285, 0.295);
-        if (id === 'disco') this._voice(t + beat * 4, 'kitty', 0.97, 0.29, 0.39);
-        const steps = { groove: [0, 2], shuffle: [0, 1, 3], dance: [0, 3, 5, 6], disco: [0, 2, 3, 5, 7] };
+        // Voice timing follows the mouth animation even on the fastest track.
+        if (id === 'disco') this._voice(t + 0.448, 'kitty', 0.97, 0.29, 0.39);
+        const steps = {
+          groove: [0, 2],
+          shuffle: [0, 1, 3],
+          dance: [0, 3, 5, 6],
+          disco: [0, 2, 3, 5, 7],
+        };
         for (const i of steps[id]) {
           const at = i * beat;
           n(at, 'bass', hz([38, 50, 45, 53, 38, 45, 36, 50][i]), 0.154, 0.112, 0.006);
@@ -662,6 +713,10 @@ export class Soundtrack {
         break;
       case 'combo':
         chime([74, 77, 81], 0.057, 0.072);
+        break;
+      case 'roundWin':
+        n(0, 'bass', [138, 72, 42], 0.35, 0.19);
+        chime([69, 76, 81], 0.083, 0.094);
         break;
       case 'finish':
         n(0, 'bass', [186, 86, 43, 29], 0.89, 0.325);

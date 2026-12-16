@@ -10,6 +10,25 @@ export const kinds = Object.keys(modeNames);
 export const modeFor = ([a, b]) =>
   a === 'cpu' && b === 'cpu' ? 'watch' : a !== 'cpu' && b !== 'cpu' ? 'local' : 'solo';
 
+// Each battle keeps its own score, regardless of who controls the two seats.
+export class Battle {
+  wins = [0, 0];
+  winner = null;
+
+  get round() {
+    // On the results screen, stay on the deciding round.
+    return this.wins[0] + this.wins[1] + (this.winner === null ? 1 : 0);
+  }
+
+  record(side) {
+    if (this.winner !== null) return this.winner;
+    if (side !== 0 && side !== 1) throw new RangeError('Expected side 0 or 1');
+    this.wins[side]++;
+    if (this.wins[side] === 2) this.winner = side;
+    return this.winner;
+  }
+}
+
 export function presets(kind, devices, options) {
   if (kind === 'watch') return ['cpu', 'cpu'];
   const pads = options.map((o) => o.id).filter((id) => id.startsWith('pad'));

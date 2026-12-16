@@ -203,6 +203,7 @@ export class Inputs {
 
   #key(code) {
     if (this.menu) return [0, menuKeys[code]];
+    if (code === 'KeyN') return [0, 'music'];
     const side = this.#assignment?.indexOf('keyboard') ?? 0;
     if (code === 'Escape' || code === 'KeyC')
       return [Math.max(0, side), code === 'Escape' ? 'pause' : 'help'];

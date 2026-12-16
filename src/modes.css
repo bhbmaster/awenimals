@@ -193,17 +193,6 @@
 .ladder .panel .choices button::before {
   display: none;
 }
-#round:not(:empty) {
-  position: absolute;
-  top: calc(var(--top) + 1px);
-  left: 50%;
-  transform: translateX(-50%);
-  font: normal clamp(8px, 0.145em, 18px)/1 Mono;
-  white-space: nowrap;
-  color: var(--gold);
-  background: var(--dark);
-  padding: 0.16em 0.4em;
-}
 #bars .boost .power {
   color: var(--gold);
 }

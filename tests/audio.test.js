@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pets } from '../src/pets.js';
+import { songs } from '../src/score.js';
+import { stages } from '../src/arenas.js';
 import { Soundtrack } from '../src/audio.js';
 
 const dir = new URL('../audio/', import.meta.url);
@@ -250,5 +252,62 @@ test('speaker switch persists separately, works without storage and leaves pet c
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before);
     else delete globalThis.localStorage;
+  }
+});
+
+test('all arena scores have distinct melodies, playable frequencies, and a deciding-round layer', () => {
+  assert.equal(songs.length, stages.length);
+  assert.equal(new Set(songs.map((s) => JSON.stringify(s.hook))).size, songs.length);
+  assert.equal(new Set(songs.map((s) => s.name)).size, songs.length);
+  for (const [stage, song] of songs.entries()) {
+    const s = new Soundtrack({});
+    s.startBattle(stage);
+    assert.equal(s.track, song);
+    assert.equal(song.bass.length, 16);
+    const count = (decider) => {
+      let n = 0;
+      s.decider = decider;
+      s._note = (_, t, wave, f, length, gain, attack, pan) => {
+        n++;
+        for (const hz of [f].flat()) assert.ok(hz > 0 && hz < 22050, song.name + ' / ' + wave);
+        assert.ok([t, length, gain, attack, pan].every(Number.isFinite));
+        assert.ok(length > attack && attack > 0 && gain > 0 && gain < 1);
+      };
+      for (let i = 0; i < 512; i++) s._beat(i, (i * 15) / song.bpm, 15 / song.bpm);
+      return n;
+    };
+    assert.ok(count(true) > count(false));
+    const { s: lines, starts } = samplePlayer();
+    lines.startBattle(stage);
+    lines.play('disco', 10);
+    assert.ok(starts[0].end < starts[1].t + 0.02);
+  }
+});
+
+test('music selector reaches every song, music-off and auto without muting pet calls', () => {
+  for (let arena = 0; arena < songs.length; arena++) {
+    const { s, starts } = samplePlayer();
+    s.startBattle(arena);
+    const cycle = new Set();
+    for (let k = 0; k < songs.length; k++) {
+      s.nextMusic();
+      cycle.add(s.track.name);
+    }
+    assert.equal(cycle.size, songs.length);
+    s.nextMusic();
+    assert.equal(s.choice, 'off');
+    s.play('woof', 9);
+    assert.equal(starts[0].name, 'enzo');
+    s.nextMusic();
+    assert.equal(s.choice, 'auto');
+    assert.equal(s.track, songs[arena]);
+    s.setMode('pause');
+    s.nextMusic();
+    assert.equal(s.preview, true);
+    const manual = s.track;
+    s.setMode('fight');
+    assert.equal(s.preview, false);
+    s.startBattle((arena + 2) % songs.length);
+    assert.equal(s.track, manual);
   }
 });

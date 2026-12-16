@@ -20,7 +20,9 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/meme-versus/?pet=enz
 
 Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash. CPU opponents have individual habits and can try their signature combos.
 
-Win by emptying your rival’s health bar or having more health after 60 seconds. A tie sends both pets into an eight-second tiebreaker with one health each.
+**Win two rounds to take the battle.** Every round starts with **150 HP**, a full move meter and **90 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets one health and eight more seconds. The tiebreaker repeats until one pet leads.
+
+The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. All four modes use this format.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **12 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
@@ -30,10 +32,10 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 | Mode | How to play |
 | --- | --- |
-| **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a fight, **New rival** changes your opponent and advances to the next arena. |
+| **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **New rival** changes your opponent and advances to the next arena. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
-| **CPU vs CPU** | Pick both pets and select **Watch**. After each win, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
-| **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** keeps your opponent, arena and progress. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
+| **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
+| **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
 
@@ -88,7 +90,22 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy to launch a rival into the air.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
 - **Check your moves.** Press **C** or pause and choose **Controls**. Local versus has separate **P1 controls** and **P2 controls**. With one keyboard and one controller, **C** shows the keyboard player’s fighter. From the tournament bracket or a floor result, **C** opens the guide and **Esc** takes you back to that panel. Use left and right to switch between moves, combos and controls.
-- **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs or losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart** starts the current fight over.
+- **Take a break.** Press **Esc** or tap **Ⅱ** to pause. Switching tabs or losing an assigned controller also pauses the fight. Use **Controllers** to change devices, then **Resume**. **Restart battle** resets both scores and returns you to round one.
+
+## Arcade soundtrack
+
+Press **N** during a round to change the track. On a controller or touch screen, open **Pause** and select **Music** to cycle through the songs and hear a preview. **Off** silences the score while keeping the pets and impact sounds. **Auto** follows the arena. Your choice lasts for the session.
+
+| Arena | Theme | BPM | Listen for |
+| --- | --- | ---: | --- |
+| Neon Heights | Night Sprint | 156 | A quick chip melody over broken kick patterns |
+| Sakura Steps | Petal Pop | 140 | Bright mallets and a bouncing offbeat bass |
+| Couch Kingdom | Sofa Bounce | 118 | Swung sixteenths and short funk phrases |
+| Moonlit Cove | Riptide | 166 | Glassy sustained notes over a fast breakbeat |
+| Spring | Lionheart | 144 | A pulsing lead and an octave bass line for Micky |
+| Treasure Island | Bay Lights | 126 | Wide synth chords and a long rising hook |
+
+The score runs continuously between rounds. A deciding third round brings in extra percussion and an octave harmony. The browser synthesizes the tracks locally from [the original score](src/score.js), so the offline game includes everything.
 
 ## Signature moves
 

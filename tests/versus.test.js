@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, moveData } from '../src/combat.js';
+import { Match, STEP, MAX_HP, ROUND_SECONDS, moveData } from '../src/combat.js';
 import { pets } from '../src/pets.js';
 
 const id = (key) => pets.findIndex((pet) => pet.id === key);
@@ -58,12 +58,12 @@ test('a second human can parry on the last frame and record their own best combo
   match.cmd('light');
   play(match, Math.floor(moveData.jab[0] / STEP) * STEP);
   match.step({}, STEP, { guard: true });
-  assert.ok(b.parry > 0 && p.stun > 0 && b.hp === 100);
+  assert.ok(b.parry > 0 && p.stun > 0 && b.hp === MAX_HP);
   for (const action of ['light', 'light', 'heavy']) match.cmd(action, 1);
   play(match, 0.8, {}, { axis: -1 });
   assert.deepEqual(match.bestBySide, [0, 3]);
   assert.equal(match.best, 0);
-  assert.ok(p.hp < 100);
+  assert.ok(p.hp < MAX_HP);
 });
 
 test('identical simultaneous strikes in a mirror match do not always favor P1', () => {
@@ -89,7 +89,7 @@ test('a retreating rival at the edge of jab range can be hit from either seat', 
     match.players[1].x = 0.65;
     match.cmd('light', side);
     play(match, 0.4, side === 1 ? { axis: -1 } : {}, side === 0 ? { axis: 1 } : {});
-    damage.push(100 - match.players[1 - side].hp);
+    damage.push(MAX_HP - match.players[1 - side].hp);
   }
   assert.ok(damage[0] > 0);
   assert.equal(damage[0], damage[1]);
@@ -105,7 +105,7 @@ test('a bubble due on a jab tick leaves the fighter before interruption on eithe
     play(match, 5 * STEP);
     match.cmd('light', 1 - side);
     play(match, 0.25);
-    assert.ok(match.players.every((p) => p.hp < 100));
+    assert.ok(match.players.every((p) => p.hp < MAX_HP));
   }
 });
 
@@ -114,7 +114,7 @@ test('sudden cuddle repeats without extending tap or attack buffers', () => {
   const match = new Match(0, 1, 1, (event) => {
     if (event === 'overtime') ties.push(match.time);
   }, { cpu: [false, false], food: false });
-  match.time = 59.9;
+  match.time = ROUND_SECONDS - 0.1;
   match.cmd('right');
   const [p, b] = match.players;
   b.stun = 0.6;
@@ -126,7 +126,7 @@ test('sudden cuddle repeats without extending tap or attack buffers', () => {
   assert.ok(match.remaining > 7.5 && match.remaining < 7.7);
   play(match, 8);
   assert.equal(ties.length, 2);
-  assert.ok(ties[0] >= 60 && ties[1] >= ties[0] + 8);
+  assert.ok(ties[0] >= ROUND_SECONDS && ties[1] >= ties[0] + 8);
   assert.ok(match.remaining > 7.5 && match.remaining < 7.7);
   assert.equal(match.winner, null);
 });

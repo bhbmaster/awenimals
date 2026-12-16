@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, EDGE, MAX_GAP, specials, moveData, moveCost } from '../src/combat.js';
+import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, MAX_GAP, specials, moveData, moveCost } from '../src/combat.js';
 import { moves } from '../src/moves.js';
 import { pets } from '../src/pets.js';
 
@@ -39,10 +39,10 @@ for (const pet of pets) {
     assert.equal(hits.length, ['blitz', 'pop', 'dance'].includes(pet.kind) ? 3 : 1);
     assert.ok(hits.every((e) => e.side === 1 && e.damage > 0 && e.move === pet.kind));
     assert.equal(
-      100 - b.hp,
+      MAX_HP - b.hp,
       hits.reduce((total, e) => total + e.damage, 0),
     );
-    assert.equal(a.hp, 100);
+    assert.equal(a.hp, MAX_HP);
     assert.ok(a.meter < 10);
     assert.equal(a.move, null);
     match.cmd('special', 0, pet.kind === 'nova');
@@ -77,7 +77,7 @@ test('a timely guard refills Winstony and allows the powered special', () => {
   match.cmd('light', 1);
   tick(0.22, { guard: true });
   assert.equal(seen('parry').length, 1);
-  assert.equal(a.hp, 100);
+  assert.equal(a.hp, MAX_HP);
   assert.equal(a.meter, 100);
   assert.ok(b.stun > 0);
   match.cmd('special', 0, true);
@@ -91,7 +91,7 @@ test('holding guard blocks ordinary blows and chip damage cannot end a round', (
   tick(0.3);
   match.cmd('light');
   tick(0.6);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   b.hp = 1;
   match.cmd('special', 0, true);
   tick(0.6);
@@ -114,7 +114,7 @@ test('buffered strikes chain on contact and a heavy third strike launches', () =
       ['jab', 'cross', finisher],
     );
     assert.equal(match.best, 3);
-    assert.equal(a.damage, 100 - b.hp);
+    assert.equal(a.damage, MAX_HP - b.hp);
     assert.ok(a.meter > 10);
     if (last === 'heavy') assert.ok(b.y > 0);
     tick(1.5);
@@ -128,7 +128,7 @@ test('a missed jab cannot cancel directly into a cross', () => {
   match.cmd('light');
   match.cmd('light');
   tick(1);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   assert.equal(match.best, 0);
   assert.ok(seen('swipe').every((e) => e.move === 'jab'));
 });
@@ -142,7 +142,7 @@ test('Grumpy Cat catches a jab and delivers a stronger counter', () => {
   match.cmd('light', 1);
   tick(0.8);
   assert.equal(seen('parry').length, 1);
-  assert.equal(a.hp, 100);
+  assert.equal(a.hp, MAX_HP);
   assert.ok(b.hp < normal.b.hp && a.meter > normal.a.meter);
 });
 
@@ -156,7 +156,7 @@ test('Moo Deng takes reduced damage while rushing through a jab', () => {
     ['jab', 'rush'],
   );
   const fullDamage = Math.round(moveData.jab[3] * b.pet.power);
-  assert.ok(a.hp < 100 && a.hp > 100 - fullDamage);
+  assert.ok(a.hp < MAX_HP && a.hp > MAX_HP - fullDamage);
   assert.ok(b.y > 0);
 });
 
@@ -165,7 +165,7 @@ test('Pop Cat launches three projectiles that travel independently of the fighte
   match.cmd('special');
   tick(0.43);
   assert.equal(match.shots.length, 3);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   tick(1.1);
   assert.equal(match.shots.length, 0);
   assert.equal(seen('hit').length, 3);
@@ -188,7 +188,7 @@ test('Micky’s High Note catches a late approach once and restores eight HP ove
   a.hp = 71;
   match.cmd('special');
   tick(0.25);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   other.axis = -1;
   tick(0.2);
   assert.equal(seen('hit').length, 1);
@@ -219,10 +219,10 @@ test('Micky gets no healing from a blocked or missed meow', () => {
 
 test('Micky’s recovery works on either side and stops at the health cap', () => {
   const { match, b, tick, seen } = duel('kabosu', 'micky');
-  b.hp = 98;
+  b.hp = MAX_HP - 2;
   match.cmd('special', 1);
   tick(3);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   assert.deepEqual(
     seen('heal').map((e) => e.side),
     [1, 1],
@@ -238,13 +238,13 @@ test('Micky’s loaf absorbs chip damage and stays put against a charging dog', 
   match.cmd('special', 1);
   tick(1, guard);
   assert.equal(seen('block').length, 3);
-  assert.equal(a.hp, 100);
+  assert.equal(a.hp, MAX_HP);
   assert.equal(a.x, anchor);
   assert.equal(a.vx, 0);
   assert.ok(b.x - a.x >= 1);
   match.cmd('heavy', 1);
   tick(0.5);
-  assert.ok(a.hp < 100 && a.x < anchor);
+  assert.ok(a.hp < MAX_HP && a.x < anchor);
 });
 
 test('Micky can also anchor the right side of the arena', () => {
@@ -255,7 +255,7 @@ test('Micky can also anchor the right side of the arena', () => {
   match.cmd('heavy');
   tick(1, { axis: 1 });
   assert.equal(b.x, anchor);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   tick(2, { axis: -1 });
   assert.equal(b.x, anchor);
 });
@@ -287,11 +287,23 @@ test('a double-tap dashes and both fighters stay inside the arena', () => {
   assert.ok(b.x - a.x > 7.7 && b.x - a.x <= MAX_GAP + 1e-6);
 });
 
+test('each round starts at 150 HP and 90 seconds with the usual 100 meter', () => {
+  for (const [i] of pets.entries()) {
+    const match = new Match(i, i, 1);
+    assert.equal(match.remaining, 90);
+    for (const p of match.players) {
+      assert.equal(p.hp, 150);
+      assert.equal(p.maxHp, p.hp);
+      assert.equal(p.meter, 100);
+    }
+  }
+});
+
 test('a timer tie enters sudden cuddle and the next hit ends the match once', () => {
   const { match, a, b, tick, seen } = duel();
-  match.time = 60 - STEP;
+  match.time = ROUND_SECONDS - STEP;
   a.purr = 3;
-  a.healAt = 60.2;
+  a.healAt = ROUND_SECONDS + 0.2;
   tick(STEP);
   assert.equal(seen('overtime').length, 1);
   assert.equal(match.winner, null);
@@ -314,8 +326,10 @@ test('a timer tie enters sudden cuddle and the next hit ends the match once', ()
 
 test('when the timer runs out the fighter with more health wins', () => {
   const { match, a, tick } = duel();
-  a.hp = 94;
-  tick(60.1);
+  a.hp = MAX_HP - 6;
+  tick(ROUND_SECONDS - STEP);
+  assert.equal(match.winner, null);
+  tick(STEP);
   assert.equal(match.winner, 1);
   assert.equal(match.remaining, 0);
 });
@@ -346,10 +360,10 @@ for (const [id, pet] of pets.entries()) {
       assert.equal(seen('hit').length, hits);
       assert.ok(seen('hit').every((e) => e.move === name && e.damage > 0));
       assert.equal(
-        100 - b.hp,
+        MAX_HP - b.hp,
         seen('hit').reduce((sum, hit) => sum + hit.damage, 0),
       );
-      assert.equal(a.hp, 100);
+      assert.equal(a.hp, MAX_HP);
       if (cost) {
         assert.ok(a.meter < 8);
         match.cmd(action, 0, modifier);
@@ -413,7 +427,7 @@ test('High Five passes over a crouch but Woof reaches a ducking pet', () => {
   tick(0.2);
   match.cmd('skill');
   tick(0.5);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   match.cmd('special');
   tick(0.42);
   assert.deepEqual(seen('hit').map((e) => e.move), ['woof']);
@@ -453,14 +467,14 @@ test('Observe requires an incoming strike and rewards the counter with a full me
     match.cmd('skill', 0, false, true);
     if (incoming) match.cmd('light', 1);
     tick(1);
-    assert.equal(a.hp, 100);
+    assert.equal(a.hp, MAX_HP);
     assert.equal(seen('parry').length, Number(incoming));
     assert.equal(seen('hit').length, Number(incoming));
     if (incoming) {
       assert.equal(a.meter, 100);
       assert.equal(seen('hit')[0].move, 'observe');
     } else {
-      assert.equal(b.hp, 100);
+      assert.equal(b.hp, MAX_HP);
       assert.ok(a.meter < 5);
     }
   }
@@ -516,7 +530,7 @@ test('Loaf Ram plows through a jab and Pillow Fort anchors and powers up', () =>
     } else assert.ok(a.x > start);
     tick(0.65);
     assert.equal(seen('hit').at(-1).move, key === 'special' ? 'fort' : 'ram');
-    return { incoming: 100 - a.hp, outgoing: 100 - b.hp };
+    return { incoming: MAX_HP - a.hp, outgoing: MAX_HP - b.hp };
   }
   const ram = brace('skill', true);
   const fort = brace('special', true);
@@ -532,7 +546,7 @@ test('a held modifier alone cannot guard, duck or spend meter', () => {
   assert.equal(a.meter, 100);
   match.cmd('light', 1);
   tick(0.27, { modifier: true });
-  assert.ok(a.hp < 100);
+  assert.ok(a.hp < MAX_HP);
   assert.equal(seen('block').length + seen('parry').length, 0);
 });
 
@@ -543,7 +557,7 @@ test('a timed duck evades a mid, earns 12 meter and cannot be spammed', () => {
   tick(0.14);
   tick(0.1, { down: true });
   assert.equal(seen('evade').length, 1);
-  assert.equal(a.hp, 100);
+  assert.equal(a.hp, MAX_HP);
   assert.ok(a.meter >= 12 && a.meter < 14);
   assert.ok(a.duck && !a.guard);
   tick(0.04);
@@ -565,7 +579,7 @@ test('ducking slips high jabs but leaves a rival open to mids, lows and launcher
     assert.ok(b.duck && !b.guard);
     match.cmd(button, 0, false, low);
     tick(0.45);
-    assert.equal(b.hp < 100, landed);
+    assert.equal(b.hp < MAX_HP, landed);
     assert.equal(seen('block').length + seen('parry').length, 0);
     if (low) assert.equal(seen('hit')[0].move, button === 'light' ? 'sweep' : 'upper');
   }
@@ -575,7 +589,7 @@ test('a low sweep still catches a perfectly timed duck', () => {
   const { match, a, tick, seen } = duel();
   match.cmd('light', 1, false, true);
   tick(0.2, { down: true });
-  assert.ok(a.hp < 100);
+  assert.ok(a.hp < MAX_HP);
   assert.equal(seen('evade').length, 0);
 });
 
@@ -586,7 +600,7 @@ test('Pop Cat can mix duckable high bubbles with a bouncing low projectile', () 
     match.cmd(low ? 'skill' : 'special', 0, low);
     tick(1.7);
     assert.equal(seen('pop').length, low ? 1 : 3);
-    assert.equal(b.hp < 100, low);
+    assert.equal(b.hp < MAX_HP, low);
     assert.equal(match.shots.length, 0);
   }
 });

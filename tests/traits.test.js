@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, moveData } from '../src/combat.js';
+import { Match, STEP, MAX_HP, moveData } from '../src/combat.js';
 import { pets } from '../src/pets.js';
 import { trait } from '../src/traits.js';
 
@@ -81,7 +81,7 @@ test('Bender extends an opening Head Tilt without looping the bonus or breaking 
   trait('hit', p, b, { name: 'tilt', continuing: false });
   assert.equal(b.stun, 0.61);
   assert.equal(b.vx, 0);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
 });
 
 test('Kabosu can fetch in either direction, once within the evade window', () => {
@@ -142,7 +142,7 @@ test('Moo Deng makes space on a clean jump landing, without damage or stun', () 
   trait('jump', p, b);
   trait('land', p, b);
   assert.ok(b.vx > 0);
-  assert.equal(b.hp, 100);
+  assert.equal(b.hp, MAX_HP);
   assert.equal(b.stun, 0);
 });
 
@@ -169,7 +169,7 @@ test('Kitty earns On Beat on the third hit, then spends it or loses it after a s
     assert.equal(p.traitTime, 0);
     match.cmd('skill');
     advance(0.46);
-    assert.ok(b.hp < 100 && p.combo === 3);
+    assert.ok(b.hp < MAX_HP && p.combo === 3);
     assert.equal(p.traitLabel, 'On Beat');
     advance(wait);
     match.cmd('heavy');
@@ -221,7 +221,7 @@ test('guard, armor and a jump prevent the pull, and hitting Enzo stops it', () =
     if (defense === 'jump') match.cmd('up', 1);
     match.cmd('skill', 0, true);
     advance(0.32);
-    assert.ok(b.hp < 100, defense + ' should make contact');
+    assert.ok(b.hp < MAX_HP, defense + ' should make contact');
     assert.equal(p.traitTime, 0, defense);
     assert.ok(Math.abs(p.x - b.x) >= 2.7, defense);
   }
@@ -274,7 +274,7 @@ test('Emmy can cancel her second flip into an air hit to earn a third jump', () 
   match.cmd('light');
   advance(0.12);
   assert.equal(p.flip, 0);
-  assert.ok(b.hp < 100 && p.airHop && p.usedTripleHop);
+  assert.ok(b.hp < MAX_HP && p.airHop && p.usedTripleHop);
   match.cmd('up');
   advance(0.09, -1);
   assert.ok(p.vy > 0 && !p.airHop);
@@ -330,7 +330,7 @@ test('a heavier target takes the same damage but launches less far and high', ()
     b.physics = { weight };
     match.cmd('heavy');
     advance(0.24);
-    assert.ok(b.hp < 100 && b.vy > 0 && b.vx > 0);
+    assert.ok(b.hp < MAX_HP && b.vy > 0 && b.vx > 0);
     return b;
   }
   const light = launch(0.9);
@@ -369,7 +369,7 @@ test('opening Head Tilt and airborne Bug Snap trigger their distinct perks', () 
     if (airborne) match.cmd('up', 1);
     match.cmd('skill');
     advance(0.14);
-    assert.ok(b.hp < 100);
+    assert.ok(b.hp < MAX_HP);
     return p.meter;
   }
   assert.ok(Math.abs(snap(true) - snap(false) - 15) < 1e-8);
@@ -380,7 +380,7 @@ test('Moo Deng makes space on landing, while Pesto can linger in the air', () =>
   const start = hippo.b.x;
   hippo.match.cmd('up');
   hippo.advance(0.8);
-  assert.ok(hippo.b.x > start && hippo.b.hp === 100);
+  assert.ok(hippo.b.x > start && hippo.b.hp === MAX_HP);
   const chick = practice('pesto');
   chick.match.cmd('up');
   chick.advance(0.2);

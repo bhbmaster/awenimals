@@ -1,10 +1,10 @@
 import { kinds, modeNames, modeFor, presets } from './modes.js';
 
 const descriptions = {
-  solo: 'Pick a fighter on each side and take on the CPU.',
-  local: 'Play on the same screen with two controllers, one shared keyboard, or a mix.',
-  watch: 'Pick both fighters. The CPUs play and move to a new matchup after each win.',
-  tower: 'Win six fights. Every arena gets a turn. Micky waits at Spring.',
+  solo: 'Win two rounds against the CPU. Each round starts at 150 HP.',
+  local: 'First to two wins. Share a keyboard, pair two controllers or mix both.',
+  watch: 'Choose two pets. After a CPU wins two rounds, a new battle starts.',
+  tower: 'Win two rounds per floor. Face Micky at Spring on the sixth floor.',
 };
 const icons = {
   solo: 'M4 22v-3a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v3 M12 2a4 4 0 1 1 0 8 4 4 0 1 1 0-8',

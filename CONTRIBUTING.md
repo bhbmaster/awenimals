@@ -112,6 +112,8 @@ The last command opens the game on a Mac. On other systems open `dist/index.html
 
 The [asset checks](tests/assets.test.js) inspect every fighter’s GLB, skinning, portrait and clip timing. To run just those checks after an export, use `node --test tests/assets.test.js`. For a change to a combo or trait, run `node --test tests/routes.test.js tests/traits.test.js tests/cpu.test.js tests/combat.test.js`. These tests cover the advertised inputs, meter cost, timing and CPU recovery after a block or interruption.
 
+For changes to the score, run `node --test tests/audio.test.js`. Switch themes with **N**, preview another one from Pause, and verify that **Music / Off** still lets you hear the pets.
+
 For changes to [controls](src/inputs.js), [match modes](src/modes.js) or [food](src/food.js), run `node --test tests/inputs.test.js tests/modes.test.js tests/versus.test.js tests/food.test.js`.
 
 Check the result in play before sharing it.
@@ -120,7 +122,7 @@ Check the result in play before sharing it.
 - Press **C** to see the move list. Test **I**, **L**, **S+I**, **S+L**, **Shift+I** and **Shift+L**. Confirm that **S** ducks and **Space** guards. Check the meter after each attack and try the combo against a guarding rival.
 - Cycle through all six arenas with **Q** or **E**. Check coat and face colors in the daylight at Spring and under the lamps at Treasure Island. Try a jump at each edge and a close-up. Check the guide and touch buttons in portrait and landscape.
 - Catch a snack in midair. An apple restores up to 12 HP. A golden fish gives the collector 25% extra attack power for six seconds. Pause to check that the timer stops.
-- Play through a win, a loss and a rematch. Watch the final cuddle from both sides and check that the sleeping pet’s eyes close.
+- Play a 2–0 sweep, a 2–1 comeback and a rematch. Verify each round opens with 150 HP and 90 seconds, and check that the diamonds show the correct winners. The cuddle should begin only after the second win. Check that the sleeping pet’s eyes close.
 
 Press **M** on the roster to check other modes.
 

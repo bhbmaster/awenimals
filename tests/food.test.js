@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Match, STEP, EDGE, moveData } from '../src/combat.js';
+import { Match, STEP, MAX_HP, ROUND_SECONDS, EDGE, moveData } from '../src/combat.js';
 
 function round(roll = 0.5, food = true) {
   const pickups = [];
@@ -46,7 +46,7 @@ test('snacks drop at varied times and reachable positions, expire and respawn', 
 });
 
 test('a heal waits for an injured pet, restores up to 12 HP and fires one event', () => {
-  for (const hp of [54, 96]) {
+  for (const hp of [54, MAX_HP - 4]) {
     const { match, a, b, pickups, tick, waitFor } = round(0.25);
     b.hp = hp;
     waitFor(() => match.food);
@@ -58,11 +58,24 @@ test('a heal waits for an injured pet, restores up to 12 HP and fires one event'
     a.x = x - 1.5;
     b.x = x;
     tick(0.5);
-    const amount = Math.min(12, 100 - hp);
+    const amount = Math.min(12, MAX_HP - hp);
     assert.equal(b.hp, hp + amount);
     assert.equal(match.food, null);
     assert.deepEqual(pickups, [{ side: 1, kind, amount, duration: 0, x, y: 0.32 }]);
   }
+});
+
+test('a CPU above 100 HP still seeks a healing snack when injured', () => {
+  const match = new Match(0, 0, 1, undefined, { random: () => 0.25 });
+  const cpu = match.players[1];
+  cpu.hp = MAX_HP - 15;
+  cpu.brain = 0;
+  match.food = { kind: 'heal', x: cpu.x + 1, age: 1 };
+  match.step();
+  assert.ok(cpu.walk > 0);
+  for (let i = 0; i < 0.4 / STEP && match.food; i++) match.step();
+  assert.equal(cpu.hp, MAX_HP - 3);
+  assert.equal(match.food, null);
 });
 
 test('an airborne catch grants six seconds of extra damage only to the collector', () => {
@@ -86,7 +99,7 @@ test('an airborne catch grants six seconds of extra damage only to the collector
   b.x = a.x + 1.2;
   match.cmd('light');
   tick(0.3);
-  assert.equal(100 - b.hp, Math.round(moveData.jab[3] * 1.25));
+  assert.equal(MAX_HP - b.hp, Math.round(moveData.jab[3] * 1.25));
   assert.ok(a.powerTime > 5);
   tick(a.powerTime);
   assert.equal(a.powerTime, 0);
@@ -121,7 +134,7 @@ test('a knockout or tiebreak takes priority over food, and food can be disabled'
     waitFor(() => match.food);
     tick(1);
     a.x = match.food.x;
-    if (tie) match.time = 60 - STEP;
+    if (tie) match.time = ROUND_SECONDS - STEP;
     else a.hp = 0;
     match.step();
     assert.equal(match.food, null);

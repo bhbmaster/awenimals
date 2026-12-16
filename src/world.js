@@ -556,13 +556,24 @@ export class World {
     for (const r of this.rigs) scene.add(r.model);
     this.render(0, 1.5, -1);
   }
+  nextRound(match) {
+    this.match = match;
+    this.cx = this.jolt = this.headLift = 0;
+    this.cz = cameraDistance(START_GAP, this.cam.aspect);
+    this.fx.bursts.length = 0;
+    this.snacks.burst = null;
+    this.rigs.forEach((rig, i) => {
+      rig.rot = match.players[i].dir;
+      rig.step = 0;
+    });
+  }
   event(type, p, detail) {
     this.fx.onEvent(type, p, detail);
     this.snacks.onEvent(type, p, detail);
     if (type === 'hit') this.jolt = detail.power >= 12 ? 0.058 : 0.029;
     if (type === 'parry') this.jolt = 0.027;
   }
-  render(dt, intro, end, answer = 0) {
+  render(dt, intro, end, answer = 0, rest = -1) {
     const { cam, scene, match, rigs } = this;
     const width = innerWidth,
       height = min(innerHeight, Math.round(innerWidth * 1.13));
@@ -610,7 +621,16 @@ export class World {
       this.cz + 0.36 * intro,
     );
     this.stage.update(t, dt);
-    rigs.forEach((rig, i) => pose(rig, match.players[i], t, dt, intro, end, match.winner === i, answer));
+    rigs.forEach((rig, i) => {
+      let p = match.players[i];
+      const won = match.winner === i;
+      // Let the impact read, then land and catch a breath. Reserve the hug for the deciding round.
+      if (rest >= 0.12) {
+        const y = max(0, p.y - 9.8 * (rest - 0.12) ** 2);
+        p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won, stun: 0, flash: 0, parry: 0, purr: 0 };
+      }
+      pose(rig, p, t, dt, intro, end, won, answer);
+    });
     scene.updateMatrixWorld();
     const aim = 1.1 + lift - 0.16 * close;
     const inset = done ? 0.025 : this.scoreInset;

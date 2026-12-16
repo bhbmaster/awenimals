@@ -22,14 +22,14 @@ function dropX(players, edge, random) {
 }
 
 export function canEat(p, food) {
-  return p.hp > 0 && (food.kind === 'heal' ? p.hp < 100 : !p.powerTime);
+  return p.hp > 0 && (food.kind === 'heal' ? p.hp < p.maxHp : !p.powerTime);
 }
 
 function collect(match, p) {
   const { kind, x, y } = match.food;
   let amount, duration = 0;
   if (kind === 'heal') {
-    amount = Math.min(HEAL, 100 - p.hp);
+    amount = Math.min(HEAL, p.maxHp - p.hp);
     p.hp += amount;
   } else {
     amount = p.powerBoost = POWER;
@@ -44,7 +44,7 @@ export function updateFood(match, dt, edge) {
   if (!match.food) {
     if (match.time < match.foodAt) return;
     match.food = {
-      kind: players.some((p) => p.hp < 100) && random() < 0.5 ? 'heal' : 'power',
+      kind: players.some((p) => p.hp < p.maxHp) && random() < 0.5 ? 'heal' : 'power',
       x: dropX(players, edge, random),
       y: 3.1,
       age: 0,

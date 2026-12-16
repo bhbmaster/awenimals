@@ -3,6 +3,8 @@ import { pets } from './pets.js';
 import { moves } from './moves.js';
 import { trait } from './traits.js';
 import { canEat, updateFood } from './food.js';
+export const MAX_HP = 150;
+export const ROUND_SECONDS = 90;
 export const EDGE = 5.1;
 export const MAX_GAP = 7.8;
 export const START_GAP = 3.72;
@@ -105,7 +107,8 @@ function player(id, side) {
     vy: 0,
     vx: 0,
     walk: 0,
-    hp: 100,
+    hp: MAX_HP,
+    maxHp: MAX_HP,
     meter: 100,
     powerBoost: 1,
     powerTime: 0,
@@ -154,7 +157,7 @@ export class Match {
     this.level = level;
     this.emit = emit;
     this.time = 0;
-    this.deadline = 60;
+    this.deadline = ROUND_SECONDS;
     this.remaining = this.deadline;
     this.winner = null;
     this.freeze = 0;
@@ -352,7 +355,7 @@ export class Match {
     }
     if (!armor) {
       b.stun = stun;
-      b.vx = (m.dir ?? p.dir) * push * (1 + (100 - b.hp) * 0.008);
+      b.vx = (m.dir ?? p.dir) * push * (1 + (b.maxHp - b.hp) * 0.008);
       b.vy = lift ? lift : b.y > 0.1 ? 1.4 : 0;
       const facing = m.dir ?? p.dir;
       if (m.n === spec?.hits - 1) {
@@ -533,7 +536,7 @@ export class Match {
     if (p.purr > 0 && this.time + 1e-8 >= p.healAt) {
       p.purr--;
       p.healAt += 0.25;
-      if (p.hp > 0 && p.hp < 100) {
+      if (p.hp > 0 && p.hp < p.maxHp) {
         p.hp++;
         this.emit('heal', p, 1);
       }

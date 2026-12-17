@@ -6,7 +6,7 @@
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
-**Trying the `realistic-physics` branch?** [Build and run it locally](#run-locally) to try the new footwork, Winstony and Bender models, CPU beam replies and [celebrations](#celebrate-together). The GitHub Pages links open the published game. Pushing a branch leaves that game unchanged.
+**New in [v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
 
 **[Stats and personal bests](#stats-and-personal-bests)** · Press **Y** on the roster to see your last run, career records and fighter rankings.
 
@@ -123,14 +123,14 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 On the roster, open **Mode → Celebration**, cycle to the ending you want and choose **Apply**. Your browser remembers your choice. The default **Shuffle** avoids showing the same ending twice in a row. Training has no final bell, so its celebration control is disabled.
 
-The celebration happens before the exit animation. For example, the pair can high-five and then run off after a squirrel. To skip straight to an ending, [serve the web build locally on port 8000](#run-locally) and open one of the previews below. Screensaver moves on to a new matchup after the preview. It leaves your stats alone.
+The celebration happens before the exit animation. For example, the pair can high-five and then run off after a squirrel. Choose a pair below to watch their celebration right away. Screensaver moves on to a new matchup after the preview. It leaves your stats alone.
 
-| Celebration | Watch for | Local preview |
+| Celebration | Watch for | Watch now |
 | --- | --- | --- |
-| **Nuzzle** | The pair settle cheek to cheek. One pet keeps watch while the other nods off. | [Winstony and Bender](http://127.0.0.1:8000/?m=screensaver&p1=winstony&p2=bender&arena=spring&preview=nuzzle) |
-| **Chase** | The pets run a lap around each other, taking turns passing close to the camera. | [Rumi and Barkleigh](http://127.0.0.1:8000/?m=screensaver&p1=rumi&p2=barkleigh&arena=treasure-island&preview=chase) |
-| **Jumps** | The winner springs up first. The other pet follows a beat later, and they go higher on the second jump. | [Punch and Pesto](http://127.0.0.1:8000/?m=screensaver&p1=punch&p2=pesto&arena=zoo&preview=jumps) |
-| **High five** | The pets meet in the middle for a paw tap. Emmy hops up and uses a hind leg. | [Emmy and Micky](http://127.0.0.1:8000/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive) |
+| **Nuzzle** | The pair settle cheek to cheek. One pet keeps watch while the other nods off. | [Winstony and Bender](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=winstony&p2=bender&arena=spring&preview=nuzzle) |
+| **Chase** | The pets run a lap around each other, taking turns passing close to the camera. | [Rumi and Barkleigh](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=rumi&p2=barkleigh&arena=treasure-island&preview=chase) |
+| **Jumps** | The winner springs up first. The other pet follows a beat later, and they go higher on the second jump. | [Punch and Pesto](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=punch&p2=pesto&arena=zoo&preview=jumps) |
+| **High five** | The pets meet in the middle for a paw tap. Emmy hops up and uses a hind leg. | [Emmy and Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive) |
 
 ## Stats and personal bests
 

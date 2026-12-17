@@ -74,8 +74,59 @@ export function frameHeads(camera, rigs, aim, inset) {
 }
 
 const pulse = (x, a, b, c, d) => ease(a, b, x) * (1 - ease(c, d, x));
+const scanPeriod = 4.15;
+
+// Winstony holds a squint while sitting upright, then opens his eyes to
+// track his rival. Relax slowly, but look up before a quick strike lands.
+// Keep this separate from blink so a flinch can't restart the idle pose.
+export function seatedSquint(previous, seated, t, dt) {
+  const cycle = (t + 0.35) % scanPeriod;
+  const hold = pulse(cycle, 0.04, 0.54, 2.52, 3.21);
+  const target = seated ? (0.08 + 0.66 * hold) * (1 + 0.06 * sin(3 * t)) : 0;
+  return blend(previous, target, 1 - exp(-dt * (seated ? 10 : 22)));
+}
+
+// Every other glance becomes a slow blink. Only the lids finish closing,
+// so his chin and ears don't bob when his eyes meet.
+export function slowBlink(t, squint) {
+  const close = pulse(t % (2 * scanPeriod), 5.15, 5.47, 5.6, 5.96);
+  return blend(squint, 1, close * ease(0.35, 0.68, squint));
+}
+
+// The portrait's Y axis points down. Measure outwards from the nose on
+// both eyes so the corners stay slightly higher even on a mirrored rig.
+// The upper lid travels farther. Only the covered pixels borrow nearby
+// fur, leaving the two differently coloured irises visible in the gap.
+const winstonyLids = `
+      float lidX=q.x*sign(eye.x-325.);
+      float height=q.y+.45*lidX;
+      float arch=max(0.,1.-lidX*lidX);
+      float seam=.18*arch;
+      float top=mix(-.93*arch,seam,blink);
+      float bottom=mix(1.19*sqrt(arch),seam,blink);
+      float gap=min(height-top,bottom-height);
+      float aa=clamp(fwidth(height)*.65,.04,.32);
+      float rim=1.-smoothstep(.94,1.28,length(vec2(q.x,height*.90)));
+      float area=rim*smoothstep(0.,.35,blink)*(1.-smoothstep(-aa,aa,gap));
+      vec2 folded=vec2(q.x,sign(height-seam)*(1.26+.38*abs(height))-.36*lidX);
+      vec4 shut=texture2D(map,vMapUv+(folded-q)*radiusE/627.*rectE.zw);
+      shut.rgb*=mix(.07,1.,smoothstep(.03,.29+aa,-gap));
+      float shadow=1.-smoothstep(0.,.58+aa,height-top);
+      shaded.rgb*=1.-rim*smoothstep(0.,.85,blink)*(.73+.19*shadow);
+
+      // Winstony's apricot whisker pads and the little freckles just
+      // above one nostril use the same 627 px portrait coordinates.
+      vec2 snout=coord-vec2(338.,383.);
+      vec2 pad=vec2(abs(snout.x)-44.,snout.y-6.)/vec2(34.,39.);
+      shaded.rgb*=mix(vec3(1.),vec3(.96,.66,.43),1.-smoothstep(.24,1.26,length(pad)));
+      float spot=min(length(snout+vec2(14.,5.))-2.4,length(snout+vec2(9.,9.))-1.8);
+      spot=min(spot,length(snout+vec2(16.,10.))-1.5);
+      spot=min(spot,length(snout+vec2(5.,7.))-1.3);
+      shaded.rgb*=mix(.14,1.,smoothstep(-.95,1.35,spot));
+    `;
+
 const eyes = [
-  [259, 228, 407, 228, 34, 24],
+  [256, 230, 408, 230, 35, 24],
   [205, 300, 426, 300, 32, 30],
   [220, 282, 407, 286, 43, 36],
   [273, 277, 438, 267, 31, 22],
@@ -91,7 +142,8 @@ function expression(mesh, id, amount, mouth) {
   const mat = mesh.material;
   const compile = mat.onBeforeCompile;
   const key = mat.customProgramCacheKey();
-  mat.customProgramCacheKey = () => key + '-eyelid';
+  const winstony = pets[id].id === 'winstony';
+  mat.customProgramCacheKey = () => key + (winstony ? '-squint' : '-eyelid');
   mat.onBeforeCompile = (s, r) => {
     compile(s, r);
     const [x, y, z, w, rx, ry] = landmarks;
@@ -113,14 +165,16 @@ function expression(mesh, id, amount, mouth) {
       vec2 coord=(vMapUv-rectE.xy)/rectE.zw*627.;
       vec2 eye=coord.x<325.?centers.xy:centers.zw;
       vec2 q=(coord-eye)/radiusE;
+      vec4 shaded=texture2D(map,vMapUv);
+      ${winstony ? winstonyLids : `
       float curve=q.y-.214*(1.-q.x*q.x);
       float closed=smoothstep(.015,.81,blink);
       float area=(1.-smoothstep(.949,1.26,length(q)))*closed;
-      vec4 shaded=texture2D(map,vMapUv);
       vec2 folded=vec2(q.x*.94,sign(curve)*(1.55-.42*abs(curve)));
       vec2 lid=vMapUv+(folded-q)*radiusE/627.*rectE.zw;
       vec4 shut=texture2D(map,lid);
       shut.rgb*=.115+.885*smoothstep(.032,.162,abs(curve));
+      `}
       // Add the shaded interior at the lip seam as the actual chin opens.
       vec2 m=(coord-lip.xy)/vec2(lip.z,22.);
       float aperture=(1.-smoothstep(.62,.92,length(m)))*smoothstep(.1,.86,mouth)*lip.w;
@@ -157,6 +211,8 @@ async function loadPet(p, unpack, coatReady) {
     if (m.material?.name === 'fur' && m.geometry.attributes.uv) m.material.map = coat;
     if (m.material?.name === 'face') m.material.map = map;
   });
+  // Adjust the mapping before dress() samples the coat for individual hairs.
+  if (pet.id === 'winstony') fitWinstonyFace(root);
   dress(root, id);
   const meshes = {},
     blink = { value: 0 },
@@ -190,6 +246,7 @@ async function loadPet(p, unpack, coatReady) {
     map,
     coat,
     blink,
+    squint: 0,
     mouth,
     play,
     rot: p.dir,
@@ -203,6 +260,23 @@ async function loadPet(p, unpack, coatReady) {
   };
   if (pet.id === 'punch') rig.plush = attachPunchPlush(rig);
   return rig;
+}
+
+function fitWinstonyFace(root) {
+  // Wrap his eyes a little lower on the wedge of his face. Fade back
+  // to the exported UVs above the nose so the mouth stays on the jaw.
+  const uv = root.getObjectByName('head-face').geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    const x = uv.getX(i), y = uv.getY(i) * 627;
+    const weight = pulse(y, 110, 229, 280, 366) * (1 - ease(0.18, 0.26, abs(x - 0.53)));
+    uv.setXY(i, x + (x - 0.53) * 0.09 * weight, (y - 23 * weight) / 627);
+  }
+  // Tuck the upper rim inside the temple, including during a low ear flick.
+  for (const name of ['earL', 'earR']) {
+    const ear = root.getObjectByName(name);
+    ear.position.x *= 0.91;
+    ear.position.y -= 0.041;
+  }
 }
 
 // A timeline exported at 24 fps, interpolated on the combat clock. Crossing a
@@ -462,7 +536,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
   r.play(clip, phase, dt, waking ? 0.53 : transition);
   const travel = catFlip && p.flipDuration > 0 ? sat(p.flipAge / p.flipDuration) : null;
   const tuck = somersault(r, p, dt, travel, kitty);
-  const cycle = (t + id * 0.51) % 4.15;
+  const cycle = (t + id * 0.51) % scanPeriod;
   const scan = pulse(cycle, 0.1, 0.46, 1.46, 1.89) * (intro > 0 ? 1 : action === 'idle' ? 0.83 : 0);
   const attack = move && !shot && !casting && !specials.has(n) ? beat : 0;
   const turnCount = revolutions[n] || (art?.fx === 'spin' && n !== 'roll' ? 1 : 0);
@@ -645,8 +719,10 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
     0.17 * attack +
     0.049 * sin(t * 1.84);
   if (id === 0) {
-    pitch += 0.127 * scan - 0.167 * pulse(cycle, 1.53, 1.97, 2.1, 2.59);
-    turn -= p.charge * 0.62 + answering * 0.23;
+    r.squint = seatedSquint(r.squint, action === 'idle' && !done && !p.charge, t, dt);
+    // Lift the chin and face the viewer as his ears fan out.
+    pitch -= 0.04 * scan + 0.09 * pulse(cycle, 1.53, 1.97, 2.1, 2.59) + 0.29 * r.squint;
+    turn -= p.charge * 0.62 + answering * 0.23 + 0.51 * r.squint;
     pitch -= answering * 0.155;
     if (n === 'peek') {
       pitch -= 0.34 * beat;
@@ -766,7 +842,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
     sleep,
     (1 - aiming) * pulse((t + id * 0.3) % 3.14, 0, 0.071, 0.115, 0.206),
     (1 - aiming) * 0.77 * struck,
-    id === 0 ? scan * 0.38 : 0,
+    id === 0 ? slowBlink(t, r.squint) : 0,
   );
   const face = j['head-face'],
     jaw = face.morphTargetDictionary?.JawOpen;
@@ -786,7 +862,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
         (0.039 * sin(4 * t + s) +
           0.161 * hurt +
           0.174 * flick +
-          (id === 0 && s < 0 ? 0.292 * scan + 0.18 * answering : 0) +
+          (id === 0 ? 0.14 * r.squint + (s > 0 ? 0.094 * scan + 0.18 * answering : 0) : 0) +
           0.211 * sleep);
       ear.rotation.x = -0.138 * flick - 0.181 * attack;
       if (enzo) {

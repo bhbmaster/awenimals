@@ -1,20 +1,40 @@
-# Awenimals
+# Awenimals · Graphics Lab
 
-[<img src="brand/awenimals.webp" width="520" alt="Awenimals">](https://bhbmaster.github.io/awenimals/)
+[<img src="brand/awenimals.webp" width="520" alt="Awenimals">](https://bhbmaster.github.io/awenimals/graphics-lab/)
 
-**[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Start Screensaver](https://bhbmaster.github.io/awenimals/?m=screensaver) · [Share a matchup](#share-a-matchup) · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Animal credits](#animal-credits) · [Game credits](#credits)
+**[Play Graphics Lab](https://bhbmaster.github.io/awenimals/graphics-lab/)** · [Play the main game](https://bhbmaster.github.io/awenimals/) · [Start Screensaver](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver) · [Share a matchup](#share-a-matchup) · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Animal credits](#animal-credits) · [Game credits](#credits)
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
-**New in [v1.2.1](https://github.com/bhbmaster/awenimals/tree/v1.2.1)** · [Watch Winstony in Training](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&p2=bender&arena=spring&weather=clear). Leave him sitting for a few seconds to see his slow blink and relaxed ears.
+## Compare the graphics
 
-**[v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
+Watch Emmy and Micky at Spring in clear weather. Each link starts a fresh CPU fight. For a closer comparison, pause one fight and open **Graphics** to switch settings without restarting.
+
+| Quality | Ray tracing off | Ray tracing on |
+| --- | --- | --- |
+| **Max** | [Watch Max · Off](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=off) | [Watch Max · On](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on) |
+| **Medium** | [Watch Medium · Off](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=medium&rt=off) | [Watch Medium · On](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=medium&rt=on) |
+| **Low** | [Watch Low · Off](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=low&rt=off) | [Watch Low · On](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=low&rt=on) |
+
+Look under Micky’s chin as he gets close to Emmy. Max and Medium approximate light bouncing off the ground and the other pet’s coat, then apply a cinematic color grade and a soft glow to highlights. **Ray tracing** adds another pass that traces light through the depth and color visible on screen. Hidden surfaces and objects beyond the frame can’t contribute to that pass. It runs in WebGL 2 without dedicated ray-tracing hardware.
+
+Try [Training with Harambe](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=harambe&p2=emmy&arena=zoo). Reverse direction, then jump. Watch his shoulders settle before his head. These movements use [springs](src/inertia.js) to give the animation weight while preserving hit timing and attack reach.
+
+[Show performance during a match](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on&fps=1) or add `fps=1` to any Lab link. The counter measures displayed frames per second. It leaves the combat clock alone.
+
+The [graphics-lab branch](https://github.com/bhbmaster/awenimals/tree/graphics-lab) keeps its [graphics settings](#graphics), commentary, celebrations and stats separate from the main game.
+
+## Recent releases
+
+**[v1.2.1](https://github.com/bhbmaster/awenimals/tree/v1.2.1)** · [Watch Winstony in Training](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=winstony&p2=bender&arena=spring&weather=clear). Leave him sitting for a few seconds to see his slow blink and relaxed ears.
+
+**[v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
 
 **[Stats and personal bests](#stats-and-personal-bests)** · Press **Y** on the roster to see your last run, career records and fighter rankings.
 
-[![Winstony’s Hakai meets Rumi’s Laser Eyes on Volcano](preview/clash.jpg)](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano)
+[![Winstony’s Hakai meets Rumi’s Laser Eyes on Volcano](preview/clash.jpg)](https://bhbmaster.github.io/awenimals/graphics-lab/?m=local&p1=winstony&p2=rumi&arena=volcano)
 
-**Try a beam clash.** [Open Winstony vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=winstony&p2=rumi&arena=volcano). On a shared keyboard, press **Left Shift+T** and **Right Shift+L** together when the round begins. The two specials meet in the middle. For hands-free play, [watch the CPUs fight on Volcano](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=winstony&p2=rumi&arena=volcano).
+**Try a beam clash.** [Open Winstony vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/graphics-lab/?m=local&p1=winstony&p2=rumi&arena=volcano). On a shared keyboard, press **Left Shift+T** and **Right Shift+L** together when the round begins. The two specials meet in the middle. For hands-free play, [watch the CPUs fight on Volcano](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=winstony&p2=rumi&arena=volcano).
 
 ## Updated animal models and lighting
 
@@ -28,9 +48,9 @@ The individual views use matching crops from 2688 × 1512 in-game frames. The fu
 
 | Screensaver | What to look for |
 | --- | --- |
-| [Barkleigh and Rumi at Spring · Max](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max) | Look for the light on Barkleigh’s short coat beside Rumi’s curls. |
-| [Enzo and Kabosu on Treasure Island · Medium](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=enzo&p2=kabosu&arena=treasure-island&graphics=medium) | Watch how the ears and chest move as the dogs run. |
-| [Micky and Winstony at Spring · Low](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=winstony&arena=spring&graphics=low) | Check the paw placement and weight shifts on a lighter graphics setting. |
+| [Barkleigh and Rumi at Spring · Max](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&graphics=max) | Look for the light on Barkleigh’s short coat beside Rumi’s curls. |
+| [Enzo and Kabosu on Treasure Island · Medium](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=enzo&p2=kabosu&arena=treasure-island&graphics=medium) | Watch how the ears and chest move as the dogs run. |
+| [Micky and Winstony at Spring · Low](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=micky&p2=winstony&arena=spring&graphics=low) | Check the paw placement and weight shifts on a lighter graphics setting. |
 
 The comparison gallery shows the earlier lighting and coat update. Add `&graphics=max`, `&graphics=medium` or `&graphics=low` to a matchup URL to choose the starting quality. Existing links under `/awenimals/realism/` still work.
 
@@ -48,7 +68,7 @@ The coat shader uses [directional strand highlights](https://shaderwrangler.com/
 
 Press **Enter** to play as Micky against the computer’s Kabosu at Spring in Saratoga Springs. Use **Tab** to switch between choosing your pet and choosing your opponent. **Q** and **E** cycle through the nine arenas.
 
-Want to practice first? [Train with Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) and select **Demo** to watch **Bonk & Purr** at half speed. Try **J → J → I → L** yourself, pressing each button as the previous hit lands. The panel shows held buttons, your last six actions and each step you land. **Reset** brings both pets back within reach.
+Want to practice first? [Train with Micky](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky) and select **Demo** to watch **Bonk & Purr** at half speed. Try **J → J → I → L** yourself, pressing each button as the previous hit lands. The panel shows held buttons, your last six actions and each step you land. **Reset** brings both pets back within reach.
 
 **Auto** takes you to the next drill when you land the full sequence. Switch to **Repeat** to keep practicing the same one. Watching a demo always leaves you on the same drill.
 
@@ -56,21 +76,21 @@ Each pet starts with a signature combo. Try other combos, individual moves or an
 
 ![Micky completes Bonk & Purr in Training with Auto enabled](preview/training.jpg)
 
-Pick [Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh) and try **Squirrel Alert**. Start close with a full meter. Press **K**, then **I** as the heavy strike lands. The two barks draw your rival closer. Press **L** on the second bark for **Squirrel Toss**. Facing Barkleigh instead? Double jump or guard to get past all four squirrels in **Squirrel Stampede**.
+Pick [Barkleigh](https://bhbmaster.github.io/awenimals/graphics-lab/?pet=barkleigh) and try **Squirrel Alert**. Start close with a full meter. Press **K**, then **I** as the heavy strike lands. The two barks draw your rival closer. Press **L** on the second bark for **Squirrel Toss**. Facing Barkleigh instead? Double jump or guard to get past all four squirrels in **Squirrel Stampede**.
 
 ![Barkleigh in the arena](preview/barkleigh.jpg)
 
-Take [Honey Badger to the Kalahari dunes](https://bhbmaster.github.io/awenimals/?m=solo&p1=badger&arena=desert) or [choose Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/?p1=harambe&p2=punch&arena=zoo). Read [the stories behind their moves](PETS.md#honey-badger-harambe-and-punch) to see how a real escape artist and a stuffed orangutan made it into the game.
+Take [Honey Badger to the Kalahari dunes](https://bhbmaster.github.io/awenimals/graphics-lab/?m=solo&p1=badger&arena=desert) or [choose Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/graphics-lab/?p1=harambe&p2=punch&arena=zoo). Read [the stories behind their moves](PETS.md#honey-badger-harambe-and-punch) to see how a real escape artist and a stuffed orangutan made it into the game.
 
-| [Tunnel Trouble in the Desert](https://bhbmaster.github.io/awenimals/?m=solo&p1=badger&p2=barkleigh&arena=desert) | [Watch Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/?m=watch&p1=harambe&p2=punch&arena=zoo) |
+| [Tunnel Trouble in the Desert](https://bhbmaster.github.io/awenimals/graphics-lab/?m=solo&p1=badger&p2=barkleigh&arena=desert) | [Watch Harambe and Punch at the Zoo](https://bhbmaster.github.io/awenimals/graphics-lab/?m=watch&p1=harambe&p2=punch&arena=zoo) |
 | --- | --- |
 | ![Honey Badger launches Barkleigh above the dunes](preview/desert.jpg) | ![Punch throws a persimmon to Harambe by the waterfall](preview/zoo.jpg) |
 
-Try [Rumi against Enzo at Spring](https://bhbmaster.github.io/awenimals/?pet=rumi). Look for the white curls and red harness. Move into reach and press **I** for **Stuffy Tug**. As Enzo slides closer, tap **L** for **Pick Me Up**. With a full meter, press **Shift+L** to fire four pulses of **Laser Eyes** across the arena.
+Try [Rumi against Enzo at Spring](https://bhbmaster.github.io/awenimals/graphics-lab/?pet=rumi). Look for the white curls and red harness. Move into reach and press **I** for **Stuffy Tug**. As Enzo slides closer, tap **L** for **Pick Me Up**. With a full meter, press **Shift+L** to fire four pulses of **Laser Eyes** across the arena.
 
 ![Rumi and Enzo at Spring](preview/rumi.jpg)
 
-Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo) to try Puppy Eyes, or [Kitty Cat against Enzo](https://bhbmaster.github.io/awenimals/?pet=kitty) for a six-hit dance combo. Both links select **Treasure Island** at dusk, with the Bay Bridge and downtown San Francisco across the water.
+Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/graphics-lab/?pet=enzo) to try Puppy Eyes, or [Kitty Cat against Enzo](https://bhbmaster.github.io/awenimals/graphics-lab/?pet=kitty) for a six-hit dance combo. Both links select **Treasure Island** at dusk, with the Bay Bridge and downtown San Francisco across the water.
 
 ![Enzo faces Micky at Treasure Island with San Francisco across the bay](preview/treasure.jpg)
 
@@ -111,9 +131,9 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 | Exit | What happens |
 | --- | --- |
-| [Dust](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=dust) | Both pets dissolve into specks of dust that drift away. |
-| [Black Hole](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=blackhole) | Gravity stretches the pets and arena into ribbons of light until the whole screen goes black. |
-| [Hole](https://bhbmaster.github.io/awenimals/?m=screensaver&preview=hole) | The entire scene shrinks to a pinpoint against black. |
+| [Dust](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&preview=dust) | Both pets dissolve into specks of dust that drift away. |
+| [Black Hole](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&preview=blackhole) | Gravity stretches the pets and arena into ribbons of light until the whole screen goes black. |
+| [Hole](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&preview=hole) | The entire scene shrinks to a pinpoint against black. |
 
 **Watch how each CPU fights.** Emmy likes to close the gap in the air. Micky often holds his ground, but give him room with a full meter and he can charge Meowhamehamea. CPUs vary their combo endings, save meter for bigger moves and sometimes back up to line up a shot. If you close the gap, they can abandon the shot and defend.
 
@@ -129,10 +149,10 @@ The celebration happens before the exit animation. For example, the pair can hig
 
 | Celebration | Watch for | Watch now |
 | --- | --- | --- |
-| **Nuzzle** | The pair settle cheek to cheek. One pet keeps watch while the other nods off. | [Winstony and Bender](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=winstony&p2=bender&arena=spring&preview=nuzzle) |
-| **Chase** | The pets run a lap around each other, taking turns passing close to the camera. | [Rumi and Barkleigh](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=rumi&p2=barkleigh&arena=treasure-island&preview=chase) |
-| **Jumps** | The winner springs up first. The other pet follows a beat later, and they go higher on the second jump. | [Punch and Pesto](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=punch&p2=pesto&arena=zoo&preview=jumps) |
-| **High five** | The pets meet in the middle for a paw tap. Emmy hops up and uses a hind leg. | [Emmy and Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive) |
+| **Nuzzle** | The pair settle cheek to cheek. One pet keeps watch while the other nods off. | [Winstony and Bender](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=winstony&p2=bender&arena=spring&preview=nuzzle) |
+| **Chase** | The pets run a lap around each other, taking turns passing close to the camera. | [Rumi and Barkleigh](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=rumi&p2=barkleigh&arena=treasure-island&preview=chase) |
+| **Jumps** | The winner springs up first. The other pet follows a beat later, and they go higher on the second jump. | [Punch and Pesto](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=punch&p2=pesto&arena=zoo&preview=jumps) |
+| **High five** | The pets meet in the middle for a paw tap. Emmy hops up and uses a hind leg. | [Emmy and Micky](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive) |
 
 ## Stats and personal bests
 
@@ -155,24 +175,24 @@ Stats stay in this browser. The offline game and the website keep separate recor
 
 ## Share a matchup
 
-Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
+Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
 
 ```text
-https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard
+https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard
 ```
 
 | Try it | What opens |
 | --- | --- |
-| [`?m=screensaver`](https://bhbmaster.github.io/awenimals/?m=screensaver) | Two different random pets in a random arena. New matchups follow automatically. |
-| [`?m=screensaver&p1=barkleigh&exit=squirrel`](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&exit=squirrel) | Barkleigh faces a random rival. The first battle ends with a squirrel chase. |
-| [`?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy`](https://bhbmaster.github.io/awenimals/?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy) | Play Barkleigh against the CPU’s Rumi at Spring. |
-| [`?m=training&p1=micky`](https://bhbmaster.github.io/awenimals/?m=training&p1=micky) | Practice as Micky. Set `p2` to choose your training partner. |
-| [`?m=training&p1=micky&drill=beam`](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam) | Start with Micky’s **Meowhamehamea**. Press **Shift+O** on the ground. Omit `drill` to start with his signature combo. |
-| [`?m=local&p1=micky&p2=winstony&arena=6`](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=winstony&arena=6) | Play Micky vs Winstony at Treasure Island on a [shared keyboard](#share-a-keyboard). |
-| [`?m=watch&p1=emmy&p2=kitty&level=normal`](https://bhbmaster.github.io/awenimals/?m=watch&p1=emmy&p2=kitty&level=normal) | Watch a standard CPU battle between Emmy and Kitty Cat in a random arena. |
-| [`?m=tower&p1=enzo&level=hard`](https://bhbmaster.github.io/awenimals/?m=tower&p1=enzo&level=hard) | Open Enzo’s tournament ladder. The tower chooses his opponents and arenas. |
-| [`?p1=barkleigh&p2=rumi&arena=treasure-island`](https://bhbmaster.github.io/awenimals/?p1=barkleigh&p2=rumi&arena=treasure-island) | Select both pets and Treasure Island on the roster. Press **Enter** when ready. |
-| [`?pet=barkleigh`](https://bhbmaster.github.io/awenimals/?pet=barkleigh) | Open the roster with Barkleigh and Rumi at Spring. |
+| [`?m=screensaver`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver) | Two different random pets in a random arena. New matchups follow automatically. |
+| [`?m=screensaver&p1=barkleigh&exit=squirrel`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=barkleigh&exit=squirrel) | Barkleigh faces a random rival. The first battle ends with a squirrel chase. |
+| [`?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=solo&p1=barkleigh&p2=rumi&arena=spring&level=easy) | Play Barkleigh against the CPU’s Rumi at Spring. |
+| [`?m=training&p1=micky`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky) | Practice as Micky. Set `p2` to choose your training partner. |
+| [`?m=training&p1=micky&drill=beam`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky&drill=beam) | Start with Micky’s **Meowhamehamea**. Press **Shift+O** on the ground. Omit `drill` to start with his signature combo. |
+| [`?m=local&p1=micky&p2=winstony&arena=6`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=local&p1=micky&p2=winstony&arena=6) | Play Micky vs Winstony at Treasure Island on a [shared keyboard](#share-a-keyboard). |
+| [`?m=watch&p1=emmy&p2=kitty&level=normal`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=watch&p1=emmy&p2=kitty&level=normal) | Watch a standard CPU battle between Emmy and Kitty Cat in a random arena. |
+| [`?m=tower&p1=enzo&level=hard`](https://bhbmaster.github.io/awenimals/graphics-lab/?m=tower&p1=enzo&level=hard) | Open Enzo’s tournament ladder. The tower chooses his opponents and arenas. |
+| [`?p1=barkleigh&p2=rumi&arena=treasure-island`](https://bhbmaster.github.io/awenimals/graphics-lab/?p1=barkleigh&p2=rumi&arena=treasure-island) | Select both pets and Treasure Island on the roster. Press **Enter** when ready. |
+| [`?pet=barkleigh`](https://bhbmaster.github.io/awenimals/graphics-lab/?pet=barkleigh) | Open the roster with Barkleigh and Rumi at Spring. |
 
 Use lowercase values. With a mode (`m`), the game goes straight into play or opens the tournament ladder. Turn a phone sideways to start. If your browser blocks audio, click or tap once to enable sound. Leave out `m` to stay on the roster.
 
@@ -180,6 +200,8 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 - **Arena** (`arena`) accepts a name or number in order from 1 to 9. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert`, `zoo` or `volcano`. Omit it for a random arena in a direct match.
 - **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
+- **Ray tracing** (`rt` or `raytracing`) accepts `on` or `off` (also `1` or `0`). Try `?graphics=medium&rt=on`. The link overrides your saved ray tracing choice for this visit. The default is Off.
+- **Frame counter** (`fps=1`) displays the observed frame rate below the clock. Wider screens also show the drawing resolution, quality and ray tracing setting. Measuring starts over after a pause.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **Celebration** (`celebration`) accepts `shuffle`, `nuzzle`, `chase`, `jumps` or `highfive`. Add `&celebration=chase` to watch a lap after each battle for this visit. To see one ending right away, use `?m=screensaver&preview=chase`. Swap `chase` for any of the other three endings.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline`, `squirrel`, `dust`, `blackhole` or `hole`. The first exit plays after the opening battle. Screensaver then cycles through the list in order. Use `preview` in place of `exit` to watch a transition right away.
@@ -198,7 +220,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 | CPU difficulty | F | Menu | Options |
 | Help | H | B | Circle |
 | Jump straight to Moves | C | — | — |
-| Graphics | G | — | — |
+| [Graphics](#graphics) | G | Click left stick (LS) | L3 |
 | [Stats](#stats-and-personal-bests) | Y | Click right stick (RS) | R3 |
 | Credits | V | — | — |
 | Fight or confirm | Enter or Space | A | Cross |
@@ -209,15 +231,17 @@ Tap the arena picture or name to see all nine previews. Pick a picture to play t
 
 ### Weather and arena effects
 
-Watch Micky and Kabosu at Spring under [clear skies](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=clear), in [light showers](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=rain) or during [a storm with distant thunder](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=storm).
+Watch Micky and Kabosu at Spring under [clear skies](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=clear), in [light showers](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=rain) or during [a storm with distant thunder](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=micky&p2=kabosu&arena=spring&weather=storm).
 
 Unless you pin the weather, each outdoor battle gets one forecast for all its rounds. A rematch or new battle draws again. Spring has a **40%** chance of staying clear throughout the battle. Other outdoor arenas have a **30%** chance.
 
-Spring and [Desert](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=badger&arena=desert&weather=storm) storms bring funnel clouds. In the Desert, wind kicks up sand instead of rain. Couch Kingdom is indoors with no weather effects. [Volcano](https://bhbmaster.github.io/awenimals/?m=solo&p1=harambe&arena=volcano&weather=storm) glows in any weather. Weather never changes movement or damage. Turn on **Reduce Motion** on your device to skip lightning and thunder.
+Spring and [Desert](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=badger&arena=desert&weather=storm) storms bring funnel clouds. In the Desert, wind kicks up sand instead of rain. Couch Kingdom is indoors with no weather effects. [Volcano](https://bhbmaster.github.io/awenimals/graphics-lab/?m=solo&p1=harambe&arena=volcano&weather=storm) glows in any weather. Weather never changes movement or damage. Turn on **Reduce Motion** on your device to skip lightning and thunder.
 
 ### Graphics
 
-Select **Graphics** on the roster (**G**) or choose **Pause → Graphics** during a fight. **Max** starts you off with full lighting and shadows. If play feels choppy, try **Medium** for softer backgrounds and lighter shadows or **Low** for fewer effects and lower resolution. Your browser saves the choice locally.
+On the roster or pause menu, select **Graphics**, press **G** or click the **left stick** (LS / L3). The game starts at **Max** with **Ray tracing** off. Your browser saves each setting independently.
+
+If play feels choppy, turn off ray tracing first. **Medium** uses softer backgrounds and lighter shadows. **Low** lowers the resolution and skips the cinematic effects. You can turn ray tracing on at any quality. Lower presets trace fewer rays.
 
 ### On a phone
 
@@ -269,7 +293,7 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Chip damage.** Blocking a special that spends meter costs up to 9 HP per hit and always leaves you at least 1 HP. A parry or Micky’s loaf blocks all chip damage.
 - **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra points of base power (about 9 HP before modifiers). A second perfect guard catches it. Hold **Guard** to block the rest of a volley. During [Micky’s beam chant](#mickys-beam), only a perfect guard works.
 - **Beam clash.** Compatible attacks cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil without taking damage. Each pays the normal cost of its move. Barkleigh’s **Yappy Hour** is free and Pop Cat’s **Bubble Burst** costs 50 meter. Check **Help → Basics** for your fighter’s compatible moves.
-- **Try the timing.** Open [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later. In solo play the CPU sometimes answers a visible windup with a wave of its own. It still needs the right move, meter, range and timing.
+- **Try the timing.** Open [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/graphics-lab/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later. In solo play the CPU sometimes answers a visible windup with a wave of its own. It still needs the right move, meter, range and timing.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
 - **Open Help.** Choose **Help** on fighter select or the pause menu, or press **H**. **Basics** covers health, defense, meter, food drops and Second Wind. **Modes** explains match rules and transitions. Use left and right to change tabs, up and down to scroll and **Esc** to return.
@@ -416,11 +440,11 @@ Every pet can launch a rival with **S+K**, attack in the air with **J** or **K**
 
 ### Micky’s beam
 
-With a full meter, press **Shift+O** on the ground to charge [**Meowhamehamea**](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam). On Xbox use **LT + RT**, on PlayStation **L2 + R2** and on touch **Shift + Range**. Listen for Micky’s high “Kaa Meow Ha Meow Ha!” Every hit he takes during the chant costs HP. Only the first weakens this beam. He still releases it unless he’s knocked out or the beams clash. All four pulses together deal 125 HP at full strength or 44 HP after a hit, before other boosts, armor or combo effects.
+With a full meter, press **Shift+O** on the ground to charge [**Meowhamehamea**](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky&drill=beam). On Xbox use **LT + RT**, on PlayStation **L2 + R2** and on touch **Shift + Range**. Listen for Micky’s high “Kaa Meow Ha Meow Ha!” Every hit he takes during the chant costs HP. Only the first weakens this beam. He still releases it unless he’s knocked out or the beams clash. All four pulses together deal 125 HP at full strength or 44 HP after a hit, before other boosts, armor or combo effects.
 
 **Protect the charge.** You get one attempt per chant. Tap **Guard** in the last **142 ms** before impact. Use **Space** on keyboard, **LB** on Xbox, **L1** on PlayStation or **Guard** on touch. A perfect guard turns the blue shield gold and pushes the attacker back or returns a projectile with **Play Fetch**, keeping the beam at its current power. Tapping early spends the attempt.
 
-**[Try the Beam guard drill](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=beam-guard).** Press **Shift+O** to start the chant. Watch the countdown and tap **Space** at the prompt after **3, 2, 1**. Parry the dummy’s jab and land all four pulses to finish the drill. Choose **Repeat** to try again.
+**[Try the Beam guard drill](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky&drill=beam-guard).** Press **Shift+O** to start the chant. Watch the countdown and tap **Space** at the prompt after **3, 2, 1**. Parry the dummy’s jab and land all four pulses to finish the drill. Choose **Repeat** to try again.
 
 **Facing Micky?** Jump over the beam, hold Guard to block all four pulses, parry just before impact or time a beam clash.
 
@@ -436,22 +460,22 @@ Pick a move to practice it in Training. To share a drill, add `&drill=element` t
 
 | Pet | Training drill | What to try |
 | --- | --- | --- |
-| Winstony | [Cloud Honk](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&drill=element) | Jump after the gust lifts your rival to start an air combo. |
-| Emmy | [Northern Lights](https://bhbmaster.github.io/awenimals/?m=training&p1=emmy&drill=element) | Flip through two arcs of light. The second hit launches your rival. |
-| Bender | [Lightning Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&drill=element) | Catch a jumping rival with a bolt that briefly stuns them. |
-| Kabosu | [Sun Dog](https://bhbmaster.github.io/awenimals/?m=training&p1=kabosu&drill=element) | Rush forward under a golden halo to intercept a jump. |
-| Grumpy Cat | [Rain Check](https://bhbmaster.github.io/awenimals/?m=training&p1=grumpy&drill=element) | Call down rain from midrange and dash in. |
-| Pop Cat | [Bubble Burst](https://bhbmaster.github.io/awenimals/?m=training&p1=oatmeal&drill=element) | The first bubble holds your rival close. The second sends them flying. |
-| Moo Deng | [Mud Skipper](https://bhbmaster.github.io/awenimals/?m=training&p1=moo&drill=element) | Skid through a puddle to splash a ducking rival. |
-| Pesto | [Freeze Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=pesto&drill=element) | Freeze a nearby rival and step in for a follow-up. |
-| Micky | [Loaf Quake](https://bhbmaster.github.io/awenimals/?m=training&p1=micky&drill=element) | Armor through a light hit as you raise a ridge of stone. |
-| Enzo | [Golden Tide](https://bhbmaster.github.io/awenimals/?m=training&p1=enzo&drill=element) | Push a rival back with a wave to make room for Fetch Ball. |
-| Kitty Cat | [Purrcussion](https://bhbmaster.github.io/awenimals/?m=training&p1=kitty&drill=element) | Bounce your rival off the beat and chase with a jump. |
-| Rumi | [Static Cling](https://bhbmaster.github.io/awenimals/?m=training&p1=rumi&drill=element) | Charge your curls to pull a rival close. |
-| Barkleigh | [Briar Fetch](https://bhbmaster.github.io/awenimals/?m=training&p1=barkleigh&drill=element) | Tangle their paws in vines and step in for a close hit. |
-| Honey Badger | [Fire Strike](https://bhbmaster.github.io/awenimals/?m=training&p1=badger&drill=element) | Send flames along the ground to catch a ducking rival. A jump clears them. |
-| Harambe | [Dust Recall](https://bhbmaster.github.io/awenimals/?m=training&p1=harambe&drill=element) | Clap to scatter your rival into dust. They reform in place during a 0.78s stun. |
-| Punch | [Plush Blossom](https://bhbmaster.github.io/awenimals/?m=training&p1=punch&drill=element) | Squeeze the plush to catch a jumper in a spray of petals. |
+| Winstony | [Cloud Honk](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=winstony&drill=element) | Jump after the gust lifts your rival to start an air combo. |
+| Emmy | [Northern Lights](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=emmy&drill=element) | Flip through two arcs of light. The second hit launches your rival. |
+| Bender | [Lightning Strike](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=bender&drill=element) | Catch a jumping rival with a bolt that briefly stuns them. |
+| Kabosu | [Sun Dog](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=kabosu&drill=element) | Rush forward under a golden halo to intercept a jump. |
+| Grumpy Cat | [Rain Check](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=grumpy&drill=element) | Call down rain from midrange and dash in. |
+| Pop Cat | [Bubble Burst](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=oatmeal&drill=element) | The first bubble holds your rival close. The second sends them flying. |
+| Moo Deng | [Mud Skipper](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=moo&drill=element) | Skid through a puddle to splash a ducking rival. |
+| Pesto | [Freeze Strike](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=pesto&drill=element) | Freeze a nearby rival and step in for a follow-up. |
+| Micky | [Loaf Quake](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=micky&drill=element) | Armor through a light hit as you raise a ridge of stone. |
+| Enzo | [Golden Tide](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=enzo&drill=element) | Push a rival back with a wave to make room for Fetch Ball. |
+| Kitty Cat | [Purrcussion](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=kitty&drill=element) | Bounce your rival off the beat and chase with a jump. |
+| Rumi | [Static Cling](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=rumi&drill=element) | Charge your curls to pull a rival close. |
+| Barkleigh | [Briar Fetch](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=barkleigh&drill=element) | Tangle their paws in vines and step in for a close hit. |
+| Honey Badger | [Fire Strike](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=badger&drill=element) | Send flames along the ground to catch a ducking rival. A jump clears them. |
+| Harambe | [Dust Recall](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=harambe&drill=element) | Clap to scatter your rival into dust. They reform in place during a 0.78s stun. |
+| Punch | [Plush Blossom](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=punch&drill=element) | Squeeze the plush to catch a jumper in a spray of petals. |
 
 ### Crouching moves
 
@@ -501,7 +525,7 @@ open dist/index.html
 
 **Play offline.** The last command opens the standalone game on macOS. You can also double-click `dist/index.html`. Everything you need is in that one file.
 
-**Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
+**Host online.** Publish the contents of `dist/web/`, including `assets/`, to [the preview folder](#publishing-to-github-pages). The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
 ### Follow a tennis ball through the code
 
@@ -551,23 +575,23 @@ To try one fighter, change `-- all` to `-- micky`. Open `blender/micky.blend` an
 
 ## Publishing to GitHub Pages
 
-**You don’t need to publish after every commit.** [`main`](https://github.com/bhbmaster/awenimals/tree/main) holds the source. The [live game](https://bhbmaster.github.io/awenimals/) changes when we publish a build to [`gh-pages`](https://github.com/bhbmaster/awenimals/tree/gh-pages). Pushing to `main` alone leaves the site unchanged, so you can group several commits into one release.
+The [main game](https://bhbmaster.github.io/awenimals/) and [Graphics Lab](https://bhbmaster.github.io/awenimals/graphics-lab/) share [`gh-pages`](https://github.com/bhbmaster/awenimals/tree/gh-pages). Pushing source changes alone leaves both sites unchanged. Publish this branch only inside `graphics-lab/`. For a production release, follow [the instructions on main](https://github.com/bhbmaster/awenimals/blob/main/README.md#publishing-to-github-pages).
 
-| Change on `main` | When to publish |
+| Change on `graphics-lab` | When to publish |
 | --- | --- |
 | README, credits in Markdown, tests | Skip it. Players already have the same game. |
 | Gameplay, menus, lighting, sounds or artwork | Rebuild and publish when you want players to see the change. |
 | Blender scripts or local scenes | [Export the affected fighters](blender/README.md) and commit the updated `models/*.glb` first. Then rebuild and publish. |
 
-### Release the game
+### Publish the preview
 
 Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) puts the game script, artwork and compressed models in `dist/web/assets/` with a content hash in each filename. The separate `dist/index.html` is for offline play.
 
 The web page links to the [180 × 180 gold cat icon](brand/apple-touch-icon.png) for compact previews in Messages. Keeping the game script and voice samples outside the HTML keeps the page within [Apple’s 1 MB preview limit](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages).
 
 ```sh
-git switch main
-git pull --ff-only origin main
+git switch graphics-lab
+git pull --ff-only origin graphics-lab
 npm ci
 npm test
 npm run build
@@ -579,24 +603,25 @@ Keep a separate local copy of the publishing branch. If you already have one, sk
 git clone --single-branch --branch gh-pages "$(git remote get-url origin)" ../awenimals-pages
 ```
 
-For each release, check that the second folder is clean and on `gh-pages`. Copy the **contents** of the web build into its root. Keep `.nojekyll`, the [realism preview](https://bhbmaster.github.io/awenimals/realism/) and its [comparison gallery](https://bhbmaster.github.io/awenimals/realism/compare/) in place. Older tabs can still request previous assets when someone picks a different fighter, so leave those files in place too.
+Check that the second folder is clean and on `gh-pages`. Keep the root game, `.nojekyll`, the [realism preview](https://bhbmaster.github.io/awenimals/realism/) and all older assets intact. Older tabs may still request those assets when someone picks a different fighter.
 
 ```sh
 git -C ../awenimals-pages status -sb
 git -C ../awenimals-pages pull --ff-only
-cp -R dist/web/. ../awenimals-pages/
-git -C ../awenimals-pages add index.html assets
+mkdir -p ../awenimals-pages/graphics-lab
+cp -R dist/web/. ../awenimals-pages/graphics-lab/
+git -C ../awenimals-pages add -- graphics-lab
 git -C ../awenimals-pages diff --cached --stat
 ```
 
-If the diff is empty, you’re done. Otherwise, review the changed files and publish the build.
+If the diff is empty, you’re done. Otherwise, confirm every change is under `graphics-lab/` before publishing.
 
 ```sh
-git -C ../awenimals-pages commit -m "Publish Awenimals from $(git rev-parse --short HEAD)"
+git -C ../awenimals-pages commit -m "Publish Graphics Lab from $(git rev-parse --short HEAD)" -- graphics-lab
 git -C ../awenimals-pages push origin gh-pages
 ```
 
-GitHub deploys that push automatically. Once the [Pages deployment](https://github.com/bhbmaster/awenimals/actions) finishes, check the [roster](https://bhbmaster.github.io/awenimals/) and [a screensaver match](https://bhbmaster.github.io/awenimals/?m=screensaver).
+GitHub deploys that push automatically. Once the [Pages deployment](https://github.com/bhbmaster/awenimals/actions) finishes, check the [preview roster](https://bhbmaster.github.io/awenimals/graphics-lab/), [a screensaver match](https://bhbmaster.github.io/awenimals/graphics-lab/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on) and the [main game](https://bhbmaster.github.io/awenimals/).
 
 ### How the branch is created
 
@@ -608,10 +633,11 @@ For a new fork without `gh-pages`, build the game first. In the source folder, c
 mkdir ../awenimals-pages
 git -C ../awenimals-pages init -b gh-pages
 git -C ../awenimals-pages remote add origin "$(git remote get-url origin)"
-cp -R dist/web/. ../awenimals-pages/
+mkdir -p ../awenimals-pages/graphics-lab
+cp -R dist/web/. ../awenimals-pages/graphics-lab/
 touch ../awenimals-pages/.nojekyll
-git -C ../awenimals-pages add .nojekyll index.html assets
-git -C ../awenimals-pages commit -m "Publish the first Awenimals build"
+git -C ../awenimals-pages add .nojekyll graphics-lab
+git -C ../awenimals-pages commit -m "Publish the first Graphics Lab preview"
 git -C ../awenimals-pages push -u origin gh-pages
 ```
 

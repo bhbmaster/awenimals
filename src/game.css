@@ -313,6 +313,16 @@ kbd {
   font: normal min(13.79cqw, 7.36vh)/1 Title;
   letter-spacing: -0.027em;
 }
+#pick h1 small {
+  display: inline-block;
+  vertical-align: middle;
+  margin: -.24em 0 0 .55em;
+  padding: .22em .36em .19em;
+  background: var(--gold);
+  color: var(--dark);
+  font: normal .31em/1.1 Body, sans-serif;
+  letter-spacing: .07em;
+}
 .sides {
   display: grid;
   grid-template-columns: 1fr 0.27fr 1fr;

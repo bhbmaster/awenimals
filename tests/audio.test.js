@@ -538,9 +538,9 @@ test('mute, pause and finish silence scheduled speech and responses', () => {
   }
 });
 
-test('returning players keep their ringside voice preference until they change it', (t) => {
+test('the Lab remembers its own voice setting and leaves both earlier settings untouched', (t) => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const storage = new Map([['meme-versus.commentary', 'false']]);
+  const storage = new Map([['meme-versus.commentary', 'false'], ['awenimals.commentary', 'false']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -549,11 +549,14 @@ test('returning players keep their ringside voice preference until they change i
     if (before) Object.defineProperty(globalThis, 'localStorage', before);
     else delete globalThis.localStorage;
   });
-  const returning = new Soundtrack();
-  assert.equal(returning.commentary, false);
-  returning.setCommentary(true);
-  assert.equal(storage.get('awenimals.commentary'), 'true');
-  assert.equal(new Soundtrack().commentary, true);
+  const lab = new Soundtrack();
+  assert.equal(lab.commentary, true);
+  lab.setCommentary(false);
+  assert.equal(new Soundtrack().commentary, false);
+  lab.setCommentary(true);
+  assert.equal(storage.get('awenimals.lab.commentary'), 'true');
+  assert.equal(storage.get('awenimals.commentary'), 'false');
+  assert.equal(storage.get('meme-versus.commentary'), 'false');
 });
 
 test('speaker switch persists separately, works without storage and leaves pet calls enabled', () => {

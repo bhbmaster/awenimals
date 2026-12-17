@@ -34,4 +34,6 @@ Use Node.js 20 or newer. Install dependencies with `npm ci` in a fresh checkout.
 
 Open `dist/index.html` offline. Serve `dist/web` locally with `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web`. Check the affected feature, pause, resume and return to the roster. For UI changes, check a small landscape viewport, rotation lock and touch. For effects, try Max and Low. Report any device or browser you could only simulate.
 
-Source lives on `main`. Keep generated builds and editable Blender scenes out of that branch. When publishing, follow the [Pages instructions](README.md#publishing-to-github-pages). Use a clean `gh-pages` checkout, preserve older hashed assets and preview pages, and verify the live build after deployment. A source push alone leaves the site unchanged.
+This preview lives on `graphics-lab`. Keep generated builds and editable Blender scenes out of source control. Publish the web build to **only** the `graphics-lab/` subdirectory of a clean `gh-pages` checkout. Preserve the main game at the root, older hashed assets and other previews. Follow the [Pages instructions](README.md#publishing-to-github-pages) and verify both URLs after deployment.
+
+When testing graphics, compare the same arena and weather on Max, Medium and Low with tracing on and off. Check a round reset and a collapse exit. The settings and stats use the `awenimals.lab.` prefix to keep the main game’s saves separate.

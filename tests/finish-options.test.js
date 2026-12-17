@@ -18,11 +18,13 @@ test('links override only this launch, and inaccessible storage still allows pre
     if (prop) Object.defineProperty(globalThis, 'localStorage', prop);
     else delete globalThis.localStorage;
   });
-  const store = new Map();
+  const store = new Map([['awenimals.celebration', 'nuzzle']]);
   Object.defineProperty(globalThis, 'localStorage', { configurable: true,
     value: { getItem: k => store.get(k), setItem: (k, v) => store.set(k,v) } });
   assert.equal(loadFinish(), 'shuffle');
   saveFinish('chase');
+  assert.equal(store.get('awenimals.lab.celebration'), 'chase');
+  assert.equal(store.get('awenimals.celebration'), 'nuzzle');
   assert.equal(loadFinish(' HighFive '), 'highfive');
   assert.equal(loadFinish('bad-value'), 'chase');
   assert.equal(loadFinish(), 'chase');

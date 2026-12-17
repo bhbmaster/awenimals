@@ -5,7 +5,7 @@ import { moveData } from '../src/combat.js';
 import { pets } from '../src/pets.js';
 import { lessonsFor } from '../src/lessons.js';
 
-const key = 'awenimals.stats.v1';
+const key = 'awenimals.lab.stats.v1';
 function browser(t, denied = false) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const data = new Map();
@@ -49,15 +49,20 @@ test('stats round-trip both seats, bests, fighters, all move IDs and pet-specifi
   assert.equal(store.read().last.sides[1].wins, 1);
 });
 
-test('a reset in another tab clears only the game stats, even for an older open tab', t => {
+test('a Lab reset reaches older Lab tabs and preserves production stats and preferences', t => {
   const { data } = browser(t);
+  data.set('awenimals.stats.v1', JSON.stringify({ career: { wins: 17 } }));
   data.set('awenimals.graphics', 'medium');
+  data.set('awenimals.lab.graphics', 'low');
+  const preserved = new Map(data);
   const first = createStatStore(), second = createStatStore();
+  assert.deepEqual(first.read(), emptyRecord());
   first.save({ career: { wins: 5 } });
+  assert.equal(JSON.parse(data.get(key)).career.wins, 5);
   assert.equal(second.read().career.wins, 5);
   assert.equal(second.reset(), true);
   assert.deepEqual(first.read(), emptyRecord());
-  assert.deepEqual([...data], [['awenimals.graphics', 'medium']]);
+  assert.deepEqual(data, preserved);
 });
 
 test('bad data cannot become markup, unsafe object keys, negative counts or a broken recap', t => {

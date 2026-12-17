@@ -5,6 +5,8 @@ import { Box3, Vector3 } from 'three';
 // into a jab. Fit soft volumes to the live pose without moving the hitboxes.
 const profiles = new WeakMap();
 const chest = { emmy: .21, enzo: .48, moo: .43, harambe: .47, punch: .25, pesto: .41 };
+// Half the muzzle width in units of the exported face's horizontal radius.
+const muzzleHalfWidth = { winstony: .36, barkleigh: .21 };
 
 function volume(radius) {
   return { center: new Vector3(), rx: radius, ry: radius, rz: radius };
@@ -38,6 +40,14 @@ function fit(rig) {
   face.rx = Math.hypot(m[0] * radii.x, m[4] * radii.y, m[8] * radii.z);
   face.ry = Math.hypot(m[1] * radii.x, m[5] * radii.y, m[9] * radii.z);
   face.rz = Math.hypot(m[2] * radii.x, m[6] * radii.y, m[10] * radii.z);
+  // On a rising strike the low, flat nose extends past the cheek oval.
+  // Its two corners sit at (±width, -.7, 1) in local face radii. Project
+  // both onto arena X so a pet turning toward the camera can still get close.
+  const width = muzzleHalfWidth[rig.pet.id];
+  if (width) {
+    const tip = m[8] * radii.z - .7 * m[4] * radii.y;
+    face.rx = Math.max(face.rx, Math.abs(tip) + Math.abs(m[0]) * width * radii.x);
+  }
   // The silverback's squared-off lower jaw reaches beyond the oval.
   if (rig.pet.id === 'harambe') {
     face.center.y -= .065;

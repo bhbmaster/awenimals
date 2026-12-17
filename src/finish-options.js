@@ -4,7 +4,7 @@ export const finishNames = {
   shuffle: 'Shuffle', nuzzle: 'Nuzzle', chase: 'Chase', jumps: 'Jumps', highfive: 'High five',
 };
 export const finishOptions = ['shuffle', ...celebrations];
-const key = 'awenimals.celebration';
+const key = 'awenimals.lab.celebration';
 
 // A shared link can demonstrate a single ending without replacing the
 // preference for the next session. Only an explicit setup change persists.

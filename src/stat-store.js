@@ -1,6 +1,6 @@
 // Version the key so an older tab can't rewrite a newer build's record.
-// Keep this separate from graphics and sound, including when forgetting stats.
-export const statKey = 'awenimals.stats.v1';
+// Pages subdirectories share storage. A Lab reset must leave the live game's record intact.
+export const statKey = 'awenimals.lab.stats.v1';
 const counts = [
   'attacks', 'hits', 'misses', 'blocked', 'damage', 'taken', 'bestCombo', 'bestDamage',
   'parries', 'blocks', 'pickups', 'reflects', 'specials', 'actions', 'knockouts',

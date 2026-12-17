@@ -26,6 +26,7 @@ const menuKeys = {
   Space: 'confirm',
   Escape: 'back',
   KeyM: 'settings',
+  KeyG: 'graphics',
   KeyC: 'help',
   KeyH: 'basics',
   KeyV: 'credits',
@@ -58,6 +59,7 @@ const menuPad = {
   4: 'stagePrev',
   5: 'stageNext',
   8: 'settings',
+  10: 'graphics',
   11: 'stats',
 };
 const matchPad = {

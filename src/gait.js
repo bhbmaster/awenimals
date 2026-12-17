@@ -2,6 +2,7 @@
 // the negative-facing fighter is also mirrored in local X. Keep this layer
 // downstream of combat, so neither frame rate nor graphics quality can affect a hit.
 import { Quaternion, Vector3 } from 'three';
+import { Inertia } from './inertia.js';
 
 const { abs, exp, sin, cos, PI, max, min } = Math;
 const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -57,7 +58,8 @@ function bind(r) {
   }));
   return {
     limbs, tail, samples, restore: false, biped: upright.has(pet.id),
-    x: null, pace: 0, reach: .73, thrust: 0, brake: 0, chest: 0, hips: 0, follow: 0,
+    x: null, pace: 0, reach: .73, thrust: 0, brake: 0, follow: 0,
+    inertia: new Inertia(pet, r.size),
   };
 }
 
@@ -73,11 +75,20 @@ export function advanceGait(r, p, dt, moving) {
     }
     g.restore = false;
   }
-  const dx = g.x === null || p.performanceWalk ? p.walk * dt : p.x - g.x;
+  // The arena clock continues through hit-stop. The combat clock can also
+  // repeat on a fast display or rewind for a practice reset. Interludes
+  // and standalone previews supply their own elapsed seconds instead.
+  const clock = p.performanceWalk ? undefined : r.gaitTime;
+  const rewind = g.newRound || (clock != null && g.clock != null && clock < g.clock);
+  g.newRound = false;
+  if (clock != null && g.clock != null) dt = max(0, clock - g.clock);
+  g.clock = clock;
+  const dx = g.x === null || p.performanceWalk ? (p.walk || 0) * dt : p.x - g.x;
   g.x = p.x;
-  const teleport = abs(dx) > max(0.5, 12 * dt);
+  const teleport = rewind || abs(dx) > max(0.5, 12 * dt);
+  const turn = g.dir !== undefined && g.dir !== p.dir;
   const strike = strikes.has(p.move?.name) && !p.stun && !p.y ? p.move : null;
-  const reset = teleport || g.dir !== p.dir || strike !== g.strike || (!moving && !strike);
+  const reset = teleport || turn || strike !== g.strike || (!moving && !strike);
   g.strike = strike;
   g.dir = p.dir;
   if (reset) {
@@ -85,6 +96,22 @@ export function advanceGait(r, p, dt, moving) {
       limb.locked = false;
       limb.correction.setScalar(0);
     }
+  }
+  if (teleport) {
+    g.pace = 0;
+    g.reach = .73;
+  }
+  // Signed in the local forward direction. Isolate deliberate steering
+  // and dash speed from pushbox separation and the authored attack drive.
+  const velocity = p.dash ? p.vx : p.walk;
+  const speed = moving ? max(-1.5, min(1.5, p.dir * (velocity || 0) / r.pet.speed)) : 0;
+  // Crouches, directed casts and choreographed gestures keep their authored
+  // silhouettes. Never store a pending recoil for the next neutral pose.
+  g.weighted = !(teleport || turn || p.stun || p.y || p.flip || p.performanceWalk ||
+    p.guard || p.duck || p.charge || (p.move && !strike) || reduced?.matches);
+  if (!g.weighted) {
+    g.inertia.reset(speed, p.landing || 0);
+    g.thrust = g.brake = g.follow = 0;
   }
   if (dt <= 0) return;
   const distance = moving && !teleport ? dx * p.dir : 0;
@@ -102,14 +129,17 @@ export function advanceGait(r, p, dt, moving) {
   r.step += distance * cadence / stride;
   r.step -= Math.floor(r.step);
 
-  // The shoulders take the initial landing, followed by the hips. Separate
-  // responses also let the tail trail the body as the fighter changes direction.
-  const grounded = !p.stun && !p.y && !p.performanceWalk;
-  g.thrust = follow(g.thrust, grounded ? p.dir * (p.thrust || 0) : 0, 29, dt);
-  g.brake = follow(g.brake, grounded ? p.dir * (p.brake || 0) : 0, 33, dt);
-  g.chest = follow(g.chest, grounded ? p.landing || 0 : 0, 46, dt);
-  g.hips = follow(g.hips, g.chest, 26, dt);
-  g.follow = follow(g.follow, g.thrust - g.brake, 12, dt);
+  if (!g.weighted) return;
+  g.inertia.advance(dt, speed, p.landing || 0);
+  // A second exponential follows the drive and brake for the tail. Integrate
+  // the moving target within this frame so a slower display adds no extra lag.
+  const thrust = p.dir * (p.thrust || 0), brake = p.dir * (p.brake || 0);
+  const driveDecay = exp(-29 * dt), brakeDecay = exp(-33 * dt), tailDecay = exp(-12 * dt);
+  g.follow = thrust - brake + (g.follow - thrust + brake) * tailDecay
+    + (g.thrust - thrust) * 12 / (29 - 12) * (tailDecay - driveDecay)
+    - (g.brake - brake) * 12 / (33 - 12) * (tailDecay - brakeDecay);
+  g.thrust = thrust + (g.thrust - thrust) * driveDecay;
+  g.brake = brake + (g.brake - brake) * brakeDecay;
 }
 
 // Scratch vectors are shared between limbs. No per-frame allocations for
@@ -214,13 +244,14 @@ function sway(tail, hips, phase, pace, lag) {
 const chest = new Vector3(), hips = new Vector3();
 export function applyGait(r, p, action) {
   const g = r.gait, { j } = r;
+  const w = g.inertia;
   const walking = action === 'stride' || action === 'dash';
-  const load = max(abs(g.thrust), abs(g.brake), g.chest, g.hips, abs(g.follow));
+  const load = max(abs(g.thrust), abs(g.brake), abs(g.follow), abs(w.chest.x),
+    abs(w.hips.x), abs(w.nod.x), abs(w.sway.x), abs(w.lag.x));
   const swing = g.strike;
   const brace = swing ? clamp((swing.dur - swing.age) / (swing.dur - swing.start)) : 0;
-  // Preserve flips, beam aim and special attacks. A grounded cancel can
-  // still inherit the previous step's weight transfer for a few frames.
-  if (p.stun || p.y || p.flip || (!walking && !brace && max(load, g.pace) < .002)) return;
+  if (p.stun || p.y || p.flip || p.guard || p.duck || p.charge || (p.move && !swing) ||
+      (!walking && !brace && max(load, g.pace) < .002)) return;
 
   for (const { node, point, turn } of g.samples) {
     point.copy(node.position);
@@ -230,18 +261,24 @@ export function applyGait(r, p, action) {
   const gain = reduced?.matches ? .35 : 1;
   const phase = r.step * PI * 2;
   const pace = walking ? g.pace : 0;
-  const push = brace ? sin(PI * clamp(swing.age / swing.start)) : 0;
+  const push = brace && g.weighted ? sin(PI * clamp(swing.age / swing.start)) : 0;
+  const carry = brace && g.weighted ? w.recovery(swing) : 0;
+  const headCarry = brace && g.weighted ? w.recovery(swing, w.neck) : 0;
+  const lift = swing?.name === 'upper' || swing?.name === 'breaker';
   const drive = (g.thrust + .58 * push) * gain, brake = g.brake * gain;
   const lean = drive + brake;
-  const landing = g.chest * gain;
+  const landing = w.chest.x;
   const shift = sin(phase - .25) * pace * gain;
-  const bow = .074 * drive + .104 * brake + .057 * landing;
+  const bow = .074 * drive + .104 * brake + .057 * landing + .051 * w.sway.x +
+    (lift ? -.063 : .076) * carry;
   // Push from the hips. Brake through the forequarters. Uphold the same
   // transfer on two legs by folding both impulses into the pelvis.
   const frontLoad = max(0, brake) + max(0, -drive);
   const rearLoad = max(0, drive) + max(0, -brake);
-  chest.set(.013 * shift, -.136 * landing - .066 * frontLoad, .077 * lean);
-  hips.set(-.016 * shift, -.135 * g.hips * gain - .062 * (rearLoad + (g.biped ? frontLoad : 0)), .034 * lean);
+  chest.set(.013 * shift, -.136 * landing - .066 * frontLoad + (lift ? .044 : -.036) * carry,
+    .077 * lean + .046 * w.sway.x + .096 * carry);
+  hips.set(-.016 * shift, -.135 * w.hips.x - .062 * (rearLoad + (g.biped ? frontLoad : 0)),
+    .034 * lean + .024 * carry);
   // A seated haunch or tucked belly is already supporting weight. Stop
   // folding there instead of driving the mesh and tail through the floor.
   // Emmy's control coordinates are relative to a somersault pivot.
@@ -258,6 +295,12 @@ export function applyGait(r, p, action) {
   j.pelvis.rotation.y += .055 * shift;
   j.rib.rotation.y -= .041 * shift;
   j.nape.position.addScaledVector(chest, .65);
+  // Stabilize the muzzle on compression, then let it nod as the shoulders
+  // rise again. Work on the sampled neck so the gaze and ear layers survive.
+  const nod = w.nod.x - landing;
+  j.nape.position.y -= .05 * nod;
+  j.nape.position.z += .055 * w.lag.x + .053 * (headCarry - carry);
+  j.nape.rotation.x += .074 * nod + .061 * w.lag.x + (lift ? -.064 : .064) * headCarry;
   // Aim the muzzle steadily while the spine turns underneath it.
   // Choreography already supplies its own tangent, including tight circles.
   const angle = r.pet.id === 'kitty' ? .079 : g.biped ? .345 : .217;

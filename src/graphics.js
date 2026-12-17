@@ -3,7 +3,25 @@ export const presets = [
   { id: 'medium', name: 'Medium', ratio: 1.15, pixels: 1555200, detail: 'Softer backgrounds and lighter shadows' },
   { id: 'low', name: 'Low', ratio: 0.85, pixels: 720000, detail: 'Fewer effects and lower resolution' },
 ];
-const key = 'awenimals.graphics';
+// The lab can share an origin with the main game. Keep these settings
+// independent so changing one never saves a link override for the other.
+const qualityKey = 'awenimals.lab.graphics';
+const rayKey = 'awenimals.lab.rayTracing';
+
+function read(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function save(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Privacy settings can disable storage. Keep the session's selection.
+  }
+}
 
 export function loadGraphics(requested) {
   // A shared link sets the initial preset without changing the device preference.
@@ -11,19 +29,20 @@ export function loadGraphics(requested) {
   const override = value === 'best' ? presets[0] : presets.find((p) => p.id === value);
   if (override) return override;
 
-  try {
-    const id = localStorage.getItem(key);
-    return presets.find((p) => p.id === id) || presets[0];
-  } catch {
-    return presets[0];
-  }
+  const id = read(qualityKey);
+  return presets.find((p) => p.id === id) || presets[0];
 }
 export function saveGraphics(preset) {
-  try {
-    localStorage.setItem(key, preset.id);
-  } catch {
-    // Privacy settings can disable storage. Keep the session's selection.
-  }
+  save(qualityKey, preset.id);
+}
+export function loadRayTracing(requested) {
+  const value = requested?.trim().toLowerCase();
+  if (value === 'on' || value === '1') return true;
+  if (value === 'off' || value === '0') return false;
+  return read(rayKey) === 'on';
+}
+export function saveRayTracing(enabled) {
+  save(rayKey, enabled ? 'on' : 'off');
 }
 
 // Cap the backing buffer on 4K / high-DPI displays. UI and hit testing

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { presets, resolution, loadGraphics, saveGraphics } from '../src/graphics.js';
+import { presets, resolution, loadGraphics, saveGraphics, loadRayTracing, saveRayTracing } from '../src/graphics.js';
+import { Inputs } from '../src/inputs.js';
 
 function withPreferences(check) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -18,17 +19,24 @@ function withPreferences(check) {
 
 test('start at Max, remember a chosen quality, tolerate unavailable or outdated storage', () => {
   withPreferences((prefs) => {
+    prefs.set('awenimals.graphics', 'medium');
     assert.equal(loadGraphics().id, 'max');
     for (const preset of presets) {
       saveGraphics(preset);
       assert.equal(loadGraphics(), preset);
     }
-    prefs.set('awenimals.graphics', 'legacy');
+    assert.equal(prefs.get('awenimals.graphics'), 'medium');
+    prefs.set('awenimals.lab.graphics', 'legacy');
+    prefs.set('awenimals.lab.rayTracing', 'invalid');
     assert.equal(loadGraphics().id, 'max');
+    assert.equal(loadRayTracing(), false);
     Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('Storage unavailable'); } });
     assert.equal(loadGraphics().id, 'max');
     assert.equal(loadGraphics('medium').id, 'medium');
+    assert.equal(loadRayTracing(), false);
+    assert.equal(loadRayTracing('on'), true);
     assert.doesNotThrow(() => saveGraphics(presets[2]));
+    assert.doesNotThrow(() => saveRayTracing(true));
   });
 });
 
@@ -48,6 +56,60 @@ test('graphics links override saved quality for this launch only', () => {
     saveGraphics(presets[1]);
     assert.equal(read('').id, 'medium');
   });
+});
+
+test('ray tracing starts off and links never persist either setting when the other is changed', () => {
+  withPreferences((prefs) => {
+    assert.equal(loadRayTracing(), false);
+    for (const value of ['on', '1', ' ON ']) assert.equal(loadRayTracing(value), true);
+    assert.equal(prefs.size, 0);
+    for (const preset of presets) {
+      saveGraphics(preset);
+      assert.equal(loadRayTracing(), false);
+      saveRayTracing(true);
+      for (const value of ['off', '0', ' Off ']) assert.equal(loadRayTracing(value), false);
+      for (const value of [undefined, null, '', 'invalid']) assert.equal(loadRayTracing(value), true);
+      assert.equal(loadGraphics('medium').id, 'medium');
+      saveRayTracing(false);
+      assert.equal(loadGraphics(), preset);
+    }
+    assert.deepEqual([...prefs.keys()].sort(), ['awenimals.lab.graphics', 'awenimals.lab.rayTracing']);
+  });
+});
+
+test('graphics shortcuts fire once on menus and leave training and shared play intact', (t) => {
+  const pad = { id: 'Xbox', index: 0, buttons: { 10: { pressed: false } } };
+  const target = new EventTarget();
+  for (const [key, value] of Object.entries({ window: target, navigator: { getGamepads: () => [pad] } })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, key, original);
+      else delete globalThis[key];
+    });
+  }
+  const actions = [];
+  const controls = new Inputs((action) => actions.push(action));
+  controls.poll();
+  const pressG = () => {
+    for (const type of ['keydown', 'keydown', 'keyup'])
+      target.dispatchEvent(Object.assign(new Event(type), { code: 'KeyG' }));
+  };
+  const clickStick = () => {
+    for (const pressed of [true, true, false]) {
+      pad.buttons[10].pressed = pressed;
+      controls.poll();
+    }
+  };
+  pressG();
+  clickStick();
+  controls.menu = false;
+  controls.training = true;
+  clickStick();
+  controls.training = false;
+  controls.assign('keyboard', 'keyboard');
+  pressG();
+  assert.deepEqual(actions, ['graphics', 'graphics', 'demo', 'heavy']);
 });
 
 test('quality steps limit pixel cost while preserving aspect ratio', () => {

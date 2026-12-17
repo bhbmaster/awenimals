@@ -6,7 +6,9 @@
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
-**New in [v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
+**New in [v1.2.1](https://github.com/bhbmaster/awenimals/tree/v1.2.1)** · [Watch Winstony in Training](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&p2=bender&arena=spring&weather=clear). Leave him sitting for a few seconds to see his slow blink and relaxed ears.
+
+**[v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
 
 **[Stats and personal bests](#stats-and-personal-bests)** · Press **Y** on the roster to see your last run, career records and fighter rankings.
 

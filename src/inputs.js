@@ -131,10 +131,14 @@ export class Inputs {
   // Until a selection is made the keyboard and first pad both work for P1.
   #assignment = null;
 
-  constructor(press, connected = () => {}) {
+  constructor(press, connected = () => {}, menuActivity = () => {}) {
     this.press = press;
     this.connected = connected;
+    this.menuActivity = menuActivity;
     window.addEventListener('keydown', (event) => {
+      // Even keys without a menu binding can stop an unattended advance.
+      // Ignore repeats from a button held since the final hit.
+      if (this.menu && !event.repeat) this.menuActivity();
       if (
         event.metaKey ||
         event.ctrlKey ||
@@ -401,7 +405,19 @@ export class Inputs {
         continue;
       const id = 'pad' + pad.index;
       const old = this.#pads.get(id);
-      next.set(id, readPad(pad, old?.id === pad.id ? old : null));
+      const previous = old?.id === pad.id ? old : null;
+      const state = readPad(pad, previous);
+      next.set(id, state);
+      // Include triggers and stick clicks with no menu command. A held
+      // button or the initial snapshot of a newly connected pad isn't a press.
+      if (this.menu && previous && this.#focused) {
+        for (const button of state.buttons) {
+          if (!previous.buttons.has(button)) {
+            this.menuActivity();
+            break;
+          }
+        }
+      }
     }
     const changed =
       next.size !== this.#pads.size || [...next].some(([id, pad]) => this.#pads.get(id)?.id !== pad.id);

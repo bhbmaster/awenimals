@@ -11,6 +11,21 @@ export const kinds = Object.keys(modeNames);
 export const modeFor = ([a, b]) =>
   a === 'cpu' && b === 'cpu' ? 'watch' : a !== 'cpu' && b !== 'cpu' ? 'local' : 'solo';
 
+// This menu appears once per decided battle. The leftmost action is both
+// the initial selection and the action taken when the countdown expires.
+// Solo can put the human on either side, including in a mirror match.
+export function resultMenu(mode, winner, human, { next, rematch, roster }) {
+  const watch = mode === 'watch';
+  const advance = watch || (mode === 'solo' && winner === human);
+  const forward = [watch ? 'Next fight' : mode === 'local' ? 'Next arena' : 'Next rival', next];
+  const repeat = ['Rematch', rematch];
+  const leave = [watch ? 'Fighter select' : 'Change fighters', roster];
+  return {
+    seconds: advance ? 5 : 0,
+    actions: advance ? [forward, repeat, leave] : [repeat, leave, forward],
+  };
+}
+
 // Each battle keeps its own score, regardless of who controls the two seats.
 export class Battle {
   wins = [0, 0];

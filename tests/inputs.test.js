@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Controls } from '../src/controls.js';
 import { layouts } from '../src/inputs.js';
 
-function rig(t) {
+function rig(t, menuActivity) {
   const target = new EventTarget();
   const events = [],
     labels = [],
@@ -20,6 +20,7 @@ function rig(t) {
   const controls = new Controls(
     (action) => events.push(action),
     (name) => labels.push(name),
+    menuActivity,
   );
   function key(type, code, props = {}) {
     const event = new Event(type, { cancelable: true });
@@ -40,6 +41,31 @@ function rig(t) {
   }
   return { controls, events, labels, key, pads, connect };
 }
+
+test('menu countdown sees new unbound key and trigger presses without stealing navigation', (t) => {
+  let presses = 0;
+  const { controls, events, key, connect } = rig(t, () => presses++);
+  const pad = connect();
+  assert.equal(presses, 0);
+  assert.equal(key('keydown', 'KeyJ'), false);
+  key('keydown', 'KeyJ', { repeat: true });
+  key('keyup', 'KeyJ');
+  assert.equal(presses, 1);
+  pad.buttons[7].pressed = true;
+  controls.poll();
+  controls.poll();
+  assert.equal(presses, 2);
+  assert.deepEqual(events, []);
+  pad.buttons[15].pressed = true;
+  controls.poll();
+  assert.equal(presses, 3);
+  assert.deepEqual(events, ['right']);
+  controls.menu = false;
+  key('keydown', 'KeyJ');
+  controls.menu = true;
+  controls.poll();
+  assert.equal(presses, 3);
+});
 
 test('practice shortcuts leave roster random and shared-keyboard attacks intact', (t) => {
   const { controls, events, key, connect } = rig(t);

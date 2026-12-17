@@ -4,7 +4,7 @@ import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
 import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
-import { Battle, exits, exitSequence, modeNames, screensaver, tournament } from './modes.js';
+import { Battle, exits, exitSequence, modeNames, resultMenu, screensaver, tournament } from './modes.js';
 import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
 import { basics, modeGuide, secondWind } from './help.js';
@@ -87,7 +87,7 @@ let mode = 'solo',
   panel,
   floor = 0,
   run = null,
-  exhibition = 0;
+  autoSeconds = 0;
 const boss = pets.findIndex((p) => p.id === 'micky');
 const home = stages.findIndex((s) => s.name === 'Spring');
 const watching = () => mode === 'watch' || saver();
@@ -114,11 +114,12 @@ const controls = new Inputs(press, (label, lost = []) => {
   hints();
   if (phase === 'moves' || phase === 'help') help(phase === 'moves', guideTab, guideSide);
   if (lost.length && activeRound()) pause();
+  if (lost.length && phase === 'result' && !watching()) stopAuto();
   if (phase === 'paused')
     $('overlay').querySelector('.choices button').textContent = disconnected()
       ? 'Reconnect controller'
       : 'Resume';
-});
+}, stopAuto);
 function disconnected() {
   return devices.some((id) => !controls.options().some((d) => d.id === id));
 }
@@ -828,7 +829,7 @@ function backToMenu(reconnect = false) {
     stage = run.stage;
     run = null;
   }
-  exhibition = 0;
+  autoSeconds = 0;
   match = battle = null;
   between = 0;
   controls.menu = true;
@@ -1346,7 +1347,7 @@ function ready() {
 // Keep the outgoing arena on screen until its replacement has rendered.
 // The drop and exit phases only advance the visuals, never the match clock.
 function startExit() {
-  exhibition = 0;
+  autoSeconds = 0;
   controls.menu = false;
   controls.reset();
   motions.reset();
@@ -1378,7 +1379,7 @@ async function start(drop = false) {
     if (run) return settings(true, () => showTower());
     return backToMenu(true);
   }
-  exhibition = 0;
+  autoSeconds = 0;
   $('overlay').className = 'loading';
   $('overlay').innerHTML =
     '<div role="status">' + stages[stage].name + '<span>Loading fighters</span></div>';
@@ -1501,10 +1502,10 @@ function nextArena() {
   startExit();
 }
 function stopAuto() {
-  if (!exhibition) return;
-  exhibition = 0;
+  if (!autoSeconds) return;
+  autoSeconds = 0;
   const line = $('auto-next');
-  if (line) line.textContent = 'Auto-play paused';
+  if (line) line.textContent = watching() ? 'Auto-play paused' : 'Choose when ready';
 }
 function result() {
   const w = match.players[match.winner],
@@ -1550,29 +1551,20 @@ function result() {
         ['Leave tournament', askLeave],
       ];
     }
-  } else if (watching()) {
-    heading =
-      tag(w.side) + ' / ' + stages[stage].name + ' / <span id="auto-next">Next fight in 5s</span>';
-    actions = [
-      ['Next fight', nextArena],
-      ['Rematch', start],
-      ['Fighter select', backToMenu],
-    ];
-    exhibition = 5;
   } else {
-    actions = [
-      ['Rematch', start],
-      ['Change fighters', backToMenu],
-      [
-        mode === 'local' ? 'Next arena' : 'Next rival',
-        mode === 'local'
-          ? () => {
-              stage = (stage + 1) % stages.length;
-              start();
-            }
-          : nextArena,
-      ],
-    ];
+    const menu = resultMenu(mode, w.side, primary(), {
+      next: mode === 'local' ? () => {
+        stage = (stage + 1) % stages.length;
+        start();
+      } : nextArena,
+      rematch: start,
+      roster: backToMenu,
+    });
+    actions = menu.actions;
+    autoSeconds = menu.seconds;
+    if (watching()) heading = tag(w.side) + ' / ' + stages[stage].name;
+    if (autoSeconds)
+      heading += ` / <span id="auto-next">${actions[0][0]} in ${autoSeconds}s</span>`;
   }
   const score = battle.wins[w.side] + '–' + battle.wins[1 - w.side];
   dialog(
@@ -1580,10 +1572,10 @@ function result() {
     `<section><small>${score} / ${heading}</small><h2>${victory}</h2>${tallyMarkup(mode, battleWins(), primary())}</section>`,
     actions,
   );
-  if (watching()) {
+  if (autoSeconds) {
     const row = $('overlay').querySelector('.choices');
     row.addEventListener('pointermove', stopAuto, { once: true });
-    row.addEventListener('pointerdown', stopAuto, { once: true });
+    if (!watching() && disconnected()) stopAuto();
   }
 }
 function advance(dt) {
@@ -1648,13 +1640,14 @@ function advance(dt) {
     }
   } else if (phase === 'result') {
     end += dt;
-    if (exhibition > 0) {
-      exhibition -= dt;
-      if (exhibition <= 0) {
-        exhibition = 0;
-        return nextArena();
-      }
-      $('auto-next').textContent = 'Next fight in ' + Math.ceil(exhibition) + 's';
+    // Use visible result time, excluding the cuddle and hidden tabs.
+    // Input is polled before advance(), so a last-frame press wins.
+    if (autoSeconds > 0) {
+      const prior = Math.ceil(autoSeconds);
+      autoSeconds = Math.max(0, autoSeconds - dt);
+      if (!autoSeconds) return choosing[0][1]();
+      if (Math.ceil(autoSeconds) !== prior)
+        $('auto-next').textContent = choosing[0][0] + ' in ' + Math.ceil(autoSeconds) + 's';
     }
   }
   world.render(
@@ -1704,6 +1697,9 @@ $('fight').onclick = launch;
 $('mode').onclick = () => settings();
 $('difficulty').onclick = chooseDifficulty;
 $('pause').onclick = pause;
+// A tap anywhere on the victory screen buys time to choose. Listening
+// once on the shared overlay avoids accumulating listeners across wins.
+$('overlay').addEventListener('pointerdown', stopAuto);
 $('commentary').onclick = toggleVoice;
 voiceIcon();
 $('sound').onclick = () => {
@@ -1779,6 +1775,7 @@ watchViewport(syncScreen);
 syncScreen();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {
+  if (phase === 'result' && !watching()) stopAuto();
   if (activeRound() && !watching()) pause();
 });
 document.addEventListener('visibilitychange', () => {

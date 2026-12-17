@@ -88,12 +88,14 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 | Mode | How to play |
 | --- | --- |
-| **Single player** | Play either side against the CPU on Easy, Normal or Hard. After a battle, **Next rival** changes your opponent and advances to the next arena. |
+| **Single player** | Play either side against the CPU on Easy, Normal or Hard. Win a battle and **Next rival** starts in five seconds. After a loss, **Rematch** is selected and the game waits for you. |
 | **Training** | Practice combos, moves and directional attacks against a dummy with unlimited meter, no clock and no food drops. Health recovers between attempts. |
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
 | **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the cuddle, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
+
+**After a solo win**, let the countdown finish to keep your fighter and face a new opponent in the next arena. Press any key or controller button, tap the screen or move the pointer over the choices to stop the countdown. Controls still work immediately. Move right once for **Rematch** or twice for **Change fighters** and your run recap.
 
 **Changing opponents.** Choose **Next rival** in single player, confirm the next floor’s fight in Tournament or advance to the next CPU matchup. The pets leave in a random animation and the next fighters drop in. All ten exits play before one repeats. **Rematch** and **Retry floor** go straight to round one.
 

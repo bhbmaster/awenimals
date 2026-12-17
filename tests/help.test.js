@@ -122,6 +122,7 @@ test('Play Fetch uses the guard button and beam clashes identify compatible atta
 });
 
 test('Modes marks only the active mode and explains the exits and rematch', () => {
+  assert.match(modeGuide('solo'), /Next rival starts in five seconds.*Move right once for Rematch/);
   for (const mode of kinds) {
     const html = modeGuide(mode);
     assert.doesNotMatch(html, /undefined/);

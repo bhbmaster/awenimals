@@ -127,7 +127,7 @@ export function basics(id, keys, mode) {
 }
 
 const modeTips = {
-  solo: 'Take on the CPU at Easy, Normal or Hard. Next rival keeps your pet and changes the opponent and arena.',
+  solo: 'Win a battle and Next rival starts in five seconds. Press any key or tap the screen to stop the countdown. Move right once for Rematch. After a loss, the game waits for you.',
   training: 'Practice combos and moves against a dummy with unlimited meter. Pick a drill and choose Demo to watch at half speed.',
   local: 'Play a friend on one screen. Share a keyboard, pair two controllers or use one of each.',
   watch: 'Watch two CPUs fight. The next match starts after five seconds. Move over the result buttons or press an arrow to stop the countdown.',

@@ -2,7 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pets } from '../src/pets.js';
 import { stages } from '../src/arenas.js';
-import { Battle, exitSequence, tournament, presets, modeFor, modeNames, screensaver } from '../src/modes.js';
+import { Battle, exitSequence, tournament, presets, modeFor, modeNames, screensaver, resultMenu } from '../src/modes.js';
+
+test('solo wins advance from the left after five seconds on either human seat', () => {
+  const next = () => {}, rematch = () => {}, roster = () => {};
+  for (const seat of [0, 1]) {
+    const win = resultMenu('solo', seat, seat, { next, rematch, roster });
+    assert.equal(win.seconds, 5);
+    assert.deepEqual(win.actions, [['Next rival', next], ['Rematch', rematch], ['Change fighters', roster]]);
+    const loss = resultMenu('solo', 1 - seat, seat, { next, rematch, roster });
+    assert.equal(loss.seconds, 0);
+    assert.deepEqual(loss.actions, [['Rematch', rematch], ['Change fighters', roster], ['Next rival', next]]);
+  }
+});
+
+test('local results wait for a choice and CPU shows retain Next fight', () => {
+  const callbacks = { next: () => {}, rematch: () => {}, roster: () => {} };
+  for (const winner of [0, 1]) {
+    const local = resultMenu('local', winner, 0, callbacks);
+    assert.equal(local.seconds, 0);
+    assert.deepEqual(local.actions.map(([label]) => label), ['Rematch', 'Change fighters', 'Next arena']);
+    const watch = resultMenu('watch', winner, 0, callbacks);
+    assert.equal(watch.seconds, 5);
+    assert.deepEqual(watch.actions[0], ['Next fight', callbacks.next]);
+  }
+});
 
 const exits = ['broom', 'tornado', 'comet', 'fan', 'balloons', 'trampoline', 'squirrel',
   'dust', 'blackhole', 'hole'];

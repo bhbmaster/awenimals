@@ -5,8 +5,10 @@ import { arsenal, beam } from './arsenal.js';
 import { arts } from './arts.js';
 import { canRally, updateRally, RALLY_POWER } from './comeback.js';
 import { trait } from './traits.js';
+import { advanceJump, gravity, steer } from './momentum.js';
 import { canEat, canBeg, updateFood } from './food.js';
 import { resolveClash } from './clashes.js';
+import { canTradeWaves, respondToWave } from './beam-response.js';
 import { MAX_HP, CHIP_DAMAGE, PURR_PULSES, toHP } from './health.js';
 export { MAX_HP };
 export const ROUND_SECONDS = 90;
@@ -164,6 +166,9 @@ function player(id, side) {
     vy: 0,
     vx: 0,
     walk: 0,
+    brake: 0,
+    thrust: 0,
+    landing: 0,
     hp: MAX_HP,
     maxHp: MAX_HP,
     meter: 100,
@@ -276,8 +281,8 @@ export class Match {
         p.flip = axis * p.dir < 0 ? -1 : 1;
         p.flipAge = 0;
         // A second jump starts above ground, so it has a longer arc.
-        const gravity = 19.6 * (p.physics.gravity ?? 1);
-        p.flipDuration = (p.vy + Math.sqrt(p.vy ** 2 + 2 * gravity * p.y)) / gravity;
+        const g = gravity(p);
+        p.flipDuration = (p.vy + Math.sqrt(p.vy ** 2 + 2 * g * p.y)) / g;
       }
       trait('jump', p, this.players[1 - p.side], { air });
       p.move = null;
@@ -539,6 +544,9 @@ export class Match {
     const r = this.random;
     const lv = Array.isArray(this.level) ? this.level[a.side] : this.level;
     const dist = Math.abs(b.x - a.x);
+    // Otherwise two CPUs always spend their opening meters on the same
+    // frame, favoring pairs with matching windups over deliberate replies.
+    if (this.time === dt && this.cpuSides[b.side] && canTradeWaves(a, b)) a.brain += (r() - 0.5) * 0.7;
     a.brain -= dt;
     a.def -= dt;
     a.slip -= dt;
@@ -554,6 +562,11 @@ export class Match {
       a.spacing = false;
       a.want = 0;
       a.queue.length = 0;
+    }
+    if (respondToWave(this, a, b, lv, attacks, moveCost)) {
+      a.want = a.def = a.slip = a.follow = 0;
+      a.spacing = false;
+      return {};
     }
     // A CPU commits to the same vulnerable held guard as a human.
     if (!a.stun && !a.move && !a.dash && !a.charge && !a.queue.length && !a.route &&
@@ -839,11 +852,7 @@ export class Match {
     const anchored = planted(p);
     if (anchored) p.vx = 0;
     p.guardTime = p.guard ? p.guardTime + dt : 0;
-    const speed = p.move?.name === 'air' ? 0.9 : p.move ? 0.24 : p.duck ? 0.33 : 1;
-    p.walk =
-      p.stun || p.guard || p.charge || p.dash || anchored
-        ? 0
-        : (i.axis || 0) * p.pet.speed * speed * (p.y > 0 ? (p.physics.airControl ?? 1) : 1);
+    steer(p, i.axis || 0, anchored, dt);
   }
   animateAttack(p, b, m, dt) {
     m.age += dt;
@@ -857,10 +866,13 @@ export class Match {
     }
     // Emmy touches down between chest bumps.
     if (m.name === 'spring' && m.age >= 0.25 && m.age - dt < 0.25) p.vy = 3.25;
-    // Start each new bound on its own beat, even if a rival avoided the last one.
+    // Velocity is integrated for this whole tick. Start each new bound
+    // when the previous beat has finished, not one tick before touchdown.
+    // At 120 Hz both of Enzo's 0.2 s intervals need the full 24 ticks.
     if (m.name === 'zoomies') {
+      const elapsed = m.age - dt + 1e-9;
       for (let i = 1; i < hits; i++) {
-        if (m.age >= i * gap && m.age - dt < i * gap) p.vy = spec.hop;
+        if (elapsed >= i * gap && elapsed - dt < i * gap) p.vy = spec.hop;
       }
     }
     const due = m.start + m.n * gap;
@@ -894,25 +906,19 @@ export class Match {
     if (p.move) this.animateAttack(p, b, p.move, dt);
     const nextX = p.x + (p.walk + p.vx) * dt;
     p.x = clamp(nextX, -EDGE, EDGE);
+    // A wall takes up the stride. Never bank speed against it and force
+    // the player to brake before they can step back out of the corner.
+    if (Math.abs(p.x) === EDGE && p.walk * p.x > 0) p.walk = 0;
     // A wall absorbs the long combo's launch. Reflect the lost travel back
     // onto a nearby attacker, with enough recoil to beat forward movement.
     if (nextX !== p.x && p.stun && b.combo >= LAUNCH_HITS && !planted(b) && Math.abs(p.x - b.x) < START_GAP) {
       b.x -= (nextX - p.x) * 1.5;
     }
     if (!p.dash) p.vx *= Math.exp(-(p.y > 0.01 ? 3.3 : 7) * dt);
-    const was = p.y;
     if (p.flip) p.flipAge += dt;
-    p.vy -= 19.6 * (p.physics.gravity ?? 1) * dt;
-    p.y += p.vy * dt;
-    if (p.y < 0) {
-      p.y = 0;
-      p.vy = 0;
-      p.airHop = true;
-      p.flip = 0;
-      if (was > 0) {
-        trait('land', p, b);
-        this.emit('land', p);
-      }
+    if (advanceJump(p, dt)) {
+      trait('land', p, b);
+      this.emit('land', p);
     }
   }
   step(input = {}, dt = STEP, input2 = {}) {
@@ -945,14 +951,19 @@ export class Match {
       this.updatePlayer(p, b, dt);
       this.updatePlayer(b, p, dt);
     }
-    const dx = b.x - p.x,
-      ad = Math.abs(dx);
-    if ((ad < 1.026 && Math.abs(b.y - p.y) < 0.87) || ad > MAX_GAP) {
-      const adjust = Math.sign(dx || p.dir) * ((ad < 1.026 ? 1.026 : MAX_GAP) - ad);
-      // A planted loaf stays put. The other fighter absorbs the separation.
-      const share = planted(p) ? 0 : planted(b) ? 1 : 0.5;
-      p.x = clamp(p.x - adjust * share, -EDGE, EDGE);
-      b.x = clamp(b.x + adjust * (1 - share), -EDGE, EDGE);
+    // Restore shoulder room gradually on the way down. Above 0.87 units
+    // a jump can still cross sides, even over a planted rival in the corner.
+    const dx = b.x - p.x, ad = Math.abs(dx);
+    const land = clamp((0.87 - Math.abs(b.y - p.y)) / 0.15, 0, 1);
+    const room = 1.026 * land * land * (3 - 2 * land);
+    if (ad < room || ad > MAX_GAP) {
+      const gap = Math.sign(dx || p.dir) * (ad < room ? room : MAX_GAP);
+      // A planted loaf holds its spot when possible. Clamp the pair as a
+      // unit so a wall never swallows half the correction at each step.
+      const share = planted(p) === planted(b) ? 0.5 : planted(p) ? 0 : 1;
+      const lo = Math.min(0, gap), hi = Math.max(0, gap);
+      p.x = clamp(p.x - (gap - dx) * share, -EDGE - lo, EDGE - hi);
+      b.x = clamp(b.x + (gap - dx) * (1 - share), -EDGE + hi, EDGE + lo);
     }
     // Resolve shots once, after both fighters have moved. A return uses
     // its own range budget while the animation keeps its full flight age.

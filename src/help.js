@@ -106,7 +106,7 @@ export function basics(id, keys, mode) {
       <div><strong>${ROUND_SECONDS}s</strong><small>Clock</small></div>
     </div>
     <section><strong>First to two <i class="win-marks" aria-hidden="true"></i></strong>
-      <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds for ${pets[id].name}’s cuddle finisher.</p>
+      <p>Empty your rival’s health bar or lead when time runs out. A tie gives both pets 1 HP and 8 more seconds. Win two rounds to see the pets celebrate.</p>
       ${tallyTips[mode] ? `<p>${tallyTips[mode]}</p>` : ''}</section>
     ${attacks}
     <section><strong>Defense</strong>
@@ -114,7 +114,7 @@ export function basics(id, keys, mode) {
     <section><strong>Play Fetch</strong>
       <p>Tap <kbd>${guard}</kbd> just before a projectile hits. Guard in the last ${parryMs} ms to return it ${boost(FETCH_SPEED)}% faster with +${FETCH_DAMAGE} base damage. A second parry absorbs it.</p></section>
     <section><strong>Beam clashes</strong>
-      <p>Time your beam or sound wave to fire within ${CLASH_WINDOW}s of your rival’s. When they meet head-on at the same height, both pets recoil. Both spend meter and neither takes damage.</p>
+      <p>Time your beam or sound wave to fire within ${CLASH_WINDOW}s of your rival’s. When they meet head-on at the same height, both pets recoil without taking damage. Each move costs its usual meter. A CPU with a compatible attack may answer your windup.</p>
       <p>${clashTip(id)}</p></section>
     <section><strong>Food drops</strong>
       <p>Grab a snack on the ground or in the air. Drops stop in overtime.</p>
@@ -147,6 +147,8 @@ export function modeGuide(current) {
     <section><strong>Arenas &amp; weather</strong>
       <p>Scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. Each outdoor battle gets one forecast for all rounds. Rematches draw again unless your link sets the weather.</p>
       <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>
+    <section><strong>Celebrations</strong>
+      <p>Choose <b>Mode → Celebration</b> before the battle. Shuffle avoids repeats. Pick Nuzzle for a slow blink and a nap, Chase for a victory lap, Jumps for two bounces or High five for a paw tap. Emmy uses her hind foot.</p></section>
     <section><strong>Transitions</strong>
       <p>Next rival and tournament advances pick a random exit. Screensaver cycles through ten exits in order. First come the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
       <p><b>Dust</b> scatters both pets on the breeze. <b>Black Hole</b> stretches the whole arena into glowing ribbons. <b>Hole</b> shrinks the scene to a pinpoint against black.</p>

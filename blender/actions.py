@@ -742,7 +742,7 @@ def sample(body, clip, t):
         # his distinctive side view. The rear paws stay alongside the haunch.
         look_fwd = fwd * 0.56
         h = chestUp * 0.245
-        rear = V((0, 0.246, -0.509)) - op["pelvis"]
+        rear = V((0, 0.278, -0.509)) - op["pelvis"]
         fore = V((0, 1.031 + h, 0.162 + look_fwd * 0.36)) - op["rib"]
         tilt = euler(-0.485 + pitch * 0.28, yaw, roll)
         setbone("pelvis", op["pelvis"] + rear, euler(-0.647))
@@ -894,10 +894,11 @@ def sample(body, clip, t):
                 sole = V((s * 0.099, 0.192, 0.316))
                 target = V((s * 0.095, W.y, 0.364))
             else:
-                S = V((s * 0.141, 0.292, -0.459))
-                bend = V((s * 0.164, 0.298, -0.135))
-                sole = V((s * 0.151, 0.121, -0.433))
-                target = V((s * 0.183, W.y, -0.221))
+                # Fold each hock under the knee and keep all four pads on the floor.
+                S = V((s * 0.145, 0.287, -0.620))
+                bend = V((s * 0.181, 0.456, -0.072))
+                sole = V((s * 0.172, 0.044, -0.327))
+                target = V((s * 0.175, 0.060, -0.098))
         elif not ankle:
             target = sole
         elif not stride and (front and amount > 0.1 or flip or clip == "jump"):

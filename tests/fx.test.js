@@ -240,6 +240,10 @@ test('Punch carries the same plush from a walking pose into a two-handed cuddle'
   pose({ walk: 1 }, 0, -1, false, 'stride', 0.2);
   const plush = model.getObjectByName('Punch orangutan');
   assert.ok(plush.visible && plush.position.x < -0.2);
+  pose({ walk: 1 }, 1, 1, true, 'stride', .2);
+  assert.ok(plush.position.distanceTo(pawL.position) < .2);
+  pose({ walk: 0 }, 2, 2, true, 'idle', .2);
+  assert.ok(plush.position.distanceTo(pawL.position) < .2);
   pawL.position.set(-0.19, 0.64, 0.69);
   pawR.position.set(0.19, 0.64, 0.69);
   pose({ walk: 0 }, 0.5, 1, true, 'hug', 0.4);

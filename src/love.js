@@ -246,7 +246,7 @@ export class Love {
     this.seeds = Array.from({ length: 128 }, () => [rand(), rand(), rand(), rand(), rand()]);
   }
 
-  update(t, winnerXYZ, loserXYZ) {
+  update(t, winnerXYZ, loserXYZ, palmHeight, sinceClap) {
     const { light, hearts, down, seeds } = this;
     light.begin();
     hearts.begin();
@@ -257,6 +257,17 @@ export class Love {
       b = loserXYZ;
     const pet = a.pet?.id;
     const palette = palettes[pet] || pink;
+    // A few warm glints around the actual pad contact. Leave the center
+    // clear so Emmy's little toe is still visible against a bigger paw.
+    if (palmHeight && sinceClap >= 0 && sinceClap < .24) {
+      const u = sinceClap / .24;
+      const radius = .125 + .21 * out(u);
+      for (let i = 0; i < 7; ++i) {
+        const theta = i * 2 * PI / 7 + .27;
+        light.add(gleam, i % 2 ? gold : white, 1 - u, radius * cos(theta),
+          palmHeight + radius * sin(theta), .61, .086 - .047 * u, theta);
+      }
+    }
     const x = (a.x + b.x) / 2,
       z = (a.z + b.z) / 2,
       base = (a.y + b.y) / 2,
@@ -295,7 +306,8 @@ export class Love {
             z + 0.89 * sin(angle), 0.236, angle + 1.34);
         }
       }
-      for (let i = 0; i < 49; i++) {
+      // Leave negative space over the ears and the slow blink.
+      for (let i = 0; i < 49; i += 3) {
         const [a1, a2, a3, a4, a5] = seeds[i];
         const first = i === 0,
           dir = i % 2 === 0 ? 1 : -1;
@@ -331,7 +343,7 @@ export class Love {
           roll,
         );
       }
-      for (let i = 0; i < 48; i++) {
+      for (let i = 0; i < 48; i += 2) {
         const [a1, a2, a3, a4] = seeds[i + 49];
         const u = (t - 1.46 - a3 * 1.74) / (0.64 + a4 * 0.52);
         if (u < 0 || u >= 1) continue;

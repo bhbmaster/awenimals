@@ -1,6 +1,6 @@
 # Working on Awenimals
 
-Awenimals is a browser fighting game built with plain JavaScript, Three.js and Web Audio. Keep bouts playful. A defeated pet gets cuddled and falls asleep. Spell the game **Awenimals** and the tribute cat **Micky**.
+Awenimals is a browser fighting game built with plain JavaScript, Three.js and Web Audio. Keep bouts playful. The pets celebrate together after the deciding round. Spell the game **Awenimals** and the tribute cat **Micky**.
 
 ## Leave a lesson with each change
 
@@ -19,6 +19,9 @@ Awenimals is a browser fighting game built with plain JavaScript, Three.js and W
 
 ## Know which files move together
 
+- [momentum.js](src/momentum.js) steers each fighter and integrates jumps. Keep walking velocity separate from knockback. [gait.js](src/gait.js) and [contact.js](src/contact.js) adjust only the visible poses. Check starts, stops, nose-to-nose attacks, corners and aerial crossovers from both sides.
+- [finish-options.js](src/finish-options.js) handles celebration preferences and sound cues. [celebration.js](src/celebration.js) places the pair after the final bell. [high-five.js](src/high-five.js) aligns the limbs. Check Emmy’s hind paw, Pesto’s flipper, a tall and short pair, and a mirror match. Test the handoff to an exit in Screensaver and to the results menu in Solo.
+- [clashes.js](src/clashes.js) decides which moves can meet. [beam-response.js](src/beam-response.js) gives the CPU a chance to answer a visible windup using regular inputs. Compare [clash rates](README.md#measure-beam-clashes) over full battles, reporting all matchups and eligible pairs separately.
 - [fight-stats.js](src/fight-stats.js) observes accepted attacks without changing combat or drawing random numbers. [stat-run.js](src/stat-run.js) commits completed battles and [stat-store.js](src/stat-store.js) keeps local records. Test a Next Rival chain, a tower retry, both human seats and a practice reset when changing these paths. Demos and spectator modes must leave player records alone.
 - Keep roster order and pet IDs stable. [pets.js](src/pets.js) defines identity and combo lessons. Check [moves.js](src/moves.js), [arsenal.js](src/arsenal.js), [arts.js](src/arts.js) and [traits.js](src/traits.js) for move definitions. Use the [Blender guide](blender/README.md) for models. Running the generator overwrites the selected scenes and GLBs. Back up hand edits and export only the fighters being changed.
 - Add an arena at the end of [arenas.js](src/arenas.js). Supply its 16∶9 `art/stageN.webp` preview, lighting, weather, interaction effects, music and share link. The URL uses the name or a one-based number. Source arrays start at zero. Check the picker with arrows and touch.

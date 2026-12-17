@@ -15,6 +15,10 @@ import { elementFor } from './moves.js';
 import { impact, react } from './reactions.js';
 import { Effects } from './fx.js';
 import { Snacks, markMirror } from './snacks.js';
+import { advanceGait, applyGait } from './gait.js';
+import { separatePoses } from './contact.js';
+import { celebration } from './celebration.js';
+import { highFive } from './high-five.js';
 import { Love } from './love.js';
 import { ShowProps } from './showProps.js';
 import { foodPosition } from './Comet.js';
@@ -278,20 +282,34 @@ function foldLimb(nodes, chain, side, angle) {
 
 // Start and end the turn with the paws out. The tighter radius at the apex
 // coincides with the fastest part of the spin. Emmy has her own authored clip.
-function somersault(r, p, dt, travel, kitty) {
+export function somersault(r, p, dt, travel, kitty) {
   if (travel === null && !r.tumble && r.lastTravel === null) return 0;
-  if (travel !== null) {
-    // An air hop can restart a turn while the cat is still upside down.
-    if (r.lastTravel == null || travel < r.lastTravel)
-      r.turnStart = Math.atan2(sin(r.tumble), cos(r.tumble));
-    r.tumble = blend(r.turnStart, p.flip * 2 * PI, ease(0.056, 0.924, travel));
-  } else {
-    // Getting hit or cancelling into a dive unwinds by the shortest arc.
-    r.tumble = Math.atan2(sin(r.tumble), cos(r.tumble)) * exp(-dt * 27);
-    if (abs(r.tumble) < 0.002 || p.y <= 0) r.tumble = 0;
+  if (travel === null) {
+    if (r.lastTravel !== null) {
+      // Sample once at interruption. Near upside down, follow the spin
+      // through instead of abruptly reversing as the angle wraps at ±π.
+      const direction = Math.sign(r.tumble - r.turnStart);
+      const arc = Math.atan2(sin(r.tumble), cos(r.tumble));
+      r.turnStart = direction * arc > .8 * PI ? arc - direction * 2 * PI : arc;
+      r.releaseTuck = pulse(r.lastTravel, .063, .31, .66, .93);
+      r.releaseAge = 0;
+      r.lastTravel = null;
+    }
+    // About 18 rad/s at the apex, easing to rest. Absolute elapsed time
+    // gives the same recovery at 30 and 120 Hz. The clip mixer already
+    // unfolds the limbs, so only the root pivot needs the remaining tuck.
+    r.releaseAge += dt;
+    const u = p.y <= 0 ? 1 : sat(r.releaseAge / max(.08, abs(r.turnStart) / 18));
+    const remaining = (1 - u) ** 2 * (1 + u);
+    r.tumble = remaining ? r.turnStart * remaining : 0;
+    return r.releaseTuck * remaining;
   }
+  // An air hop can restart a turn while the cat is still upside down.
+  if (r.lastTravel == null || travel < r.lastTravel)
+    r.turnStart = Math.atan2(sin(r.tumble), cos(r.tumble));
+  r.tumble = blend(r.turnStart, p.flip * 2 * PI, ease(0.056, 0.924, travel));
   r.lastTravel = travel;
-  const tuck = travel === null ? 0 : pulse(travel, 0.063, 0.31, 0.66, 0.93);
+  const tuck = pulse(travel, 0.063, 0.31, 0.66, 0.93);
   if (tuck) {
     for (const side of ['L', 'R']) {
       foldLimb(r.j, foreleg, side, (kitty ? 0.38 : 0.88) * tuck);
@@ -301,19 +319,24 @@ function somersault(r, p, dt, travel, kitty) {
   return tuck;
 }
 
+const rotatedUp = new T.Vector3();
+// The Blender origin lies between the paws. Restore the displacement of
+// the abdomen after rotating the model, including a partly recovered flip
+// on the deciding hit. Keep rig.x/y/z unchanged for the contact shadow.
+export function pivotAtBelly(rig) {
+  const radius = rig.size * (rig.pet.id === 'kitty' ? .94 : .84);
+  const { position, quaternion } = rig.model;
+  position.y += radius;
+  position.sub(rotatedUp.set(0, radius, 0).applyQuaternion(quaternion));
+}
+
+function celebrationFXTime(kind, t) {
+  const cue = kind === 'chase' ? 2.84 : kind === 'jumps' ? 2.57 : kind === 'highfive' ? 1.98 : 1.05;
+  return t < cue ? t - cue + 1.05 : t < 3.55 ? blend(1.05, 3.55, (t - cue) / (3.55 - cue)) : t;
+}
+
 const finalHa = (release) => pulse(release, -0.038, 0.055, 0.49, 0.76);
 
-// World units per Blender stride and shoulder-to-shoulder spacing for the
-// nap. Keep these keyed by species so new community pets inherit safe defaults.
-const strides = {
-  emmy: 1.14, kabosu: 1.34, moo: 1.05, pesto: 0.89, enzo: 1.53, kitty: 0.985,
-  rumi: 1.38, barkleigh: 1.53, badger: 0.953, harambe: 1.07, punch: 1.05,
-};
-const cuddleSpace = {
-  emmy: 0.351, pesto: 0.43, kitty: 0.372, enzo: 0.797, moo: 0.732, micky: 0.728,
-  rumi: 0.54, barkleigh: 0.788, badger: 0.631, harambe: 0.752, punch: 0.389,
-};
-const rhythms = [7.6, 12.1, 6.3, 8.2, 4.2, 13.5, 10.4, 5.6, 5.2, 8.6, 9.44, 6.56, 4.87, 9.2, 4.16, 8.38];
 const drives = [1.02, 1.24, 0.92, 1.1, 0.86, 1.14, 0.8, 1.24, 0.76, 0.97, 1.22, 1.09, 1.16, 1.17, 0.79, 1.19];
 
 // A direction sequence layers its own weight transfer over a fighter's
@@ -339,7 +362,7 @@ function motionTurn(fx, wind, beat, strike, u) {
   }
 }
 
-function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking = false) {
+function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, waking = false) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -355,9 +378,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
     badger = p.pet.id === 'badger',
     harambe = p.pet.id === 'harambe',
     punch = p.pet.id === 'punch';
-  const upYouGo = winner === 'rumi', couch = winner === 'barkleigh';
-  const snuggle = done ? ease(0.57, 1.75, end) : 0,
-    sleep = done && !won ? ease(1.93, 3.43, end) : 0;
+  const sleep = finale?.sleep ?? 0;
   const move = done ? null : p.move,
     art = move && artByName.get(move.name),
     n = art?.clip || move?.name || '';
@@ -375,15 +396,9 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   const catFlip = !done && !move && airborne && p.flip && style.flip && !em;
   const hurt = done ? 0 : sat(p.stun * 8),
     struck = done ? 0 : sat(p.flash * 7);
-  const speed = p.dash
-    ? 3.95
-    : abs(p.walk) / (r.size * (strides[p.pet.id] ?? 1.18));
-  r.step = (1 + r.step + dt * speed * (p.walk * d >= 0 ? 1 : -1)) % 1;
-  const action = done
-    ? won
-      ? 'hug'
-      : 'nap'
-    : n ||
+  advanceGait(r, p, dt, done ? finale.action === 'stride' :
+    jogging && !move && !airborne && !p.stun && !p.guard && !p.duck);
+  const action = done ? finale.action : n ||
       (p.stun
         ? 'hit'
         : airborne
@@ -404,9 +419,9 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   let phase,
     transition = 0.097;
   if (done) {
-    phase = won ? snuggle : ease(1.1, 3.33, end);
-    if (won && rumi) phase *= 1 - 0.69 * ease(1.81, 3.23, end);
-    transition = 0.3;
+    // A stride follows actual distance, even as the pair accelerates into a circle.
+    phase = finale.phase ?? (action === 'stride' ? r.step : (t * 0.65 + id * 0.12) % 1);
+    transition = 0.1;
   } else if (move) {
     // Peak of the authored swing meets the first active frame of the hitbox.
     phase =
@@ -548,10 +563,8 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
     if (n === 'groove' || n === 'shuffle') vocal = 0.91 * pulse(age, 0, 0.065, 0.17, 0.309);
   }
   if (art?.fx === 'wave' || art?.fx === 'spark') vocal = max(vocal, 0.79 * strike);
-  const rhythm = rhythms[id] ?? 8;
-  const nod = snuggle * (won ? sin((end - 1.18) * rhythm) * (micky ? 0.052 : 0.095) : 0.061);
   const angle = kitty
-    ? 0.414 + 0.301 * attack + 0.315 * snuggle
+    ? 0.414 + 0.301 * attack
     : em
       ? 0.716
       : pen
@@ -562,17 +575,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   const rise = n === 'upper' || n === 'breaker' ? beat : 0;
   const airborneStrike = n === 'air' || n === 'dive';
   const cast = casting ? pulse(age, 0, 0.58, move.start + 0.06, move.dur) : 0;
-  // For the lift, bring Rumi into the foreground and turn his partner's
-  // shoulders toward the camera so even Enzo's ears clear Rumi's face.
-  let inward = 0.458;
-  if (upYouGo) {
-    inward = won ? 0.295 : blend(enzo ? 0.848 : 0.63, inward, ease(2.04, 3.16, end));
-  }
-  if (couch && !won && enzo) inward = 0.661;
-  if (winner === 'badger' && !won) inward = enzo ? 0.846 : 0.61;
-  if (winner === 'harambe' && !won) inward = enzo ? 0.798 : 0.578;
-  if (winner === 'punch' && !won) inward = enzo ? 0.772 : 0.62;
-  const front = angle * (1 - inward * snuggle) + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
+  const front = angle + (kitty ? 0.66 : 0.15) * tuck + 0.13 * cast;
   r.rot = blend(r.rot, d, 1 - exp(-dt * 22));
   const side = r.rot;
   model.scale.x = d * r.size;
@@ -591,11 +594,11 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   const lob = shot && (pen || enzo || kitty) ? (pen ? -0.28 : 0.19) * beat : 0;
   const tail = shot && id === 3 && !art ? 2 * PI * ease(0, 0.71, u) : 0;
   const transfer = art ? motionTurn(art.fx, wind, beat, strike, u) * drive : 0;
-  const yaw = front * side + d * (twirl + pivot + twist + lob + tail + transfer);
+  const yaw = finale?.yaw ?? (front * side + d * (twirl + pivot + twist + lob + tail + transfer));
   const airTilt = airborneStrike
     ? (n === 'dive' ? (pen ? 0.61 : 0.37) : -0.14) * drive * beat * ease(0, 0.56, p.y)
     : 0;
-  const tilt = airTilt + r.tumble;
+  const tilt = finale?.tilt ?? (airTilt + r.tumble);
   model.rotation.set(tilt, yaw, 0, 'YXZ');
   let px =
     p.x -
@@ -625,35 +628,13 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
     if (n === 'mirage') py += 0.128 * sin(u * PI * 2) ** 2;
   }
   if (n === 'vacuum') py += 0.072 * sin(PI * u);
-  if (done) {
-    const pad = (rumi && won ? 0.404 : (cuddleSpace[p.pet.id] ?? 0.619)) * (p.pet.modelScale ?? 1);
-    const arrive = ease(0.12, 1.48, end);
-    px = blend(px, -d * (pad + (won ? 0.015 : 0)), arrive) + nod * d * 0.42;
-    py = blend(p.y, 0, ease(0, 0.49, end)) + (won ? sin(PI * ease(0.61, 1.54, end)) * 0.42 : 0);
-    if (won && em) py += 0.12 * abs(sin(end * 9)) * pulse(end, 1, 1.6, 2.9, 3.44);
-    if (rumi && won) {
-      // Set his feet and fold the two forelegs over the rival as they settle.
-      const cradle = ease(1.73, 3.2, end);
-      px += d * 0.07 * cradle;
-      for (const limb of ['L', 'R']) foldLimb(j, foreleg, limb, 0.3 * cradle);
-    }
-  }
-  r.x = px;
-  r.y = py;
-  const closeUp = upYouGo || winner === 'punch' || winner === 'badger';
-  const lead = closeUp ? 0.18 : couch ? 0.12 : -0.076;
-  const trail = closeUp || couch ? -0.053 : 0.102;
-  r.z = (won ? lead : trail) * snuggle;
-  model.position.set(px, py, r.z);
-  if (tilt) {
-    // The exported origin is between the feet. Translate around the abdomen
-    // instead of orbiting around that origin. Keep the floor shadow under p.
-    const radius = r.size * (kitty ? 0.94 : 0.84);
-    const offset = radius * sin(tilt);
-    model.position.x -= offset * sin(yaw);
-    model.position.y += radius * (1 - cos(tilt));
-    model.position.z -= offset * cos(yaw);
-  }
+  // Choreography specifies the planted foot origin. Only aerial combat
+  // rotations need to pivot about the animal's center of mass.
+  r.x = finale?.x ?? px;
+  r.y = finale?.y ?? py;
+  r.z = finale?.z ?? 0;
+  model.position.set(r.x, r.y, r.z);
+  if (tilt && !done) pivotAtBelly(r);
   // The unbaked gaze follows the rival independently from the body and neck.
   const h = j.head;
   let pitch = -0.022 + 0.029 * cos(t * 2.8),
@@ -779,37 +760,11 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
   }
   pitch += 0.32 * tuck - 0.121 * rise;
   if (airborneStrike) roll += 0.128 * drive * beat * (n === 'air' ? 1 : -1);
-  if (done) {
-    turn = blend(turn, won ? 0.37 : 0.14, snuggle);
-    roll += (won ? -0.116 : 0.188) * snuggle + nod;
-    pitch += nod + 0.075 * sleep;
-    if (won && id === 2) roll += snuggle * 0.179;
-    if (won && id === 3) roll -= snuggle * 0.152;
-    if (won && id === 5) pitch += 0.079 * snuggle * sin(14 * end);
-    if (won && badger) roll += 0.28 * snuggle;
-    if (won && harambe) pitch += 0.2 * snuggle;
-    if (won && punch) {
-      pitch += 0.249 * snuggle;
-      roll -= 0.195 * snuggle;
-    }
-    if (won && barkleigh) {
-      const nestle = ease(1.42, 3.16, end);
-      turn -= 0.22 * nestle;
-      roll += 0.25 * nestle;
-      pitch += 0.075 * nestle;
-    }
-    if (won && rumi) {
-      const nestle = ease(1.58, 2.86, end);
-      pitch += 0.419 * nestle;
-      roll += 0.235 * nestle;
-      turn += 0.224 * nestle;
-    }
-  }
-  h.rotation.set(pitch, (turn - front) * side * d, roll, 'YXZ');
+  if (done) h.rotation.set(finale.pitch, finale.turn, finale.roll, 'YXZ');
+  else h.rotation.set(pitch, (turn - front) * side * d, roll, 'YXZ');
   r.blink.value = max(
     sleep,
     (1 - aiming) * pulse((t + id * 0.3) % 3.14, 0, 0.071, 0.115, 0.206),
-    won ? snuggle * 0.69 : 0,
     (1 - aiming) * 0.77 * struck,
     id === 0 ? scan * 0.38 : 0,
   );
@@ -855,6 +810,7 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, winner, waking 
       }
     }
   }
+  if (!done || action === 'stride') applyGait(r, p, action);
   r.plush?.(p, t, end, won, clip, dt);
   const glow = art ? 0.05 * wind + 0.115 * strike : casting ? 0.078 * cast : n === 'nova' ? 0.11 * beat : shot ? 0.054 * beat : 0;
   const tint = glow ? (art?.color ?? style.colors[casting ? 1 : 0]) : p.parry > 0 ? 0x73dfff : p.purr > 0 ? 0xffae36 : 0xff6229;
@@ -878,7 +834,8 @@ function actor(rig, player, side) {
     head: rig.j.head.quaternion.clone(),
     blink: rig.blink.value,
     p: {
-      ...player, move: null, flip: 0, walk: 0, dash: 0, y: 0, vy: 0,
+      ...player, performanceWalk: true, thrust: 0, brake: 0, landing: 0,
+      move: null, flip: 0, walk: 0, dash: 0, y: 0, vy: 0,
       guard: false, duck: false, stun: 0, flash: 0, parry: 0, purr: 0, charge: 0,
     },
   };
@@ -1243,27 +1200,45 @@ export class World {
     const [a, b] = match.players;
     const mid = (a.x + b.x) * 0.5,
       dist = abs(a.x - b.x);
-    const close = done ? ease(0.14, 1.68, end) : 0;
+    // A close hit can leave the visible snouts farther apart than the
+    // gameplay anchors. Start on that exact frame, including a midair turn.
+    for (const r of rigs) {
+      if (!done) r.arrival = null;
+      else if (!r.arrival) {
+        r.arrival = {
+          x: r.x, y: r.y, z: r.z, root: r.model.quaternion.clone(), head: r.j.head.quaternion.clone(),
+        };
+        r.contact = 0; // The saved x already includes the previous frame's push.
+      }
+    }
+    const finale = done ? celebration(match.celebration, end, match.players, match.winner, rigs) : null;
+    const close = done ? ease(0.06, 1.06, end) : 0;
     const air = max(a.y, b.y) * (1 - close);
     // Leave a strip below the paws for the lesson. On phones the controls
     // wrap into more rows, so the tutor needs more of the frame.
     const practiceDistance = match.lesson ? (height < 500 ? 8.4 : 6.8) : 0;
     const cz = max(practiceDistance, cameraDistance(dist, cam.aspect, air));
-    this.cx = blend(this.cx, mid * (1 - close), 1 - exp(-dt * 7));
+    // The lap starts sooner than a nuzzle. Follow the actual pair instead
+    // of lagging behind an imagined path from the last combat midpoint.
+    if (finale) {
+      const center = (finale.players[0].x + finale.players[1].x) / 2;
+      this.cx = blend(this.cx, center, ease(0, .17, end));
+    } else this.cx = blend(this.cx, mid, 1 - exp(-dt * 7));
     this.cz = blend(
       this.cz,
-      blend(cz, max(4.33, 3.35 / (cam.aspect * 0.53)), close) +
+      blend(cz, max(finale?.distance ?? 4.33, 3.35 / (cam.aspect * 0.53)), close) +
         0.77 * pulse(end, 0.32, 0.83, 1.32, 1.66),
       1 - exp(-dt * (air > 0.12 ? 9 : 6)),
     );
     this.jolt *= exp(-dt * 17);
+    // A modest rise lets us see both pets when one runs behind the other.
+    const lap = done && match.celebration === 'chase' ? pulse(end, .15, .94, 2.50, 3.44) : 0;
     const lift = air * 0.47;
     cam.position.set(
       this.cx + sin(t * 177) * this.jolt + sin(t * 0.94) * 0.28 * close,
-      1.48 + lift * 0.31 + this.jolt * sin(t * 132) + 0.12 * close,
+      1.48 + lift * 0.31 + this.jolt * sin(t * 132) + 0.12 * close + 1.04 * lap,
       this.cz + this.introPush * intro,
     );
-    const winner = done && rigs[match.winner].pet.id;
     rigs.forEach((rig, i) => {
       let p = match.players[i];
       const won = match.winner === i;
@@ -1272,21 +1247,34 @@ export class World {
         won && p.move?.name === beam.name && p.move.age >= p.move.start
           ? finalHa(p.move.age - p.move.start + max(0, rest, end))
           : 0;
-      // Let the impact read, then land and catch a breath. Reserve the hug for the deciding round.
+      // Let the impact read, then land and catch a breath. Reserve the celebration for the deciding round.
       if (rest >= 0.12) {
         const y = max(0, p.y - 9.8 * (rest - 0.12) ** 2);
         p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won, stun: 0, flash: 0, parry: 0, purr: 0 };
       }
-      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, winner);
+      const finish = finale?.players[i];
+      if (finish) {
+        // Never advance combat or reuse the last hit's impulse for a victory lap.
+        const dir = i === finale.left ? 1 : -1;
+        p = { ...p, dir, performanceWalk: true, walk: dir * finish.walk, dash: 0,
+          x: finish.x, y: finish.y, vy: 0, thrust: 0, brake: 0, landing: 0,
+          guard: false, duck: false, stun: 0, flash: 0, move: null, flip: 0 };
+      }
+      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, finish);
+      if (finish && end < .36) {
+        const mix = 1 - ease(0, .36, end);
+        rig.model.quaternion.slerp(rig.arrival.root, mix);
+        rig.j.head.quaternion.slerp(rig.arrival.head, mix);
+        rig.model.position.y = rig.y = blend(rig.y, rig.arrival.y, mix);
+        pivotAtBelly(rig);
+      }
     });
-    if (winner === 'rumi') {
-      // Up You Go. His front paws clasp before he hoists his playmate,
-      // then both settle in sync with the sleepy part of the nap clip.
-      const liftMate = pulse(end, 1.14, 1.69, 1.76, 2.52);
-      const resting = rigs[1 - match.winner];
-      resting.y += 0.193 * liftMate;
-      resting.model.position.y = resting.y;
-    }
+    const palmHeight = finale?.contact
+      ? highFive(rigs[finale.left], rigs[1 - finale.left], finale.contact)
+      : 0;
+    // After arrival, the pair travels in depth and may exchange screen
+    // sides. Stop enforcing left/right order before they begin the lap.
+    if (end < .7) separatePoses(rigs, match.players, dt, 1 - ease(.35, .7, end));
     scene.updateMatrixWorld();
     const aim = (match.lesson && height < 500 ? 0.86 : 1.1) + lift - 0.16 * close;
     const inset = done ? 0.025 : this.scoreInset;
@@ -1300,7 +1288,10 @@ export class World {
     this.lights.update(rigs);
     this.fx.update(dt, match, rigs);
     this.snacks.update(dt, match);
-    if (done) this.love.update(end, rigs[match.winner], rigs[1 - match.winner]);
+    // Keep the lap and jump silhouettes clear. The hearts arrive with
+    // the clap or the settling pair, instead of floating between runners.
+    if (done) this.love.update(celebrationFXTime(match.celebration, end),
+      rigs[match.winner], rigs[1 - match.winner], palmHeight, end - 2);
     this.focus.render(blur + 0.41 * close);
   }
   clear() {

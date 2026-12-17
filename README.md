@@ -4,7 +4,9 @@
 
 **[Play in your browser](https://bhbmaster.github.io/awenimals/)** · [Start Screensaver](https://bhbmaster.github.io/awenimals/?m=screensaver) · [Share a matchup](#share-a-matchup) · [Meet the pets](PETS.md) · [Add your pet](CONTRIBUTING.md) · [Animal credits](#animal-credits) · [Game credits](#credits)
 
-Sixteen pets, nine arenas and one rule for the winner. Cuddle your rival until they fall asleep.
+Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
+
+**Trying the `realistic-physics` branch?** [Build and run it locally](#run-locally) to try the new footwork, Winstony and Bender models, CPU beam replies and [celebrations](#celebrate-together). The GitHub Pages links open the published game. Pushing a branch leaves that game unchanged.
 
 **[Stats and personal bests](#stats-and-personal-bests)** · Press **Y** on the roster to see your last run, career records and fighter rankings.
 
@@ -28,7 +30,7 @@ The individual views use matching crops from 2688 × 1512 in-game frames. The fu
 | [Enzo and Kabosu on Treasure Island · Medium](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=enzo&p2=kabosu&arena=treasure-island&graphics=medium) | Watch how the ears and chest move as the dogs run. |
 | [Micky and Winstony at Spring · Low](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=micky&p2=winstony&arena=spring&graphics=low) | Check the paw placement and weight shifts on a lighter graphics setting. |
 
-The updated animals are live at [the regular game address](https://bhbmaster.github.io/awenimals/). Add `&graphics=max`, `&graphics=medium` or `&graphics=low` to a matchup URL to choose the starting quality. Existing links under `/awenimals/realism/` still work.
+The comparison gallery shows the earlier lighting and coat update. Add `&graphics=max`, `&graphics=medium` or `&graphics=low` to a matchup URL to choose the starting quality. Existing links under `/awenimals/realism/` still work.
 
 The Blender edits use the pets’ photos as the primary reference. The [Golden Retriever Club](https://grca.org/about-grca/akc-breed-standard/) and [National Shiba Club](https://www.shibas.org/newstand/judge.html) provide additional landmarks for chest depth, leg length and proportions. Dog model scale is separate from combat size, so the visual changes preserve attack reach and match balance.
 
@@ -70,11 +72,13 @@ Start with [Enzo against Micky](https://bhbmaster.github.io/awenimals/?pet=enzo)
 
 ![Enzo faces Micky at Treasure Island with San Francisco across the bay](preview/treasure.jpg)
 
-Pull apart to see more of the arena, then dash back in for a close-up. Each pet has its own jump height, weight, air control, gravity and dash.
+Pull apart to see more of the arena, then dash back in for a close-up. Try reversing direction on the ground. Your pet braces, shifts weight and pushes off the other way. Jump while moving, then release the stick or movement key. The leap carries you forward, and the legs bend on landing. You can still attack or guard the moment you touch down.
+
+Try walking two pets nose to nose. Their heads and bodies make room for each other, while paws can still reach across for a swipe. Jump over a rival and watch the higher pet pass behind the lower one. [See the animal movement references](PETS.md#from-sitting-to-sprinting).
 
 **Win two rounds to take the battle.** Outside Training, each round starts with **1,000 HP**, a full move meter and **90 seconds**. Empty your rival’s health bar or lead when time runs out. An exact tie gives both pets 1 HP and eight more seconds. The tiebreaker repeats until one pet leads.
 
-The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. The winner cuddles the other pet to sleep only after the deciding win. The [tally at the bottom](#stats-and-personal-bests) counts whole battles.
+The gold diamonds beside each name show rounds won. A 1–1 split sends you to the final round. Your fighters and arena stay in place between rounds, while food, boosts, health and meter reset. Both pets [celebrate](#celebrate-together) after the deciding round. The [tally at the bottom](#stats-and-personal-bests) counts whole battles.
 
 **Catch a snack.** Food drops at random during a match. Jump to catch it or walk over it before it disappears. A red apple restores up to **53 HP** to an injured pet. A golden fish boosts attack power by **25% for six seconds**. Watch the countdown under your health bar. Snacks stop dropping in the tiebreaker.
 
@@ -93,7 +97,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 | **Local versus** | Play together on one screen using two controllers, a controller and keyboard, or one [shared keyboard](#share-a-keyboard). **Next arena** keeps both pets. |
 | **CPU vs CPU** | Pick both pets and select **Watch**. After the deciding round, a five-second countdown starts a new matchup in the next arena. Press an arrow key or move the pointer over the result buttons to stop the countdown. Choose **Next fight**, **Rematch** or **Fighter select**. |
 | **Tournament** | Choose your pet and select **Climb tower**. Visit five shuffled arenas before facing Micky at Spring, even if you’re playing as Micky. **Retry floor** starts a new battle at 0–0 against the same opponent in the same arena. You keep your cleared floors. **Leave tournament** asks for confirmation. Choose **Keep playing** to return to the same floor or result. |
-| **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the cuddle, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
+| **Screensaver** | Pick both pets and the arena for the opening battle. Both CPUs play to two wins. After the celebration, the pets leave together and a new pair drops in. Every pet and arena gets a turn before the rotation repeats. |
 
 **After a solo win**, let the countdown finish to keep your fighter and face a new opponent in the next arena. Press any key or controller button, tap the screen or move the pointer over the choices to stop the countdown. Controls still work immediately. Move right once for **Rematch** or twice for **Change fighters** and your run recap.
 
@@ -114,6 +118,19 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 **Check the balance.** Run [the CPU round robin](#test-the-fighter-balance) to see each pet’s win rate. Both seats play every matchup at all three difficulties.
 
 ![The six tournament floors leading to Micky at Spring](preview/tower.jpg)
+
+### Celebrate together
+
+On the roster, open **Mode → Celebration**, cycle to the ending you want and choose **Apply**. Your browser remembers your choice. The default **Shuffle** avoids showing the same ending twice in a row. Training has no final bell, so its celebration control is disabled.
+
+The celebration happens before the exit animation. For example, the pair can high-five and then run off after a squirrel. To skip straight to an ending, [serve the web build locally on port 8000](#run-locally) and open one of the previews below. Screensaver moves on to a new matchup after the preview. It leaves your stats alone.
+
+| Celebration | Watch for | Local preview |
+| --- | --- | --- |
+| **Nuzzle** | The pair settle cheek to cheek. One pet keeps watch while the other nods off. | [Winstony and Bender](http://127.0.0.1:8000/?m=screensaver&p1=winstony&p2=bender&arena=spring&preview=nuzzle) |
+| **Chase** | The pets run a lap around each other, taking turns passing close to the camera. | [Rumi and Barkleigh](http://127.0.0.1:8000/?m=screensaver&p1=rumi&p2=barkleigh&arena=treasure-island&preview=chase) |
+| **Jumps** | The winner springs up first. The other pet follows a beat later, and they go higher on the second jump. | [Punch and Pesto](http://127.0.0.1:8000/?m=screensaver&p1=punch&p2=pesto&arena=zoo&preview=jumps) |
+| **High five** | The pets meet in the middle for a paw tap. Emmy hops up and uses a hind leg. | [Emmy and Micky](http://127.0.0.1:8000/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive) |
 
 ## Stats and personal bests
 
@@ -162,6 +179,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 - **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
+- **Celebration** (`celebration`) accepts `shuffle`, `nuzzle`, `chase`, `jumps` or `highfive`. Add `&celebration=chase` to watch a lap after each battle for this visit. To see one ending right away, use `?m=screensaver&preview=chase`. Swap `chase` for any of the other three endings.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline`, `squirrel`, `dust`, `blackhole` or `hole`. The first exit plays after the opening battle. Screensaver then cycles through the list in order. Use `preview` in place of `exit` to watch a transition right away.
 
 ## Controls
@@ -248,7 +266,8 @@ In **Local versus**, set both players to **Keyboard** and choose **Apply**. The 
 - **Move and defend.** Double-tap left or right to dash. Hold duck to slip under high attacks. Duck just before impact to evade one strike, even a mid. Low attacks still connect. Guard just before a hit to parry.
 - **Chip damage.** Blocking a special that spends meter costs up to 9 HP per hit and always leaves you at least 1 HP. A parry or Micky’s loaf blocks all chip damage.
 - **Play Fetch.** Tap **Guard** just before a projectile like Enzo’s tennis ball reaches you. Start guarding within 142 ms of impact and it flies back 15% faster with 2 extra points of base power (about 9 HP before modifiers). A second perfect guard catches it. Hold **Guard** to block the rest of a volley. During [Micky’s beam chant](#mickys-beam), only a perfect guard works.
-- **Beam clash.** Compatible beams and sound waves cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil and spend their meter without taking damage. Check **Help → Basics** for compatible moves. Try [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later.
+- **Beam clash.** Compatible attacks cancel when they meet head-on at a similar height and fire within 0.16 seconds of each other. Both pets recoil without taking damage. Each pays the normal cost of its move. Barkleigh’s **Yappy Hour** is free and Pop Cat’s **Bubble Burst** costs 50 meter. Check **Help → Basics** for your fighter’s compatible moves.
+- **Try the timing.** Open [Micky vs Rumi on Volcano](https://bhbmaster.github.io/awenimals/?m=local&p1=micky&p2=rumi&arena=volcano) on a shared keyboard. At the start of the round, charge Micky’s **Meowhamehamea** with **Left Shift+Y**, then trigger Rumi’s **Laser Eyes** with **Right Shift+L** about 1.1 seconds later. In solo play the CPU sometimes answers a visible windup with a wave of its own. It still needs the right move, meter, range and timing.
 - **Attack low or launch.** Hold duck and tap light to sweep, or tap heavy for an uppercut. When it lands, jump toward your rival. Hit light in the air, then heavy to dive.
 - **Try a combo.** Get close and press **J → J → K → W → J → K**. Press each attack as the previous one lands. Hold toward the other pet when you jump to stay in reach.
 - **Open Help.** Choose **Help** on fighter select or the pause menu, or press **H**. **Basics** covers health, defense, meter, food drops and Second Wind. **Modes** explains match rules and transitions. Use left and right to change tabs, up and down to scroll and **Esc** to return.
@@ -508,6 +527,12 @@ node tools/balance.mjs 20 101 --json > /tmp/awenimals-rates.json
 ```
 
 Each set gives a fighter 90 rounds against other pets. Set zero also runs 48 same-pet matchups. The report excludes those from the win rates because the same pet always wins and loses. Compare the same seed sets before and after a change. Save a different set for a final check. CPU results can uncover a missed combo or an overpowered move, but human players can find other strategies.
+
+### Measure beam clashes
+
+Run `node tools/clash-rate.mjs 1 101` to simulate first-to-two battles from seed set 101. [The script](tools/clash-rate.mjs) tests CPU matches and three solo scenarios. The solo player opens each round with Micky’s beam, Winstony’s Hakai or Rumi’s lasers and follows with ordinary strikes. Vary the first number to run more sets or the second to try fresh seeds.
+
+Read **battle %** for the share of full battles with at least one clash. The **all** row includes pairs where a clash is impossible. The **eligible** row counts only pairs where both pets have a compatible attack. A battle with three clashes still counts once.
 
 ### Generate all 16 animals in Blender
 

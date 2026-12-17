@@ -73,7 +73,9 @@ export function attachPunchPlush(rig) {
   const left = new T.Vector3(), right = new T.Vector3(), inverse = new T.Matrix4();
   let cuddle = 0;
   return (p, t, end, won, clip, dt = 1 / 60) => {
-    const hold = hugs.has(clip) || end >= 0;
+    // A victory lap still needs one free hand. Only the two-handed
+    // clips bring the toy in to the chest, even after combat stops.
+    const hold = hugs.has(clip);
     // The remaining gap shrinks exponentially. Two half steps close the same
     // amount as one full step when the target stays put.
     cuddle += ((hold ? 1 : 0) - cuddle) * (1 - exp(-22 * dt));

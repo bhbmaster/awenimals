@@ -1,13 +1,13 @@
 # Meet the pets
 
-The sixteen fighters include four family pets, internet favorites and animals from zoos and an aquarium. The special moves and cuddle finishes are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
+The sixteen fighters include four family pets, internet favorites and animals from zoos and an aquarium. The special moves and [celebrations](README.md#celebrate-together) are original game interpretations. This is an unofficial fan project with no endorsement from the families, creators or institutions below.
 
 ## Family pets and a dancing cat
 
-- **[Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh)** (say “BARK-lee”) loves squirrels, tossing balls, tearing up bones and barking about it all. In the arena she lets out two barks for **Yappy Hour**. Land **Fetch** and bark within two seconds to see her chase the ball. **Squirrel Toss** gives one squirrel a lift. **Squirrel Stampede** calls in four at once. She winds down with **Couch Cuddles**.
-- **[Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi)** (say “ROOM-ee,” like “roomy”) is the curly white dog in the red harness. He wrestles his stuffy when someone makes it fight back, or takes on his buddy Dexter, the dog next door. That’s where **Stuffy Tug** and **Dexter Dash** come from. Most of the time he’s begging for treats. Pick someone else up and Rumi hugs your leg with a long “c’mon!” whine. Listen for it in **Pick Me Up**. His win ends with **Up You Go**.
-- **[Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo)** is a golden retriever. Watch his chin dip and his head tilt during **Puppy Eyes**. His **Best Friend** trait draws a grounded rival close enough for a heavy strike and a **High Five**. An airborne, guarding or armored rival can resist the pull. Listen for the whimper, the full bark in **Woof**, and a bark on the first and last of the three **Golden Zoomies** bounds. His win ends with a **Golden Snuggle**.
-- **[Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty)** takes inspiration from Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). In the game, a jab and two alternating paw taps from **Groove** activate **On Beat**. For one second, a standing heavy sends the other pet into the air. **Cat Dance** has three beats and **Disco Fever** has four kicks. The win ends with a **Slow Dance**. Kitty’s new synthetic voice and original percussion are made for the game. The audio contains no samples from the video or its song.
+- **[Barkleigh](https://bhbmaster.github.io/awenimals/?pet=barkleigh)** (say “BARK-lee”) loves squirrels, tossing balls, tearing up bones and barking about it all. In the arena she lets out two barks for **Yappy Hour**. Land **Fetch** and bark within two seconds to see her chase the ball. **Squirrel Toss** gives one squirrel a lift. **Squirrel Stampede** calls in four at once. Choose **Nuzzle** to see **Couch Cuddles** when she wins.
+- **[Rumi](https://bhbmaster.github.io/awenimals/?pet=rumi)** (say “ROOM-ee,” like “roomy”) is the curly white dog in the red harness. He wrestles his stuffy when someone makes it fight back, or takes on his buddy Dexter, the dog next door. That’s where **Stuffy Tug** and **Dexter Dash** come from. Most of the time he’s begging for treats. Pick someone else up and Rumi hugs your leg with a long “c’mon!” whine. Listen for it in **Pick Me Up**. That same plea gave his **Up You Go** finisher its name.
+- **[Enzo](https://bhbmaster.github.io/awenimals/?pet=enzo)** is a golden retriever. Watch his chin dip and his head tilt during **Puppy Eyes**. His **Best Friend** trait draws a grounded rival close enough for a heavy strike and a **High Five**. An airborne, guarding or armored rival can resist the pull. Listen for the whimper, the full bark in **Woof**, and a bark on the first and last of the three **Golden Zoomies** bounds. After all that running, he’s ready for a **Golden Snuggle**.
+- **[Kitty Cat](https://bhbmaster.github.io/awenimals/?pet=kitty)** takes inspiration from Steve Ibsen’s [The Kitty Cat Dance](https://www.youtube.com/watch?v=SaA_cs4WZHM). In the game, a jab and two alternating paw taps from **Groove** activate **On Beat**. For one second, a standing heavy sends the other pet into the air. **Cat Dance** has three beats and **Disco Fever** has four kicks. For an encore, try **Nuzzle** to see Kitty’s **Slow Dance**. Kitty’s new synthetic voice and original percussion are made for the game. The audio contains no samples from the video or its song.
 - **Micky** (pronounced “Mickey”) tucks into a loaf when other pets get close. His [family tribute](#in-memory-of-micky) explains how a tiny meow and a very long purr became **High Note**.
 
 ## Public references
@@ -35,7 +35,7 @@ Watch the two ends of the body during a run. A foraging badger keeps its nose cl
 
 ### Harambe
 
-[Cincinnati Zoo’s introduction](https://cincinnatizoo.org/new-rookie-silverback-in-gorilla-world-for-spring-training/) describes Harambe as a curious young western lowland silverback who used sticks to reach things. The zoo filmed [his first outing in Gorilla World](https://www.youtube.com/watch?v=jKGSmRC7FUk) in 2015. After he died in 2016, [online memorials spread from Instagram to Twitter](https://www.theguardian.com/technology/2016/aug/12/harambe-the-meme-that-refused-to-die). His victory here ends in a **Big Bear Hug**.
+[Cincinnati Zoo’s introduction](https://cincinnatizoo.org/new-rookie-silverback-in-gorilla-world-for-spring-training/) describes Harambe as a curious young western lowland silverback who used sticks to reach things. The zoo filmed [his first outing in Gorilla World](https://www.youtube.com/watch?v=jKGSmRC7FUk) in 2015. After he died in 2016, [online memorials spread from Instagram to Twitter](https://www.theguardian.com/technology/2016/aug/12/harambe-the-meme-that-refused-to-die). A pair of arms that long inspired his **Big Bear Hug** finisher.
 
 For **Knuckle Tap**, let his long arms take his weight first. For **Chest Beat**, lift the torso and cup the hands for a hollow sound. [San Diego Zoo](https://animals.sandiegozoo.org/animals/gorilla) describes both the knuckle walk and the cupped hands. The [Wisconsin National Primate Research Center](https://primate.wisc.edu/primate-info-net/pin-factsheets/pin-factsheet-gorilla/) describes a range of calls from grunts to a series of hoots that can accompany chest beats. Listen for two low grunts in the game, with the second one held longer.
 
@@ -60,6 +60,12 @@ These notes describe the animals in the linked clips. Timings are approximate in
 | Moo Deng | Watch the reversal at 0:29–0:31. Her front feet plant wide, her snout swings around first, and her round body follows with a flurry of tiny steps that kick up dust. | [Khao Kheow Open Zoo](https://www.youtube.com/watch?v=GMJApu0wN3s&t=29s) |
 | Pesto | In the opening waddle, he rocks sideways and sticks a flipper out for balance. At rest his flippers hang against his sides and his head almost disappears into the down. His long dark beak tilts up as he blinks. | [SEA LIFE footage via The Guardian](https://www.youtube.com/watch?v=9zY_lbxkVJw) · [ABC News close-up](https://www.youtube.com/watch?v=fWk2ixE8Gzw&t=3s) |
 
+### Two very different profiles
+
+Compare [Five Crazy Cats’ front view of Winstony](https://www.lemon8-app.com/@fivecrazycats/7459778728839610923?region=us) with [the breed’s triangular profile](https://cfa.org/breed/oriental/). Follow the line from his chin past his cheek to the tip of the ear. The [Winstony sculpt](blender/winstony_detail.py) gives the ears a curved rim and a hollow inside so they still catch light when he turns. Small ginger patches break up the white coat.
+
+[SBS visited Bender at home](https://www.sbs.com.au/news/article/we-met-huh-cat-and-heres-how-the-melbourne-feline-became-a-major-internet-meme/0fyauilgs). He weighed 13 kg at the time. Look at the short black fringe over his forehead, then watch [how he lifts his chin](https://www.instagram.com/huhcat_official/reel/DWmrNqxgAQj/). The [Bender sculpt](blender/bender_detail.py) brings the chin forward so the mouth stays visible against his broad chest. The extra volume around his ribs and belly follows several bones so his back can still bend.
+
 ## From a cat’s voice to a signature move
 
 The [voice credits](audio/README.md) list the recordings of other animals used to create these sounds. The linked videos show the pets who inspired the fighters.
@@ -71,7 +77,7 @@ Say **Winstony** as **win-STOH-nee**, blending Winston and Tony. Listen for the 
 - **Oatmeal** watches a bug and chirps. Listen for the gap between calls. A [study of three cats watching birds](https://lucris.lub.lu.se/ws/portalfiles/portal/5454179/4252044.pdf) distinguishes short voiced chirps from the clicking of chattering jaws. The game adds the pop and rewards Bug Snap for catching an opponent in the air.
 - **Tardar Sauce** lifts her chin for a scratch even while wearing her famous frown. [Her manager described a calm cat](https://www.startribune.com/she-s-a-very-chill-cat-the-backstories-of-grumpy-and-henri-le-chat-noir/220743721). The game gives her a low trill and plays up the frown with Grudge, a faster heavy strike after a block.
 
-For a cuddle animation, give the cat a chance to move first. In [a study of slow blinking](https://pmc.ncbi.nlm.nih.gov/articles/PMC7536207/), cats were more likely to approach an unfamiliar person’s hand after the person blinked slowly. Try a pause, a slow blink, then a [cheek rub with relaxed shoulders](https://www.cats.org.uk/help-and-advice/cat-behaviour/cat-body-language).
+For **Nuzzle**, give the cat a chance to move first. In [a study of slow blinking](https://pmc.ncbi.nlm.nih.gov/articles/PMC7536207/), cats were more likely to approach an unfamiliar person’s hand after the person blinked slowly. Try a pause, a slow blink, then a [cheek rub with relaxed shoulders](https://www.cats.org.uk/help-and-advice/cat-behaviour/cat-body-language).
 
 ## Designing attacks around real movement
 
@@ -84,6 +90,14 @@ Compare Winstony’s [seated portrait](https://www.instagram.com/five_crazy_cats
 For a [walking cat](https://journals.physiology.org/doi/10.1152/jn.1998.79.4.1687), show four distinct contacts. Start with the right hind paw, then right front, left hind and left front. This [locomotion study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4044364/) informed the stagger between the hip and shoulder controls. Faster dashes bring diagonal paws closer together in time. A [trotting dog](https://era.ed.ac.uk/server/api/core/bitstreams/c78b9bde-1b48-44bc-9983-0c917897361a/content#page=114) brings opposite diagonal pairs down together. In both cases the planted paw should stay fixed on the floor while the body moves past it.
 
 In [Emmy’s grass run](https://www.youtube.com/watch?v=-YrDn82Oi3E&t=93s), watch the release at about 1:33. Her hind feet start apart, her hips drop and her chest tips forward into the first bound. The flips are a game invention built around that crouch and spring. Bender, Pop Cat, Kitty Cat and Punch can also flip on command. Winstony and Micky keep their ordinary jumps.
+
+### Braking, turning and landing
+
+Watch the shoulders when a dog changes direction. [Force measurements in walking dogs](https://pubmed.ncbi.nlm.nih.gov/3605807/) found that the front legs did more of the braking and the back legs generally supplied more of the push. [A study of beagles walking and trotting](https://pubmed.ncbi.nlm.nih.gov/35895775/) found a similar split. Try reversing Enzo’s direction. His weight moves onto his front paws as he slows, then shifts back as he pushes off.
+
+For cats, watch where the paw travels between steps. [Measurements of cats crossing a flat surface and a ladder](https://pmc.ncbi.nlm.nih.gov/articles/PMC4137248/) show how they control paw height to clear the ground. On a jump, the [elbows and hips absorb much of the impact](https://pmc.ncbi.nlm.nih.gov/articles/PMC6721424/). Let the chest dip first, with the hips following a moment later.
+
+In the game, [momentum.js](src/momentum.js) calculates acceleration, braking and landing speed. [gait.js](src/gait.js) uses the distance traveled to advance the stride, then adds the weight shift to the Blender pose. The landing bend gives a big drop more weight without making the player wait to move again.
 
 ### Signature gestures
 

@@ -1,10 +1,19 @@
-// Only forward beams and sound waves collide. Ground ripples, physical
+// Only forward beams, sound waves and bursts collide. Ground ripples, physical
 // strikes and traveling projectiles retain their own collision rules.
 export const CLASH_MOVES = new Set([
   'beam', 'lasers', 'nova', 'loud', 'echo', 'stun', 'question',
-  'meow', 'roar', 'woof', 'dance', 'drum',
+  'meow', 'roar', 'woof', 'dance', 'drum', 'yap', 'foam',
 ]);
 export const CLASH_WINDOW = 0.16;
+
+// A short bark can meet a long beam even when it cannot reach the caster.
+// The CPU checks this opening while deciding. Contact checks it again on
+// the release frame, as either pet can still move out of line.
+export function wavesOverlap(a, b, reach) {
+  const facing = Math.sign(b.x - a.x);
+  return facing !== 0 && a.dir === facing && b.dir === -facing &&
+    Math.abs(a.y - b.y) <= 0.55 && Math.abs(b.x - a.x) <= reach;
+}
 
 export function resolveClash(match, dt, attacks) {
   const [a, b] = match.players;
@@ -18,15 +27,14 @@ export function resolveClash(match, dt, attacks) {
   const due = Math.min(first, second);
   if (due < 0 || due > dt + 1e-9 || Math.abs(first - second) > CLASH_WINDOW + 1e-9) return false;
 
+  if (!wavesOverlap(a, b, attacks[a.move.name][2] + attacks[b.move.name][2])) return false;
   const left = a.x < b.x ? a : b;
   const right = left === a ? b : a;
-  if (left.x === right.x || left.dir !== 1 || right.dir !== -1 || Math.abs(a.y - b.y) > 0.55) return false;
   const leftMove = left.move.name;
   const rightMove = right.move.name;
   // A shorter wave may meet the beam away from the center of the arena.
   const from = Math.max(left.x, right.x - attacks[rightMove][2]);
   const to = Math.min(right.x, left.x + attacks[leftMove][2]);
-  if (from > to) return false;
   const x = Math.max(from, Math.min(to, (left.x + right.x) / 2));
   const y = (left.y + right.y) / 2 + 1;
 

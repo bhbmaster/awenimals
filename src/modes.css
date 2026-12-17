@@ -73,7 +73,7 @@
   min-height: 1.4em;
 }
 .setup .seats {
-  grid-template-columns: 1fr 1fr 0.85fr;
+  grid-template-columns: 1.12fr 1.12fr 0.86fr 0.94fr;
 }
 .setup .seats button {
   text-align: left;
@@ -83,8 +83,11 @@
 .setup .seats button:nth-child(2) {
   border-color: var(--b);
 }
-.setup .seats button:last-child {
+.setup #cpulevel {
   border-color: var(--paper);
+}
+.setup #celebration {
+  border-color: var(--gold);
 }
 .setup .seats small {
   color: #d7d7cd;
@@ -277,6 +280,9 @@
   }
 }
 @media (max-width: 675px) and (min-height: 541px), (max-width: 535px) {
+  .setup .seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .setup .formats {
     grid-template-columns: repeat(2, 1fr);
   }

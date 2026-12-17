@@ -2,6 +2,8 @@ import { loadGraphics, saveGraphics, presets } from './graphics.js';
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
+import { celebrations } from './celebration.js';
+import { finishNames, loadFinish, saveFinish, pickFinish, finishCues } from './finish-options.js';
 import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
 import { Battle, exits, exitSequence, modeNames, resultMenu, screensaver, tournament } from './modes.js';
@@ -74,6 +76,9 @@ let pendingLaunch = !!preset.mode;
 // Later matches continue the normal rotation, including after a roster visit.
 const preview = query.get('preview')?.toLowerCase();
 let previewExit = preset.mode === 'saver' && exits.includes(preview) ? preview : null;
+let previewFinish = preset.mode === 'saver' && celebrations.includes(preview) ? preview : null;
+let finishChoice = loadFinish(query.get('celebration'));
+let lastFinish;
 let rotation = null, bout = 0, nextExit, transition = null, pausedPhase;
 const saver = () => mode === 'saver';
 const activeRound = () =>
@@ -148,7 +153,12 @@ function settings(paused = false, returnTo = null) {
     levels,
     paused,
     close,
-    apply: (kind, seats, difficulty) => {
+    finish: finishChoice,
+    apply: (kind, seats, difficulty, ending) => {
+      if (ending !== finishChoice) {
+        finishChoice = ending;
+        saveFinish(ending);
+      }
       assigned = true;
       devices = seats;
       mode = kind;
@@ -755,7 +765,7 @@ function help(inGame = false, tab = 0, i = inGame ? primary() : target) {
       <div class="guide-hero">
         <div class="tag"><i>${tag(i)}</i>${pet.style}</div>
         <h2>${pet.name}</h2>
-        <div class="guide-finish">${heart}<div><small>Finisher</small><strong>${pet.finisher}</strong></div></div>
+        <div class="guide-finish">${heart}<div><small>Celebration</small><strong>${finishChoice === 'nuzzle' ? pet.finisher : finishNames[finishChoice]}</strong></div></div>
         <p>Press buttons together for <b>+</b> and in order for <b>›</b>. Motion arrows follow the way you’re facing.</p>
       </div>
     </aside>
@@ -813,6 +823,9 @@ function showStats(summary = null, after = null) {
   });
 }
 function backToMenu(reconnect = false) {
+  // A failed asset load may return here before a link preview is consumed.
+  // Never carry that request into a newly selected battle or lesson.
+  previewFinish = previewExit = null;
   // Practice has no win screen. Reset, Demo and changing drills all
   // belong to the same visit, so commit the human's practice once here.
   if (training() && match?.practiceStats && roundStats)
@@ -1194,14 +1207,18 @@ function event(type, p, d) {
     // Commit once, at the deciding hit. The results menu can be rebuilt,
     // and leaving during the next fight must keep this one in the books.
     session?.finish(p.side, !!run && floor === run.floors.length - 1 && p.side === 0);
-    phase = 'finish';
-    end = 0;
-    audio.setMode('win', p);
-    sound('finish');
-    $('hud').classList.add('end');
-    if (saver()) $('hud').classList.add('saver');
-    flash(p.pet.finisher, 4.25);
+    celebrateWin(p);
   } else if (['swipe', 'jump', 'land', 'block'].includes(type)) sound(type, p.id);
+}
+function celebrateWin(p, kind = pickFinish(finishChoice, lastFinish)) {
+  phase = 'finish';
+  opening = between = end = 0;
+  lastFinish = match.celebration = kind;
+  audio.setMode('win', p);
+  sound('finish');
+  $('hud').classList.add('end');
+  if (saver()) $('hud').classList.add('saver');
+  flash(kind === 'nuzzle' ? p.pet.finisher : finishNames[kind], 4.25);
 }
 function banner(msg) {
   if (lastBanner === msg) return;
@@ -1418,6 +1435,18 @@ async function start(drop = false) {
       previous = performance.now();
       sound('drop');
       pauseIfUnavailable();
+    } else if (previewFinish) {
+      // Preview is a one-shot screensaver intro. It never records a phantom
+      // round, modifies a score or makes the normal game clock advance.
+      $('hud').className = '';
+      $('round-result').hidden = true;
+      controls.menu = false;
+      controls.reset();
+      banner('');
+      match.winner = 0;
+      celebrateWin(match.players[0], previewFinish);
+      previewFinish = null;
+      previous = performance.now();
     } else if (previewExit) {
       previewExit = null;
       end = -1;
@@ -1623,8 +1652,10 @@ function advance(dt) {
     const before = end;
     end += dt;
     const wi = match.winner ? enemy : player;
-    if (before < 1.05 && end >= 1.05) sound(wi === 8 ? 'purr' : 'heart', wi);
-    if (before < 2.14 && end >= 2.14) sound('heart', wi);
+    for (const [at, cue] of finishCues[match.celebration]) {
+      if (before < at && end >= at) sound(cue, wi);
+    }
+    if (wi === 8 && before < 1.05 && end >= 1.05) sound('purr', wi);
     if (before < 3.35 && end >= 3.35) sound('snore');
     if (saver() && end >= 3.8) startExit();
     else if (end >= 5.16) result();
@@ -1640,7 +1671,7 @@ function advance(dt) {
     }
   } else if (phase === 'result') {
     end += dt;
-    // Use visible result time, excluding the cuddle and hidden tabs.
+    // Use visible result time, excluding the celebration and hidden tabs.
     // Input is polled before advance(), so a last-frame press wins.
     if (autoSeconds > 0) {
       const prior = Math.ceil(autoSeconds);

@@ -50,6 +50,17 @@ micky     enzo  kitty   rumi    barkleigh  badger   harambe  punch
 
 The browser supplies its own lighting and textures. [`src/surfaces.js`](../src/surfaces.js) grows lighter fur on the moving model and [`src/coat.js`](../src/coat.js) shades it. For example, you can shorten Micky’s in-game guard hairs in the `catCoats[8]` profile without rebuilding the rig. Check the result in the game as well as in Blender.
 
+## Rebuild Winstony and Bender
+
+[`winstony_detail.py`](winstony_detail.py) sculpts the ears and muzzle, and [`bender_detail.py`](bender_detail.py) shapes the chin, brow and barrel of the chest. Both also paint the coat. To rebuild just this pair on a Mac, run the following command from the repository root after saving any hand edits elsewhere.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+  --python-exit-code 1 --python blender/fighters.py -- winstony bender
+```
+
+For a floating paw, check the resting pose in Blender first. Winstony’s seated rear legs are in the `sit` branch of [`actions.py`](actions.py). If the problem only appears during movement, check [stride and landing adjustments](../src/gait.js) in the browser. The two-pet [high five](../src/high-five.js) needs both rigs in world space, so the final paw contact is calculated at runtime.
+
 ## Get an edit into the game
 
 For a repeatable shape or pose change, edit the relevant Python file and regenerate the affected fighter. For a hand edit, save a separate scene and follow the [manual GLB export settings](../CONTRIBUTING.md#export-the-browser-model). Saving a `.blend` alone leaves the browser model unchanged.

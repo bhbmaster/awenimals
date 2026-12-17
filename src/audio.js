@@ -1639,6 +1639,21 @@ export class Soundtrack {
         n(0, 'noise', [4200, 360], 0.685, 0.174);
         chime([62, 69, 74, 77, 81, 86], 0.105, 0.1, 0.193);
         break;
+      case 'highfive':
+        // Two short reflections around the pad impact, then a bell overtone.
+        n(0, 'noise', [2200, 840], .044, .35);
+        n(.012, 'noise', [3400, 1150], .063, .21);
+        n(.003, 'sine', [370, 124], .071, .21);
+        chime([84, 91], .053, .063);
+        break;
+      case 'scamper':
+        // Stagger the two sets of footfalls rather than playing one loop.
+        for (let i = 0; i < 6; i++) {
+          const delay = i * .131 + (i % 2) * .027;
+          n(delay, 'noise', [930, 433], .068, .082);
+          n(delay, 'sine', [i % 2 ? 185 : 145, 68], .069, .083);
+        }
+        break;
       case 'heart':
         n(0, 'sine', [569, 1234], 0.092, 0.092);
         chime(Math.random() < 0.5 ? [81, 89] : [77, 84], 0.07, 0.054);

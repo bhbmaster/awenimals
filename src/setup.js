@@ -1,4 +1,5 @@
 import { MAX_HP, ROUND_SECONDS } from './combat.js';
+import { finishOptions, finishNames } from './finish-options.js';
 import { kinds, modeNames, modeFor, presets } from './modes.js';
 
 const descriptions = {
@@ -30,6 +31,7 @@ export function setup({
   devices,
   level,
   levels,
+  finish = 'shuffle',
   apply,
   close,
   paused = false,
@@ -47,6 +49,7 @@ export function setup({
   <div class="seats">
     ${[1, 2].map((i) => `<button id="device${i}"><small>Player ${i}</small><b></b></button>`).join('')}
     <button id="cpulevel"><small>Difficulty</small><b></b></button>
+    <button id="celebration"><small>Celebration</small><b></b></button>
   </div>
   <div id="seat-help"></div>
   <div class="setup-foot"><span id="device-hint"></span><button id="apply">Apply</button></div>
@@ -54,7 +57,7 @@ export function setup({
   const el = (id) => panel.querySelector('#' + id);
   const modes = [...panel.querySelectorAll('.formats button')];
   const seats = [el('device1'), el('device2')];
-  const buttons = [...modes, ...seats, el('cpulevel'), el('apply')];
+  const buttons = [...modes, ...seats, el('cpulevel'), el('celebration'), el('apply')];
   const firstSeat = modes.length;
   const difficulty = firstSeat + seats.length;
   const submit = buttons.length - 1;
@@ -95,9 +98,11 @@ export function setup({
     const hasDifficulty = mode !== 'local' && !training;
     el('cpulevel').disabled = paused || !hasDifficulty;
     el('cpulevel').querySelector('b').textContent = hasDifficulty ? levels[level] : '—';
+    el('celebration').disabled = training;
+    el('celebration').querySelector('b').textContent = training ? '—' : finishNames[finish];
     const help = el('seat-help');
     if (saver) {
-      help.innerHTML = '<div>After each cuddle, a new pair takes the stage.</div><div>Every pet and arena gets a turn before the loop repeats.</div>';
+      help.innerHTML = '<div>After each celebration, a new pair takes the stage.</div><div>Every pet and arena gets a turn before the loop repeats.</div>';
     } else if (training) {
       help.innerHTML = '<div>Choose both pets on the roster.</div><div>Tap the drill title to choose a move or combo. Demo shows it at half speed.</div>';
     } else if (split) {
@@ -130,7 +135,10 @@ export function setup({
       slots[s] = list[(current + dir + list.length) % list.length].id;
       if (!paused && !fixedOpponent()) mode = modeFor(slots);
     } else if (i === difficulty) level = (level + levels.length + dir) % levels.length;
-    else if (!missing() && controls.assign(...slots)) return apply(mode, slots, level);
+    else if (i < submit) {
+      const n = finishOptions.length;
+      finish = finishOptions[(finishOptions.indexOf(finish) + n + dir) % n];
+    } else if (!missing() && controls.assign(...slots)) return apply(mode, slots, level, finish);
     else warning = 'Select an available device for each side.';
     refresh();
   }

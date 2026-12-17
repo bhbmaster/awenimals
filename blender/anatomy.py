@@ -71,6 +71,12 @@ def coat(k, points):
     x, y, z = points.T
     if k in SPECIES:
         return species(k).color(x, y, z)
+    if k == 0:
+        from winstony_detail import coat as cinnamon
+        return cinnamon(points)
+    if k == 2:
+        from bender_detail import coat as bicolor
+        return bicolor(points)
     patch = np.sin(x * 19 + np.cos(z * 12)) * np.sin(y * 24 + np.sin(x * 14))
     edge = 0.012 * patch + 0.009 * np.sin(y * 63 + x * 28) + 0.008 * np.sin(z * 51 - y * 9)
     base = [
@@ -95,17 +101,9 @@ def coat(k, points):
         c[:] = c * (1 - a) + rgb(col) * a
 
     flank = y + 0.22 * abs(x) + edge
-    if k == 0:
-        paint("ffc886", ramp(0.91, 1.24, flank) * 0.45)
-        paint("fffaf1", ramp(0.8, 0.26, flank) * 0.65)
     if k == 1:
         paint("f6e7d7", ramp(-0.16, 0.147, z + edge))
         paint("cea06a", ramp(-0.08, -0.34, z) * 0.84)
-    if k == 2:
-        paint(
-            "25252a",
-            ramp(-0.73, -0.98, z + patch * 0.028) + ramp(0.92, 1.26, flank) * ramp(0.2, -0.43, z),
-        )
     if k == 3:
         paint("92522f", ramp(0.99, 1.29, flank) * 0.81)
         paint(

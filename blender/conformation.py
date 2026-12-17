@@ -112,6 +112,9 @@ def trunk(b):
         scap = (sign * B * 0.577, withers + 0.79 * B, L * 0.437)
         shoulder = (sign * B * 0.668, withers - 0.034, L * 0.83)
         b.bridge("arm" + label, scap, shoulder, 0.432 * B, 0.72, 0.8)
+    if k == 2:
+        from bender_detail import barrel
+        barrel(b)
 
 
 def limb(b, front, sign, label):

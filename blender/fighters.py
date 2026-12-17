@@ -533,6 +533,14 @@ def build(k):
             ((u - cx) * unit, Y + (cy - h) * unit, Z + depth + scale * relief * min(1.0, front * 3))
         )
 
+    # Keep the sculpt and its portrait projection together. A wider cheek
+    # should carry its markings with it without moving a painted eye.
+    if k in (0, 2):
+        if k == 0:
+            from winstony_detail import refine_head
+        else:
+            from bender_detail import refine_head
+        ring, mapface = refine_head(ring, mapface, head, cx, cy, unit, Y, Z)
     surface(head, ring, lambda a, b, p: mapface(head, p), "face", 96, 64)
     if ears[k]:
         for d, label, idx in [(-1, "L", 0), (1, "R", 1)]:
@@ -541,6 +549,9 @@ def build(k):
             ear = joint("ear" + label, origin, head)
 
             def pinna(a, b):
+                if k == 0:
+                    from winstony_detail import pinna_point
+                    return pinna_point(a, b, d, cx, cy, unit, Y, Z)
                 if macaque:
                     # Ears have a tucked lobe, pink hollow and curled upper rim.
                     bulge = sin(pi * b) ** 0.51

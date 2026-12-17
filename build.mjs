@@ -121,7 +121,7 @@ page('dist/index.html', inlineImage(logo), {
 // Hash the actual payload so an updated model never reuses a stale cached URL.
 function asset(name, bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-  const filename = name.replace(/\.(webp|bin|png|js)$/, '.' + hash + '.$1');
+  const filename = name.replace(/\.(webp|bin|png|js|wav)$/, '.' + hash + '.$1');
   save('dist/web/assets/' + filename, bytes);
   return 'assets/' + encodeURIComponent(filename);
 }
@@ -130,3 +130,31 @@ page('dist/web/index.html', asset('awenimals.webp', logo), {
   images: Object.fromEntries(art.map(([name, bytes]) => [name, asset(name, bytes)])),
   modelURLs: Object.fromEntries(rigs.map(([id, bytes]) => [id, asset(id + '.bin', bytes)])),
 }, { web: true });
+
+// The comparison uses real frames from both builds. Keep these files out of
+// the game's preload. Only opening the gallery should download portraits.
+const gallery = read('preview/lab/index.html', 'utf8')
+  .replace('/*FONTS*/', () => fonts)
+  .replace('<!--LICENSES-->', () => '<script type="text/plain" id="licenses">' + licenses + '</script>')
+  .replaceAll('__ICON__', () => 'data:image/png;base64,' + touchIcon.toString('base64'))
+  .replace('__LOGO__', () => inlineImage(logo));
+const shots = JSON.parse(read('preview/lab/shots.json'));
+function compare(path, web) {
+  function media(file) {
+    const bytes = read('preview/lab/' + file);
+    if (web) return '../' + asset('compare-' + file.split('/').pop(), bytes);
+    if (file.endsWith('.wav')) return 'data:audio/wav;base64,' + bytes.toString('base64');
+    return inlineImage(bytes);
+  }
+  const animals = shots.map(({ id, stage, face, move, changed }) => ({
+    id, name: pets.find(p => p.id === id).name, stage, face, move,
+    main: media('frames/' + id + '-main.webp'),
+    lab: media('frames/' + id + '-lab.webp'),
+    original: media('sounds/' + id + '-main.wav'),
+    revised: changed ? media('sounds/' + id + '-lab.wav') : null,
+  }));
+  save(path, gallery.replace('__ANIMALS__', () => JSON.stringify(animals).replaceAll('<', '\\u003c')));
+}
+mkdirSync('dist/web/compare', { recursive: true });
+compare('dist/web/compare/index.html', true);
+compare('dist/compare.html', false);

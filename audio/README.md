@@ -33,13 +33,13 @@ These original sound effects use pitched pulses, filtered noise and changing res
 | `harambe.wav` | Two low, resonant grunts, the second longer than the first. See the [Cleveland Zoological Society on gorilla communication](https://www.clevelandzoosociety.org/z/2022/03/04/ask-the-expert-how-do-gorillas-communicate). |
 | `punch.wav` | A high chirp followed by a rising and falling coo, inspired by [Japanese macaque phonatory physiology](https://pubmed.ncbi.nlm.nih.gov/29615529/). |
 
-## Spoken lines
+## Spoken and sung lines
 
 The speech was generated offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using the [ONNX Community conversion](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX). The model is licensed under Apache 2.0. Only rendered lines are included in this game, and the project dedicates these clips to CC0 1.0.
 
 ### Kitty Cat
 
-The fighter speaks two short lines using the stock `af_bella` voice with a playful pitch shift. The game adds original syncopated notes and percussion. No music or voice samples from the original video were used.
+Kitty Cat sings two short lines over the game's syncopated notes and percussion. The Lab version retunes syllables from the stock `af_bella` voice into a new D minor hook using pitch-synchronous overlap-add. A quiet layer of `kitty.wav` adds a meow to the vocal. Both clips keep their original timing for the dance animation. The audio contains no samples from Steve Ibsen’s video or recording.
 
 | File | Line |
 | --- | --- |

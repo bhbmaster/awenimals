@@ -3,4 +3,4 @@ CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
 For individual sources and production notes, see
-https://github.com/bhbmaster/awenimals/blob/main/audio/README.md
+https://github.com/bhbmaster/awenimals/blob/graphics-lab/audio/README.md

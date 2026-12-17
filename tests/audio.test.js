@@ -57,11 +57,15 @@ function samplePlayer(pack = voices) {
     createBufferSource: () => ({
       playbackRate: {},
       connect: (out) => out,
-      start(t) {
+      start(t, offset = 0) {
         const name = [...s.buffers.keys()].find((key) => s.buffers.get(key) === this.buffer);
-        starts.push({ name, t, end: t + this.buffer.duration / this.playbackRate.value });
+        const rate = this.playbackRate.value;
+        this.event = { name, t, rate, offset, end: t + (this.buffer.duration - offset) / rate };
+        starts.push(this.event);
       },
-      stop() {},
+      stop(t) {
+        this.event.end = Math.min(this.event.end, t);
+      },
     }),
     createGain: () => ({
       gain: {
@@ -444,6 +448,55 @@ test('Enzo has a single full woof, a soft whimper and a bark on the first and la
   assert.ok(starts[3].end - starts[3].t < 0.4);
   assert.ok(starts[4].end < starts[5].t);
   assert.ok(Math.abs(starts[5].t - starts[4].t - 0.4) < 0.001);
+});
+
+test('Pop Cat uses the first chirp for a snap, the second for a bubble and both for a volley', () => {
+  const { s, starts } = samplePlayer();
+  for (const cue of ['snap', 'bubble', 'pop', 'chorus']) {
+    s.play(cue, pets.findIndex(p => p.id === 'oatmeal'));
+    s.ctx.currentTime++;
+  }
+  assert.deepEqual(starts.map(v => v.name), Array(4).fill('oatmeal'));
+  assert.equal(s.buffers.size, 1);
+  const [snap, bubble, ...volleys] = starts;
+  const sourceEnd = v => v.offset + (v.end - v.t) * v.rate;
+  assert.ok(snap.offset === 0 && sourceEnd(snap) > 0.12 && sourceEnd(snap) < 0.26);
+  assert.ok(bubble.offset > 0.12 && bubble.offset < 0.26 && sourceEnd(bubble) > 0.37);
+  assert.ok(volleys.every(v => v.offset === 0 && sourceEnd(v) > 0.37));
+});
+
+test('Kabosu takes a breath between the two spins at both training speeds', () => {
+  const id = pets.findIndex(p => p.id === 'kabosu');
+  const move = moves[id].ultimate;
+  for (const speed of [1, 2]) {
+    const { s, starts } = samplePlayer();
+    s.play(move.name, id, 0, move, speed);
+    assert.deepEqual(starts.map(v => v.name), ['kabosu', 'kabosu']);
+    const [a, b] = starts;
+    assert.ok(Math.abs(b.t - a.t - move.gap * speed) < 1e-6);
+    // The source stops two milliseconds after reaching silence.
+    assert.ok(a.end <= b.t + 0.0021);
+    assert.ok(b.end - b.t >= 0.31);
+    assert.ok(a.rate > b.rate);
+  }
+});
+
+test('short moves leave room for the natural call, including Pesto’s breath and Moo’s snort', () => {
+  for (const [pet, cue, duration] of [
+    ['kabosu', 'curl', 0.3], ['kabosu', 'wow', 0.3],
+    ['grumpy', 'glare', 0.42], ['grumpy', 'vacuum', 0.52],
+    ['moo', 'chomp', 0.28], ['moo', 'skid', 0.43],
+    ['pesto', 'flap', 0.39], ['pesto', 'slide', 0.4],
+    ['kitty', 'groove', 0.32], ['kitty', 'shuffle', 0.32],
+  ]) {
+    const { s, starts } = samplePlayer();
+    s.play(cue, pets.findIndex(p => p.id === pet));
+    assert.deepEqual(starts.map(v => v.name), [pet], cue);
+    const call = starts[0];
+    assert.ok(Math.abs(call.rate - 1) <= 0.05, cue);
+    assert.ok(call.end - call.t >= duration, cue);
+    assert.equal(call.offset > 0, cue === 'vacuum' || cue === 'shuffle', cue);
+  }
 });
 
 test('Kitty Cat speaks on the big moves, with no ringside commentary required', () => {

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Awenimals · Compare the fighters</title>
+<meta name="description" content="Compare all 16 Awenimals fighters at Max, with screen-space ray tracing in Graphics Lab. Listen to their signature moves.">
+<link rel="apple-touch-icon" sizes="180x180" href="__ICON__">
+<link rel="icon" href="__ICON__">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--gold:#ffcf32;--paper:#f6f3e9;--ink:#0c0d10;--bar:#181a1e;--line:#35383e;--dim:#bbbec6;--mono:600 12px/1.3 Mono,monospace;--tall:700 18px/1 Tall,Impact,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:600 16px/1.4 Body,system-ui,sans-serif}
+body:has(dialog[open]){overflow:hidden}
+button,a,select{border:0;font:var(--tall);text-transform:uppercase;text-decoration:none;background:transparent;color:inherit;cursor:pointer}
+button,a{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px}
+button:hover,a:hover{color:var(--gold)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;flex-shrink:0}
+main{width:min(1350px,94%);margin:auto}
+header,.toolbar,.seg,.sound,.bar,footer,.nav,.tools,.play,.labels,.pair{display:flex;align-items:center}
+header{border-bottom:1px solid var(--line);gap:20px;height:76px}
+.brand{padding:0}
+.brand img{width:clamp(173px,19vw,240px);display:block}
+header small{font:var(--mono);letter-spacing:.11em;border-left:1px solid var(--line);padding:4px 0 4px 20px}
+.go{margin-left:auto;background:var(--gold);color:var(--ink);padding-inline:22px}
+.go:hover,.go:focus-visible{color:var(--ink);background:var(--paper);outline-color:var(--ink)}
+.intro{display:flex;align-items:end;justify-content:space-between;gap:22px;margin:32px 0 24px}
+h1,h2,h3{font:normal 28px/1 Title,Impact,sans-serif;margin:0;text-transform:uppercase}
+h1{font-size:clamp(34px,4.1vw,58px);letter-spacing:-.018em}
+h1 em{color:var(--gold);font:italic 800 .75em/1 Impact,Tall,sans-serif}
+p{margin:12px 0 0;color:var(--dim);font-size:16px}
+.seg{border:1px solid var(--line)}
+.seg button{white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);outline-color:var(--ink)}
+.toolbar{gap:12px;flex-shrink:0}
+select{border:1px solid var(--line);padding:0 12px;min-height:46px;background:var(--bar)}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 19px}
+article{border:1px solid var(--line);background:var(--bar);min-width:0}
+article:focus-within{border-color:var(--gold)}
+.bar{gap:10px;min-height:60px;border-bottom:1px solid var(--line)}
+.bar .expand{flex:1;justify-content:flex-start;font:normal 26px/1 Title;min-height:55px;gap:13px}
+.expand svg{color:var(--dim);width:16px}
+.stage{display:block;font:var(--mono);color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
+.bar a,.tools a{color:var(--gold);border-left:1px solid var(--line);font-size:17px}
+.bar a:hover,.tools a:hover{color:var(--ink);background:var(--gold)}
+.frame{position:relative;isolation:isolate;overflow:hidden;user-select:none;-webkit-user-select:none;--at:50%}
+.shot{aspect-ratio:4/3;position:relative;overflow:hidden}
+.frame img,.before,.after,.frame input,.labels{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.before,.after{overflow:hidden}
+.before{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+.frame img{object-fit:cover}
+.zoom .shot img{transform:scale(2.1);transform-origin:var(--origin)}
+.frame input{margin:0;opacity:0;pointer-events:auto;cursor:ew-resize;touch-action:pan-y}
+.frame:has(:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
+.labels{display:flex;top:auto;height:auto;justify-content:space-between;font:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.labels span{background:#0c0d10ee;padding:7px 12px}
+.labels .lab{color:var(--gold)}
+.rule{position:absolute;top:0;bottom:0;left:var(--at);width:2px;transform:translateX(-50%);background:var(--gold);box-shadow:0 0 1px 1px #17130973;pointer-events:none}
+.grip{position:absolute;left:50%;top:69%;width:43px;height:43px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px #0006)}
+.frame:has(:focus-visible) .grip{filter:drop-shadow(0 0 5px white)}
+.dual .shot{display:grid;grid-template-columns:1fr 1fr;gap:2px;aspect-ratio:8/3;background:var(--gold)}
+.dual .after,.dual .before{position:relative}
+.dual .after{grid-area:1/2}
+.dual .before{grid-area:1/1;clip-path:none}
+.dual .rule,.dual input{display:none}
+.dual .labels span{visibility:visible!important}
+#roster.dual{grid-template-columns:1fr}
+.sound{padding-left:15px;min-height:48px;gap:8px;flex:1}
+.move{flex:1;line-height:1.05}
+.play{margin-left:auto;align-self:stretch}
+.play button{height:100%;font-size:16px;border-left:1px solid var(--line)}
+.play svg{width:16px}
+.play [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+.play [aria-pressed=true] .speaker,.play [aria-pressed=false] .stop{display:none}
+footer{margin:28px 0 15px;justify-content:space-between;color:var(--dim);border-top:1px solid var(--line);padding:15px 0;gap:14px}
+footer a{padding:0;white-space:nowrap}
+footer span{font-size:14px}
+dialog{color:inherit;background:var(--bar);padding:0;border:1px solid var(--line);width:min(96vw,1250px,calc((98dvh - 163px)*4/3));max-width:98vw;max-height:98dvh}
+dialog.dual{width:min(96vw,1800px,calc((98dvh - 163px)*8/3))}
+dialog::backdrop{background:#040507ef}
+.nav{height:55px}
+.nav button{width:50px;height:100%}
+.nav h2{text-align:center;flex:1}
+.close{margin-left:8px;border-left:1px solid var(--line)}
+.tools{border-top:1px solid var(--line);min-height:48px}
+.tools button{font-size:16px}
+.tools button[aria-pressed=true]{color:var(--gold)}
+.tools a{margin-left:auto}
+#viewer .sound{min-height:50px}
+#viewer .labels{font-size:12px}
+#viewer .grip{width:48px;height:48px}
+#status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media(max-width:1100px){
+ .intro{align-items:flex-start;flex-direction:column;gap:17px;margin:24px 0 18px}
+ .bar .expand{font-size:23px}.stage{font-size:11px}.bar a{padding:0 12px}
+}
+@media(max-width:850px){
+ #roster{grid-template-columns:1fr;row-gap:20px}
+ main{width:min(96%,680px)}header{height:66px}
+ .bar{min-height:52px}.bar .expand{min-height:49px}.go{padding:0 14px}
+}
+@media(max-width:580px){
+ main{width:94%}header{gap:10px}header small{display:none}.brand img{width:41vw}.go{font-size:16px}
+ h1{font-size:clamp(31px,8.7vw,44px)}p{font-size:15px}
+ .toolbar{justify-content:space-between;width:100%;gap:6px}
+ .seg button,select{font-size:16px;gap:6px;padding-inline:10px}
+ .seg svg{width:16px}.bar{gap:5px}.bar .expand{padding:0 10px;font-size:21px;gap:8px}.bar a{font-size:16px;padding:0 9px}
+ .stage{display:none}.move{font-size:14px}.sound{padding-left:10px;gap:4px}.play button{padding:0 10px;gap:6px}
+ .labels span{padding:6px 8px;font-size:10px}.grip{width:36px;height:36px}
+ .nav h2{font-size:23px}.nav button{width:44px;padding:0}.nav{height:48px}
+ .close{margin-left:0}.tools button,.tools a{font-size:16px;padding:0 10px}
+ footer{flex-direction:column;align-items:start}
+}
+@media(max-width:390px){.seg svg{display:none}.seg button,select{padding-inline:6px}.tools button,.tools a{padding:0 7px}.bar .expand{font-size:20px}.play button{padding:0 8px}}
+@media(max-height:510px) and (orientation:landscape){
+ dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) 172px;grid-template-rows:auto 1fr auto}
+ dialog{width:min(96vw,calc(122dvh + 170px))}dialog.dual{width:min(96vw,calc(232dvh + 172px))}
+ #viewer{display:contents}.nav,.tools{grid-column:2;flex-wrap:wrap;justify-content:center;height:auto}
+ .frame:where(dialog *){grid-column:1;grid-row:1/4;align-self:center}
+ .nav h2{order:-1;width:100%;padding:7px 0 2px;flex:none;font-size:20px}
+ .nav button{height:40px;min-height:40px}.nav .close{margin:0}
+ #viewer .sound{grid-column:2;flex-direction:column;padding:7px 0 0;align-self:center;text-align:center;font-size:14px}
+ .play:where(dialog *){margin:auto}.play:where(dialog *) button{padding:0 8px}
+ .tools button,.tools a{font-size:15px;padding:0 7px;min-height:40px}
+ .tools a{margin:auto;border:0}.tools button svg{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="https://bhbmaster.github.io/awenimals/"><img alt="Awenimals" src="__LOGO__"></a>
+  <small>GRAPHICS LAB</small>
+  <a class="go" href="https://bhbmaster.github.io/awenimals/graphics-lab/?graphics=max&amp;rt=on">Play the Lab <svg viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></a>
+</header>
+<div class="intro">
+  <div>
+    <h1>Main <em>vs</em> Graphics Lab</h1>
+    <p>Drag across a fighter or tap their name for a close-up.<br>Both sides use Max. The Lab adds screen-space ray tracing.</p>
+  </div>
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Comparison layout">
+      <button id="slide" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M10 0v20M5 6l-4 4 4 4m10-8 4 4-4 4"/></svg>Sliders</button>
+      <button id="both" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3h7v14H1zm11 0h7v14h-7z"/></svg>Side by side</button>
+    </div>
+    <select aria-label="Show fighters"><option value="all">All 16 fighters</option><option value="sound">New audio · 6</option><option value="cat">Cats · 6</option><option value="dog">Dogs · 5</option><option value="wild">Wild · 5</option></select>
+  </div>
+</div>
+<section id="roster" aria-label="Fighters"></section>
+<footer>
+  <span>Matched frames from all nine arenas at 1440 × 1080. Each pair uses the same pose, camera and clear weather.</span>
+  <a href="https://github.com/bhbmaster/awenimals/tree/graphics-lab">View source ↗</a>
+</footer>
+</main>
+<template id="card">
+  <article>
+    <div class="frame">
+      <div class="shot">
+        <div class="after"><img class="new" alt="" loading="lazy"></div>
+        <div class="before"><img alt="" loading="lazy"></div>
+      </div>
+      <div class="labels" aria-hidden="true"><span>Main</span><span class="lab">Lab + RT</span></div>
+      <div class="rule"><svg class="grip" viewBox="0 0 44 44" aria-hidden="true"><path fill="#ffcf32" stroke="#100f0e" d="M22 1 43 22 22 43 1 22Z"/><path stroke="#100f0e" stroke-width="3" d="m18 17-5 5 5 5m8-10 5 5-5 5"/></svg></div>
+      <input type="range" min="0" max="100" value="50">
+    </div>
+    <div class="bar">
+      <button class="expand"><span></span><svg viewBox="0 0 20 20"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6M8 18H2v-6"/></svg></button>
+      <span class="stage"></span>
+      <a><svg viewBox="0 0 18 18"><path fill="currentColor" stroke="none" d="M3 1 17 9 3 17Z"/></svg> Watch</a>
+    </div>
+    <div class="sound"><span class="move"></span><div class="play"></div></div>
+  </article>
+</template>
+<template id="sound">
+  <button aria-pressed="false">
+    <svg class="speaker" viewBox="0 0 20 20" aria-hidden="true"><path d="M1 8h3l4-4v12l-4-4H1zm11-2a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>
+    <svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 4h12v12H4z"/></svg>
+    <span></span>
+  </button>
+</template>
+<dialog aria-labelledby="pet">
+  <div class="nav">
+    <button id="prev" aria-label="Previous fighter"><svg viewBox="0 0 20 20"><path d="m13 3-7 7 7 7"/></svg></button>
+    <h2 id="pet"></h2>
+    <button id="next" aria-label="Next fighter"><svg viewBox="0 0 20 20"><path d="m7 3 7 7-7 7"/></svg></button>
+    <button class="close" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M3 17 17 3"/></svg></button>
+  </div>
+  <div id="viewer"></div>
+  <div class="tools">
+    <button id="zoom" aria-pressed="false"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="6"/><path d="m13 13 6 6M5 8h6M8 5v6"/></svg>Face</button>
+    <button id="layout">Side by side</button>
+    <a>Watch fight ↗</a>
+  </div>
+</dialog>
+<span id="status" role="status"></span>
+<script>
+const shots = __ANIMALS__;
+const $ = selector => document.querySelector(selector);
+const roster = $('#roster'), dialog = $('dialog'), viewer = $('#viewer');
+const cards = new Map();
+const cats = ['micky','bender','winstony','grumpy','kitty','oatmeal'];
+const dogs = ['emmy','kabosu','enzo','barkleigh','rumi'];
+const kind = id => cats.includes(id) ? 'cat' : dogs.includes(id) ? 'dog' : 'wild';
+let active, playing, pushed = false;
+const splits = new Map();
+const mode = (element, dual) => {
+  element.classList.toggle('dual', dual);
+  if (element === dialog) $('#layout').textContent = dual ? 'Slider' : 'Side by side';
+  else {
+    $('#slide').setAttribute('aria-pressed', !dual);
+    $('#both').setAttribute('aria-pressed', dual);
+  }
+};
+function link(a, shot) {
+  const q = new URLSearchParams({ m:'screensaver', p1:shot.id, arena:shot.stage.toLowerCase().replaceAll(' ','-'),
+    weather:'clear', graphics:'max', rt:'on' });
+  a.href = 'https://bhbmaster.github.io/awenimals/graphics-lab/?' + q;
+  a.setAttribute('aria-label','Watch '+shot.name+' at '+shot.stage+' in the Lab');
+}
+function stop() {
+  if (!playing) return;
+  playing.sound.pause();
+  playing.button.setAttribute('aria-pressed',false);
+  playing = null;
+}
+// One active sound at a time makes it easy to audition the same move twice.
+// Only allocate and load audio after a user gesture.
+function sample(host, shot, label, source) {
+  const b = $('#sound').content.firstElementChild.cloneNode(true);
+  b.querySelector('span').textContent = label;
+  b.setAttribute('aria-label', [shot.name,shot.move,label].join(' · '));
+  b.onclick = () => {
+    const same = playing?.button === b;
+    stop();
+    if (same) return;
+    const sound = new Audio(source);
+    b.setAttribute('aria-pressed',true);
+    playing = {sound,button:b};
+    sound.onended = () => {if(playing?.sound === sound) stop()};
+    sound.play().catch(() => {
+      if (playing?.sound !== sound) return;
+      stop();
+      $('#status').textContent = 'Could not play ' + shot.move;
+      b.querySelector('span').textContent = 'Retry';
+    });
+  };
+  host.append(b);
+}
+function setSplit(frame, pos) {
+  frame.style.setProperty('--at',pos+'%');
+  const slider = frame.querySelector('input');
+  slider.value = pos;
+  slider.setAttribute('aria-valuetext',pos+'% main, '+(100-pos)+'% Graphics Lab');
+  const [l,r] = frame.querySelectorAll('.labels span');
+  l.style.visibility = pos < 22 ? 'hidden' : '';
+  r.style.visibility = pos > 70 ? 'hidden' : '';
+}
+function card(shot, detail) {
+  const tile = $('#card').content.firstElementChild.cloneNode(true);
+  const {id,name,stage,face,move,revised,original} = shot;
+  const frame = tile.querySelector('.frame');
+  const [right,left] = frame.querySelectorAll('img');
+  if (detail) right.loading = left.loading = 'eager';
+  right.alt = name+' in Graphics Lab at Max with ray tracing';
+  left.alt = name+' on main at Max';
+  right.src = shot.lab;
+  left.src = shot.main;
+  // Both images share a transform. Keep the eye line near the middle
+  // without ever exposing blank space outside the captured frame.
+  const origin = face.map(v => (100*Math.max(0, Math.min(1,(2.1*v-.5)/1.1)))+'%');
+  frame.style.setProperty('--origin', origin.join(' '));
+  const slider = frame.querySelector('input');
+  slider.setAttribute('aria-label','Compare '+name);
+  const split = n => {
+    setSplit(frame,n);
+    splits.set(id,n);
+    if(detail) setSplit(cards.get(id).querySelector('.frame'), n);
+  };
+  slider.oninput = () => split(slider.valueAsNumber);
+  slider.ondblclick = () => split(50);
+  setSplit(frame,splits.get(id) ?? 50);
+  const bar = tile.querySelector('.bar');
+  tile.querySelector('.move').textContent = move;
+  const play = tile.querySelector('.play');
+  if(revised) {
+    sample(play,shot,'Main',original);
+    sample(play,shot,'Lab',revised);
+  } else sample(play,shot,'Listen',original);
+  if (detail) {
+    bar.remove();
+    return [frame,tile.querySelector('.sound')];
+  }
+  bar.querySelector('span').textContent = name;
+  bar.querySelector('.stage').textContent = stage;
+  const expand = bar.querySelector('button');
+  expand.setAttribute('aria-label','Expand '+name);
+  expand.onclick = () => show(shot,true);
+  link(bar.querySelector('a'),shot);
+  tile.dataset.pet = id;
+  return tile;
+}
+function show(shot, push = false) {
+  stop();
+  active = shot;
+  $('#pet').textContent = shot.name;
+  if(!dialog.open){
+    mode(dialog,roster.classList.contains('dual'));
+    dialog.classList.remove('zoom');
+    $('#zoom').setAttribute('aria-pressed',false);
+  }
+  viewer.replaceChildren(...card(shot,true));
+  link($('.tools a'),shot);
+  if(!dialog.open) dialog.showModal();
+  if(location.protocol === 'file:') return;
+  const url = new URL(location.href);
+  url.searchParams.set('pet',shot.id);
+  if(push) {
+    pushed = true;
+    history.pushState({detail:true},'',url);
+  } else history.replaceState(history.state,'',url);
+}
+function closePet() {
+  dialog.close();
+  if(location.protocol === 'file:') return;
+  if(pushed) { pushed=false; history.back(); }
+  else {
+    const url = new URL(location.href);
+    url.searchParams.delete('pet');
+    history.replaceState(null,'',url);
+  }
+}
+function move(direction) {
+  const visible = shots.filter(shot => !cards.get(shot.id).hidden);
+  show(visible[(visible.indexOf(active)+visible.length+direction)%visible.length]);
+}
+function openLink() {
+  pushed = !!history.state?.detail;
+  const id = new URLSearchParams(location.search).get('pet');
+  const shot = shots.find(item => item.id === id);
+  if(shot) show(shot);
+  else if(dialog.open) dialog.close();
+}
+for (const shot of shots) {
+  const tile = card(shot,false);
+  roster.append(tile);
+  cards.set(shot.id,tile);
+}
+$('#slide').onclick = () => mode(roster,false);
+$('#both').onclick = () => mode(roster,true);
+$('#layout').onclick = () => mode(dialog,!dialog.classList.contains('dual'));
+$('#zoom').onclick = () => $('#zoom').setAttribute('aria-pressed',dialog.classList.toggle('zoom'));
+$('select').onchange = e => {
+  stop();
+  const group = e.target.value;
+  for(const shot of shots) cards.get(shot.id).hidden =
+    group === 'sound' ? !shot.revised : group !== 'all' && kind(shot.id) !== group;
+};
+$('#prev').onclick = () => move(-1);
+$('#next').onclick = () => move(1);
+$('.close').onclick = closePet;
+dialog.onclose = stop;
+dialog.oncancel = e => { e.preventDefault(); closePet(); };
+dialog.onclick = e => {
+  if(e.target!==dialog) return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) closePet();
+};
+window.addEventListener('pagehide',stop);
+window.addEventListener('popstate',openLink);
+openLink();
+</script>
+<!--LICENSES-->
+</body>
+</html>

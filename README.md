@@ -8,6 +8,10 @@ Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind
 
 ## Compare the graphics
 
+**[Compare all 16 fighters](https://bhbmaster.github.io/awenimals/graphics-lab/compare/)** at Max. Drag each slider to reveal the main game on the left and Graphics Lab with screen-space ray tracing on the right. Choose **Side by side** for two full frames. Open a fighter by name and tap **Face** to see the coat and eyes up close.
+
+Choose **New audio** to compare six fighters’ move sounds with the music off. Try [Kitty Cat’s two dance moves](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) and alternate between **Main** and **Lab**. The gallery uses [matched captures](preview/lab/README.md) so you can compare the same pose and camera even on a phone.
+
 Watch Emmy and Micky at Spring in clear weather. Each link starts a fresh CPU fight. For a closer comparison, pause one fight and open **Graphics** to switch settings without restarting.
 
 | Quality | Ray tracing off | Ray tracing on |
@@ -585,7 +589,7 @@ The [main game](https://bhbmaster.github.io/awenimals/) and [Graphics Lab](https
 
 ### Publish the preview
 
-Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) puts the game script, artwork and compressed models in `dist/web/assets/` with a content hash in each filename. The separate `dist/index.html` is for offline play.
+Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) puts the game script, artwork and compressed models in `dist/web/assets/` with a content hash in each filename. The comparison gallery lives at `dist/web/compare/`. For offline use, open `dist/index.html` for the game or `dist/compare.html` for the gallery. Each works as a standalone file.
 
 The web page links to the [180 × 180 gold cat icon](brand/apple-touch-icon.png) for compact previews in Messages. Keeping the game script and voice samples outside the HTML keeps the page within [Apple’s 1 MB preview limit](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages).
 

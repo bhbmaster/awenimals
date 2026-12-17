@@ -829,7 +829,7 @@ export class Soundtrack {
 
   // The offline packer stores little-endian 24 kHz mono PCM. Decode each
   // clip once into a reusable buffer, even if a pet calls during selection.
-  _voice(t, name, rate = 1, level = 0.57, length = 0, bus) {
+  _voice(t, name, rate = 1, level = 0.57, length = 0, bus, offset = 0) {
     if (!bus && t < this.chantEnd) return false;
     let buffer = this.buffers.get(name);
     if (!buffer) {
@@ -856,12 +856,18 @@ export class Soundtrack {
     source.playbackRate.value = rate;
     const gain = this.ctx.createGain();
     gain.gain.value = level;
+    // Offset is measured in the source recording, length on the output
+    // clock. Ease in when starting mid-call to avoid a click at the cut.
+    if (offset) {
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(level, t + 0.009);
+    }
     if (length) {
       gain.gain.setValueAtTime(level, t + length * 0.65);
       gain.gain.linearRampToValueAtTime(0, t + length);
     }
     source.connect(gain).connect(bus);
-    source.start(t);
+    source.start(t, offset);
     if (length) source.stop(t + length + 0.002);
     return true;
   }
@@ -1271,26 +1277,34 @@ export class Soundtrack {
         break;
       }
       case 'curl':
-        n(0, 'noise', [485, 2940, 481], 0.229, 0.182, 0.086);
-        this._voice(t, 'kabosu', 1.18, 0.36, 0.18);
+        // The bark trails off into a soft breath. Leave it audible as the
+        // tail sweeps by, with the rush of air sitting behind the bark.
+        this._voice(t, 'kabosu', 1.035, 0.5);
+        n(0.041, 'noise', [485, 2940, 481], 0.229, 0.085, 0.086);
         break;
       case 'wow':
-      case 'orbit':
-        this._call(t, 3);
-        if (id === 'wow') n(0.015, 'noise', [430, 6100], 0.194, 0.156, 0.106);
-        else {
-          this._call(t + 0.205, 3);
-          chime([74, 81, 86], 0.099, 0.056, 0.11);
-        }
+        this._voice(t, 'kabosu', 0.965, 0.56);
+        n(0.015, 'noise', [430, 6100], 0.194, 0.094, 0.106);
         break;
+      case 'orbit': {
+        // Two spins, two barks. The first tail would otherwise overlap
+        // the second onset. Slow training stretches just the gap.
+        const gap = moves[variant].ultimate.gap * windupScale;
+        this._voice(t, 'kabosu', 1.04, 0.48, gap);
+        this._voice(t + gap, 'kabosu', 0.975, 0.56);
+        chime([74, 81, 86], 0.099, 0.036, 0.11);
+        break;
+      }
       case 'glare':
-        this._voice(t, 'grumpy', 1.07, 0.38, 0.28);
-        n(0.084, 'keys', [590, 489], 0.135, 0.045);
+        this._voice(t, 'grumpy', 0.97, 0.45, 0.454);
+        n(0.084, 'keys', [590, 489], 0.135, 0.028);
         break;
       case 'vacuum':
-        this._voice(t, 'grumpy', 1.12, 0.34, 0.37);
-        n(0, 'noise', [490, 1450, 620], 0.463, 0.178, 0.142);
-        n(0, 'reed', [98, 174, 151, 178, 98], 0.392, 0.118, 0.081);
+        // Side Glare uses the opening grumble. Vacuum Ride gets the
+        // rising trill and its natural tail from the same recording.
+        this._voice(t, 'grumpy', 1, 0.46, 0, undefined, 0.263);
+        n(0, 'noise', [490, 1450, 620], 0.463, 0.089, 0.142);
+        n(0, 'reed', [98, 174, 151, 178, 98], 0.392, 0.052, 0.081);
         break;
       case 'refuse':
         this._call(t, 4);
@@ -1298,31 +1312,36 @@ export class Soundtrack {
         n(0.25, 'bass', [207, 92, 44], 0.354, 0.202);
         break;
       case 'snap':
-        this._voice(t, 'oatmeal', 1.04, 0.35, 0.16);
-        n(0.063, 'noise', [4150, 732], 0.068, 0.133);
-        n(0.087, 'sine', [369, 1306, 1867], 0.082, 0.158);
+        // Oatmeal chirps twice with a quiet gap from .12 to .26 s. Let
+        // the first chirp finish before the pop, and save the next for Bubble.
+        this._voice(t, 'oatmeal', 1, 0.5, 0.16);
+        n(0.098, 'noise', [4150, 732], 0.068, 0.095);
+        n(0.11, 'sine', [369, 1306, 1867], 0.082, 0.091);
         break;
       case 'bubble':
       case 'pop':
       case 'chorus':
         // The release events below follow actual projectile spawns, including
         // hit-stop and interrupted volleys. Start with a soft intake of air.
-        this._voice(t, 'oatmeal', id === 'bubble' ? 0.89 : 1, 0.32);
-        n(0, 'noise', [357, 1860], 0.16, 0.094, 0.086);
-        if (id === 'chorus') chime([62, 69, 74], 0.05, 0.046);
+        if (id === 'bubble') this._voice(t, 'oatmeal', 0.98, 0.46, 0, undefined, 0.24);
+        else this._voice(t, 'oatmeal', id === 'chorus' ? 1.035 : 1, 0.46);
+        n(0, 'noise', [357, 1860], 0.16, 0.062, 0.086);
+        if (id === 'chorus') chime([62, 69, 74], 0.05, 0.031);
         break;
       case 'release':
         n(0, 'sine', [variant, variant * 2.63, variant * 3.27], 0.096, 0.177);
         n(0.008, 'noise', [2600, 1040], 0.066, 0.066);
         break;
       case 'chomp':
-        n(0.039, 'noise', [2900, 511], 0.089, 0.146);
-        this._voice(t, 'moo', 1.18, 0.38, 0.21);
+        this._voice(t, 'moo', 1.025, 0.46, 0.306);
+        n(0.096, 'noise', [2900, 511], 0.089, 0.088);
         break;
       case 'skid':
-        n(0, 'noise', [640, 2470, 420, 1900], 0.41, 0.181, 0.088);
-        this._voice(t, 'moo', 1.16, 0.33, 0.205);
-        this._voice(t + 0.2, 'moo', 0.93, 0.37, 0.29);
+        // One continuous grunt turning into a snort. Let the two scrapes
+        // mark the pivot so the grunt doesn't restart halfway through.
+        this._voice(t, 'moo', 0.975, 0.51);
+        n(0, 'noise', [640, 2470, 420], 0.21, 0.08, 0.088, -0.21);
+        n(moves[variant].tech.gap * windupScale, 'noise', [420, 1900, 580], 0.23, 0.098, 0.08, 0.21);
         break;
       case 'quake':
         this._call(t, 6);
@@ -1346,14 +1365,16 @@ export class Soundtrack {
         break;
       }
       case 'flap':
-        n(0, 'noise', [725, 3190, 540], 0.214, 0.152, 0.06);
-        this._voice(t, 'pesto', 1.24, 0.37, 0.24);
+        // Pesto takes a breath for the first .12 s. Let the rounded call
+        // ring to its natural end even on a quick flipper flick.
+        this._voice(t, 'pesto', 1.035, 0.45);
+        n(0, 'noise', [725, 3190, 540], 0.175, 0.094, 0.04);
         break;
       case 'slide':
-        this._voice(t + 0.02, 'pesto', 1.06, 0.32, 0.33);
-        n(0, 'noise', [1620, 6580, 2230], 0.475, 0.173, 0.118);
-        n(0.033, 'sine', [1046, 1462, 866, 1323], 0.319, 0.045, 0.109);
-        chime([89, 86, 81], 0.052, 0.036);
+        this._voice(t + 0.02, 'pesto', 0.965, 0.46);
+        n(0, 'noise', [1620, 6580, 2230], 0.475, 0.103, 0.118);
+        n(0.033, 'sine', [1046, 1462, 866, 1323], 0.319, 0.025, 0.109);
+        chime([89, 86, 81], 0.052, 0.023);
         break;
       case 'slam':
       case 'avalanche': {
@@ -1591,7 +1612,9 @@ export class Soundtrack {
         const beat = 15 / this.track.bpm;
         const big = id === 'disco' || id === 'dance';
         if (big) this._voice(t, 'kitty-' + id, 1, 0.52);
-        else this._voice(t, 'kitty', id === 'shuffle' ? 1.04 : 0.94, 0.285, 0.295);
+        // Use the opening mew on the tap and the trailing "ow" on the slide.
+        else if (id === 'groove') this._voice(t, 'kitty', 1.02, 0.419, 0.365);
+        else this._voice(t, 'kitty', 0.98, 0.43, 0, undefined, 0.149);
         // Voice timing follows the mouth animation even on the fastest track.
         if (id === 'disco') this._voice(t + 0.448, 'kitty', 0.97, 0.29, 0.39);
         const steps = {

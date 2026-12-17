@@ -52,6 +52,20 @@ function dimensions(file) {
   }
 }
 
+test('the compact Messages preview declares the actual dimensions of the gold cat icon', () => {
+  // Preview readers see the initial HTML before any game code can run.
+  const head = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8').split('</head>')[0];
+  const icon = readFileSync(new URL('../brand/apple-touch-icon.png', import.meta.url));
+  assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  const width = icon.readUInt32BE(16), height = icon.readUInt32BE(20);
+  assert.equal(width, height);
+  assert.ok(width >= 180);
+  const tag = head.match(/<link rel="apple-touch-icon"[^>]+>/)?.[0];
+  assert.ok(tag?.includes(`sizes="${width}x${height}"`));
+  assert.ok(tag.includes('href="__TOUCH_ICON__"'));
+  assert.doesNotMatch(head, /property="og:image"|summary_large_image/);
+});
+
 test('each arena has a widescreen selection image and the panorama files are intact', () => {
   for (const [index, stage] of stages.entries()) {
     const [width, height] = dimensions(`stage${index}.webp`);

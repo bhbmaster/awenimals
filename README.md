@@ -561,7 +561,9 @@ To try one fighter, change `-- all` to `-- micky`. Open `blender/micky.blend` an
 
 ### Release the game
 
-Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) bundles the game into `dist/web/index.html` and gives each artwork and compressed model file in `dist/web/assets/` a content hash. The separate `dist/index.html` is for offline play.
+Run these commands from a clean source checkout. Stop if any step fails. [`build.mjs`](build.mjs) puts the game script, artwork and compressed models in `dist/web/assets/` with a content hash in each filename. The separate `dist/index.html` is for offline play.
+
+The web page links to the [180 × 180 gold cat icon](brand/apple-touch-icon.png) for compact previews in Messages. Keeping the game script and voice samples outside the HTML keeps the page within [Apple’s 1 MB preview limit](https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages).
 
 ```sh
 git switch main

@@ -42,6 +42,7 @@ const art = readdirSync('art')
   .map((f) => [f, read('art/' + f)]);
 const rigs = pets.map(({ id }) => [id, gzipSync(read('models/' + id + '.glb'), { level: 9 })]);
 const logo = read('brand/awenimals.webp');
+const touchIcon = read('brand/apple-touch-icon.png');
 // Short mono WAVs can start on the first gesture. Store the raw 16-bit
 // samples so playback needs no network request or asynchronous codec.
 const voices = Object.fromEntries(
@@ -86,12 +87,26 @@ const layout = template
 
 // Keep Credits in both builds tied to the same release as the package.
 const { version } = JSON.parse(read('package.json', 'utf8'));
-function page(path, logoURL, files) {
+function page(path, logoURL, files, { web = false } = {}) {
   const preload = 'window.files=' + JSON.stringify({ ...files, voices, version }) + ';\n';
-  const script = (preload + program.outputFiles[0].text).replace(/<\/script/gi, '<\\/script');
-  const html = layout.replace('__LOGO__', () => logoURL).replace('/*GAME*/', () => script);
+  const script = preload + program.outputFiles[0].text;
+  // Apple Messages reads the initial HTML with a 1 MB budget. Keep the
+  // code and voice samples together in a cacheable file for the web.
+  // https://developer.apple.com/documentation/technotes/tn3156-create-rich-previews-for-messages
+  const game = web
+    ? `<script src="${asset('game.js', script)}"></script>`
+    : `<script>${script.replace(/<\/script/gi, '<\\/script')}</script>`;
+  const iconURL = web
+    ? asset('apple-touch-icon.png', touchIcon)
+    : 'data:image/png;base64,' + touchIcon.toString('base64');
+  const html = layout
+    .replace('__TOUCH_ICON__', () => iconURL)
+    .replace('__LOGO__', () => logoURL)
+    .replace('<!--GAME-->', () => game);
+  const bytes = Buffer.byteLength(html);
+  if (web && bytes > 1_000_000) throw new Error('Web page exceeds the Messages preview budget.');
   save(path, html);
-  console.log('Built ' + path + ' (' + (Buffer.byteLength(html) / 1048576).toFixed(1) + ' MB)');
+  console.log('Built ' + path + ' (' + (bytes / 1048576).toFixed(1) + ' MB)');
 }
 
 // Keep the standalone copy fully playable from a file URL.
@@ -106,7 +121,7 @@ page('dist/index.html', inlineImage(logo), {
 // Hash the actual payload so an updated model never reuses a stale cached URL.
 function asset(name, bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
-  const filename = name.replace(/\.(webp|bin)$/, '.' + hash + '.$1');
+  const filename = name.replace(/\.(webp|bin|png|js)$/, '.' + hash + '.$1');
   save('dist/web/assets/' + filename, bytes);
   return 'assets/' + encodeURIComponent(filename);
 }
@@ -114,4 +129,4 @@ function asset(name, bytes) {
 page('dist/web/index.html', asset('awenimals.webp', logo), {
   images: Object.fromEntries(art.map(([name, bytes]) => [name, asset(name, bytes)])),
   modelURLs: Object.fromEntries(rigs.map(([id, bytes]) => [id, asset(id + '.bin', bytes)])),
-});
+}, { web: true });

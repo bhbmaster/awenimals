@@ -10,7 +10,7 @@ Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind
 
 **[Compare all 16 fighters](https://bhbmaster.github.io/awenimals/graphics-lab/compare/)** at Max. Drag each slider to reveal the main game on the left and Graphics Lab with screen-space ray tracing on the right. Choose **Side by side** for two full frames. Open a fighter by name and tap **Face** to see the coat and eyes up close.
 
-Choose **New audio** to compare six fighters’ move sounds with the music off. Try [Kitty Cat’s two dance moves](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) and alternate between **Main** and **Lab**. The gallery uses [matched captures](preview/lab/README.md) so you can compare the same pose and camera even on a phone.
+Choose **New audio** to compare 13 of the 16 fighters with the music off. Switch between **Main** and **Lab** to hear [Kitty Cat’s two refrains](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) or [Winstony’s four honks](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=winstony). The gallery uses [matched captures](preview/lab/README.md) so you can compare the same pose and camera even on a phone.
 
 Watch Emmy and Micky at Spring in clear weather. Each link starts a fresh CPU fight. For a closer comparison, pause one fight and open **Graphics** to switch settings without restarting.
 
@@ -256,6 +256,10 @@ Slide your left thumb between the arrows to move or duck. Guard and Shift sit ju
 ### Ringside voice
 
 Turn on **Voice** next to the speaker and select Winstony, Micky, Rumi, Barkleigh, Honey Badger, Harambe or Punch to hear their names. Rumi sounds like “roomy” and Barkleigh sounds like “Bark-lee.” Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
+
+In the Lab, listen for recorded meows, trills and barks on heavy strikes, aerial attacks and ranged shots. Micky’s beam chant and Winstony’s **Hakai** sound the same as in the main game.
+
+Try [Kitty Cat in Training](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=kitty). Press **L** for the meow refrain in **Cat Dance** or **Shift+L** for the dance refrain in **Disco Fever**. Both original refrains run at 140 BPM. Repeat the same move within ten seconds to hear the main game’s shorter line.
 
 ### Share a keyboard
 

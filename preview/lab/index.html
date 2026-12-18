@@ -147,7 +147,7 @@ dialog::backdrop{background:#040507ef}
       <button id="slide" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M10 0v20M5 6l-4 4 4 4m10-8 4 4-4 4"/></svg>Sliders</button>
       <button id="both" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M1 3h7v14H1zm11 0h7v14h-7z"/></svg>Side by side</button>
     </div>
-    <select aria-label="Show fighters"><option value="all">All 16 fighters</option><option value="sound">New audio · 6</option><option value="cat">Cats · 6</option><option value="dog">Dogs · 5</option><option value="wild">Wild · 5</option></select>
+    <select aria-label="Show fighters"><option value="all">All 16 fighters</option><option value="sound">New audio</option><option value="cat">Cats · 6</option><option value="dog">Dogs · 5</option><option value="wild">Wild · 5</option></select>
   </div>
 </div>
 <section id="roster" aria-label="Fighters"></section>
@@ -349,6 +349,7 @@ for (const shot of shots) {
   roster.append(tile);
   cards.set(shot.id,tile);
 }
+$('option[value="sound"]').textContent += ' · ' + shots.filter(shot => shot.revised).length;
 $('#slide').onclick = () => mode(roster,false);
 $('#both').onclick = () => mode(roster,true);
 $('#layout').onclick = () => mode(dialog,!dialog.classList.contains('dual'));

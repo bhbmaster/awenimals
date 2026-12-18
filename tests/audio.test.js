@@ -471,7 +471,7 @@ test('Kabosu takes a breath between the two spins at both training speeds', () =
   for (const speed of [1, 2]) {
     const { s, starts } = samplePlayer();
     s.play(move.name, id, 0, move, speed);
-    assert.deepEqual(starts.map(v => v.name), ['kabosu', 'kabosu']);
+    assert.deepEqual(starts.map(v => v.name), ['kabosu', 'kabosu-bark']);
     const [a, b] = starts;
     assert.ok(Math.abs(b.t - a.t - move.gap * speed) < 1e-6);
     // The source stops two milliseconds after reaching silence.
@@ -491,7 +491,7 @@ test('short moves leave room for the natural call, including Pesto’s breath an
   ]) {
     const { s, starts } = samplePlayer();
     s.play(cue, pets.findIndex(p => p.id === pet));
-    assert.deepEqual(starts.map(v => v.name), [pet], cue);
+    assert.deepEqual(starts.map(v => v.name), [cue === 'wow' ? 'kabosu-bark' : pet], cue);
     const call = starts[0];
     assert.ok(Math.abs(call.rate - 1) <= 0.05, cue);
     assert.ok(call.end - call.t >= duration, cue);
@@ -499,22 +499,65 @@ test('short moves leave room for the natural call, including Pesto’s breath an
   }
 });
 
-test('Kitty Cat speaks on the big moves, with no ringside commentary required', () => {
+test('Kitty Cat sings both two-bar refrains and keeps the short lines for fast repeats', () => {
   const { s, starts } = samplePlayer();
   s.commentary = false;
-  for (const name of ['select', 'groove', 'shuffle', 'dance', 'disco']) {
-    s.play(name, 10);
-    s.ctx.currentTime += 1;
+  for (const [t, name] of [[0, 'select'], [1, 'groove'], [2, 'shuffle'], [3, 'dance'],
+    [4, 'disco'], [6.6, 'dance'], [7.7, 'disco'], [11.3, 'disco']]) {
+    s.ctx.currentTime = t;
+    s.play(name, 10, 0);
   }
   assert.deepEqual(
     starts.map((v) => v.name),
-    ['kitty', 'kitty', 'kitty', 'kitty-dance', 'kitty-disco', 'kitty'],
+    ['kitty', 'kitty', 'kitty', 'kitty-meow-break', 'kitty-dance', 'kitty-dance-break', 'kitty-disco', 'kitty'],
   );
-  assert.ok(starts[3].end - starts[3].t < 0.92);
-  assert.ok(starts[4].end < starts[5].t + 0.02);
+  for (const i of [3, 5]) assert.ok(Math.abs(starts[i].end - starts[i].t - 8 * 60 / 140) < 0.01);
+  assert.ok(starts[4].end - starts[4].t < 0.92);
+  assert.ok(starts[6].end < starts[7].t + 0.02);
   s.setMuted(true);
   s.play('dance', 10);
-  assert.equal(starts.length, 6);
+  assert.equal(starts.length, 8);
+});
+
+test('the singing follows Kitty’s jaw after the attack, yields to beam and resets between rounds', () => {
+  const { s, starts } = samplePlayer();
+  s.play('dance', 10, 1);
+  const levels = [];
+  for (let i = 0; i < 50; i++) {
+    s.ctx.currentTime = 2 + i * 0.025;
+    levels.push(s.mouthLevels()[1]);
+    assert.equal(s.mouthLevels()[0], 0);
+  }
+  assert.ok(Math.max(...levels) > 0.3 && Math.min(...levels) < 0.1);
+  s.play('beam', 8, 0);
+  assert.equal(s.chants.has(1), false);
+  s.ctx.currentTime += 0.2;
+  s.play('disco', 10, 1);
+  assert.deepEqual(starts.map(v => v.name), ['kitty-meow-break', 'beam']);
+  s.finishRound();
+  s.play('dance', 10, 1);
+  assert.equal(starts.at(-1).name, 'kitty-meow-break');
+});
+
+test('animal efforts take a breath per seat while Winstony has four distinct honks', () => {
+  const { s, starts } = samplePlayer();
+  s.commentary = false;
+  for (const cue of ['quiet', 'loud', 'echo', 'range']) {
+    s.play(cue, 0, 0);
+    s.ctx.currentTime++;
+  }
+  assert.deepEqual(starts.map(v => v.name), ['winstony', 'honk', 'honk-echo', 'honk-long']);
+  for (const id of [0, 1, 2, 3, 4, 5, 8, 9, 10, 11]) {
+    const { s, starts } = samplePlayer();
+    s.play('upper', id, 0);
+    s.play('upper', id, 1);
+    s.ctx.currentTime = 0.4;
+    s.play('air', id, 0);
+    assert.equal(starts.length, 2, pets[id].name);
+    s.ctx.currentTime = 1.5;
+    s.play('air', id, 0);
+    assert.notEqual(starts[0].name, starts[2].name, pets[id].name);
+  }
 });
 
 test('Silent Honk makes no sound, Observe is nonvocal, Bird Watch still chirps without commentary', () => {
@@ -669,7 +712,10 @@ test('all arena scores have distinct melodies, playable frequencies, and a decid
     const { s: lines, starts } = samplePlayer();
     lines.startBattle(stage);
     lines.play('disco', 10);
-    assert.ok(starts[0].end < starts[1].t + 0.02);
+    lines.ctx.currentTime += 4;
+    lines.play('disco', 10);
+    assert.ok(starts[0].end < starts[1].t);
+    assert.ok(starts[1].end < starts[2].t + 0.02);
   }
 });
 

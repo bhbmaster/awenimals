@@ -436,7 +436,7 @@ function motionTurn(fx, wind, beat, strike, u) {
   }
 }
 
-function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, waking = false) {
+function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, waking = false, call = 0) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -846,7 +846,8 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
   );
   const face = j['head-face'],
     jaw = face.morphTargetDictionary?.JawOpen;
-  r.mouth.value = blend(r.mouth.value, max(vocal, finishingHa), 1 - exp(-dt * 56));
+  // A recorded meow or bark can outlast the paw strike that triggered it.
+  r.mouth.value = blend(r.mouth.value, max(vocal, finishingHa, call), 1 - exp(-dt * 56));
   if (jaw !== undefined) face.morphTargetInfluences[jaw] = r.mouth.value * (1 + 0.13 * smile);
   const tongue = j['tongue-skin']?.morphTargetInfluences;
   if (tongue) tongue[0] = smile * r.mouth.value;
@@ -1226,7 +1227,7 @@ export class World {
     }
     this.props.update(transition, actors, halfWidth);
   }
-  render(dt, intro, end, answer = 0, rest = -1, transition = null) {
+  render(dt, intro, end, answer = 0, rest = -1, transition = null, calls = null) {
     const { cam, scene, match, rigs } = this;
     const width = this.view.width,
       height = min(this.view.height, Math.round(width * 1.13));
@@ -1348,7 +1349,7 @@ export class World {
       // Freeze the body springs during hit-stop. Celebrations and rests use
       // the animation clock because the match clock has already stopped.
       rig.gaitTime = rest >= .12 || finish ? undefined : match.time;
-      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, finish);
+      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, finish, false, calls?.[i]);
       if (finish && end < .36) {
         const mix = 1 - ease(0, .36, end);
         rig.model.quaternion.slerp(rig.arrival.root, mix);

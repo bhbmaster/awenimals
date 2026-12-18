@@ -1232,10 +1232,10 @@ function event(type, p, d) {
     const { name, n } = p.move;
     sound('release', name === 'bubble' ? 221 : name === 'chorus' ? 315 + n * 61 : 487 - n * 47);
   } else if (type === 'swipe' && ['upper', 'air', 'dive'].includes(d)) {
-    sound(d, p.id);
+    sound(d, p.id, p.side);
     flash(arsenal[p.id][d], 0.49);
   } else if (type === 'swipe' && (d === 'flurry' || d === 'breaker')) {
-    sound(d, p.id);
+    sound(d, p.id, p.side);
     flash(d, 0.43);
   } else if (type === 'empty' && !cpu(p.side)) flash('Need ' + d + ' meter', 0.46);
   else if (type === 'evade') {
@@ -1272,7 +1272,11 @@ function event(type, p, d) {
     // and leaving during the next fight must keep this one in the books.
     session?.finish(p.side, !!run && floor === run.floors.length - 1 && p.side === 0);
     celebrateWin(p);
-  } else if (['swipe', 'jump', 'land', 'block'].includes(type)) sound(type, p.id);
+  } else if (['swipe', 'jump', 'land', 'block'].includes(type)) {
+    // A heavy swipe belongs to the attacker. The later hit event is
+    // dispatched on the defender, who may be playing the same pet.
+    sound(type, p.id, p.side, d);
+  }
 }
 function celebrateWin(p, kind = pickFinish(finishChoice, lastFinish)) {
   phase = 'finish';
@@ -1753,6 +1757,7 @@ function advance(dt) {
     audio.answerPhase(),
     between > 0 ? roundBreak - between : -1,
     transition,
+    audio.mouthLevels(),
   );
   audio.weather(world.weather?.state);
 }

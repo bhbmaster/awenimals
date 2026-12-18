@@ -12,6 +12,8 @@ Each pair comes from the game’s WebGL canvas at 1440 × 1080. For a new captur
 
 The stereo WAV clips use the game’s own Web Audio mix with the music off. Render the same move on both builds with a fixed random seed so pitch variation does not skew the comparison. Store one Main clip when the cue is unchanged. Set `changed` and add a Lab clip when there are two versions to compare.
 
-The Lab changes how the calls for Kabosu, Grumpy Cat, Pop Cat, Moo Deng and Pesto sit alongside the effects. The source recordings are unchanged. [Kitty Cat](../../audio/README.md#kitty-cat) also has two new sung clips. The gallery plays Cat Dance and Disco Fever in sequence.
+**New audio** shows 13 of 16 fighters. Honey Badger, Harambe and Punch keep their Main clips. Listen for Winstony’s four honks and the recorded cat and dog calls on attacks. Micky’s beam chant and Winstony’s Hakai stay unchanged.
+
+For [Kitty Cat](../../audio/README.md#kitty-cat), play **Cat Dance** (`dance`, meows) followed by **Disco Fever** (`disco`, dances). Let each original two-bar refrain finish at 140 BPM. Repeating the same move within ten seconds plays the shorter Main line.
 
 Run `node --test tests/lab-gallery.test.js` before publishing. The web build loads images as they approach the viewport and waits for a tap to load audio. The standalone gallery includes all files for offline use.

@@ -197,7 +197,7 @@ const transitions = {
 // Each fighter has an instrument and a home note. The input sequence transposes
 // the phrase, while the animation and hit windows set its contour and rhythm.
 const instruments = {
-  winstony: ['honk', 52],
+  winstony: ['sine', 62],
   emmy: ['glass', 65],
   bender: ['reed', 50],
   kabosu: ['mallet', 57],
@@ -215,6 +215,34 @@ const instruments = {
   punch: ['keys', 69],
 };
 const intervals = { DFJ: 0, DFK: -5, DBJ: 3, DBK: 5, BFI: 7, FDFK: 10, BDFL: -7, BDFO: 12 };
+
+// A committed attack gets a longer call. A quicker one can use the second
+// take. Keep the squeaks, trills and full meows distinct within each kit.
+const fightCalls = {
+  winstony: ['honk', 'winstony'],
+  bender: ['bender-trill', 'bender'],
+  grumpy: ['grumpy-meow', 'grumpy'],
+  oatmeal: ['pop-meow', 'oatmeal'],
+  micky: ['micky', 'mew'],
+  kitty: ['kitty-meow', 'kitty'],
+  emmy: ['emmy', 'emmy-yip'],
+  kabosu: ['kabosu-bark', 'kabosu'],
+  enzo: ['enzo', 'enzo-hop'],
+  rumi: ['rumi-bark', 'rumi'],
+};
+
+// Don't stretch attacks to fit the two-bar refrain. The first kick lands
+// with "Cat!", and the paw taps keep time through the high and low answers.
+function kittyBeat(n) {
+  const eighth = 30 / 140;
+  for (const i of [0, 5, 8, 12, 14])
+    n(i * eighth, 'bass', [146, 61, 44], 0.17, i ? 0.123 : 0.17, 0.005);
+  n(2 * eighth, 'glass', 1320, 0.24, 0.041, 0.003, 0.22);
+  for (const i of [3, 6, 10, 14])
+    n(i * eighth, 'noise', [4200, 1820, 760], 0.115, 0.086, 0.005, -0.16);
+  for (const i of [8, 9, 10, 12, 13, 14])
+    n(i * eighth, 'mallet', i < 12 ? 695 : 365, 0.075, 0.033, 0.004, i % 2 ? -0.38 : 0.38);
+}
 
 function motionCue(n, pet, move, launch) {
   const [wave, note] = instruments[pet] ?? ['keys', 57];
@@ -307,6 +335,9 @@ export class Soundtrack {
     this.last = {};
     this.chants = new Map();
     this.chantEnd = 0;
+    this.efforts = new Map();
+    this.nextVerse = {};
+    this.jaws = new Float32Array(2);
     this.lasers = new Map();
     this.commentary = true;
     this.nextReply = 0;
@@ -374,7 +405,6 @@ export class Soundtrack {
       neon: wave([1, 0.51, 0.33, 0.19, 0.14, 0.1, 0.09, 0.055, 0.043]),
       bass: wave([1, 0.44, 0.23, 0.14, 0.05]),
       keys: wave([1, 0.24, 0.04, 0.15, 0.025, 0.01, 0.018]),
-      honk: wave([1, 0.73, 0.46, 0.59, 0.17, 0.055, 0.028]),
       reed: wave([0.48, 0.58, 0.9, 0.28, 0.47, 0.16, 0.13, 0.11, 0.12, 0.08]),
       purr: wave([0.86, 0.48, 0.12, 0.44, 0.56, 0.08, 0.11, 0.06, 0.26, 0.13]),
     };
@@ -487,6 +517,7 @@ export class Soundtrack {
   // Time can run out during the charge, even between two rounds of the
   // same battle. Only let the winner's released beam or badger hook ring out.
   finishRound(winner) {
+    this.nextVerse = {};
     this._quietWeather();
     this._hush();
     this._clearCalls((side, name) => winner?.side === side &&
@@ -547,6 +578,7 @@ export class Soundtrack {
   }
 
   _clearCalls(keep) {
+    this.efforts.clear();
     if (this.calls) {
       this.calls.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
       this.calls = null;
@@ -558,11 +590,12 @@ export class Soundtrack {
     this._hush();
     // Keep the beam's uninterrupted recording and its scheduled pulses on
     // their own channel, even when the other fighter starts a voiced move.
-    this._clearCalls((side, other) => side !== owner && (name === beam.name || other === beam.name));
+    this._clearCalls((side, other) => side !== owner && !other.startsWith('kitty-') &&
+      (name === beam.name || other === beam.name));
     const bus = this.ctx.createGain();
     bus.connect(this.master);
     const end = this._voice(t, name, 1, 0.66, 0, bus) ? t + this.buffers.get(name).duration : 0;
-    this.chants.set(owner, { name, bus, end });
+    this.chants.set(owner, { name, bus, start: t, end });
     this._mixChants(t);
   }
 
@@ -599,10 +632,10 @@ export class Soundtrack {
     if (!this._voice(t + delay, 'call-' + line, 1, 0.34, 0, bus)) return;
     if (id === 'peek') {
       const answer = t + this.buffers.get('call-' + line).duration + 0.03;
-      if (this._voice(answer, 'winstony', 1.12, 0.54, 0, bus)) {
+      if (this._voice(answer, 'winstony', 1, 0.49, 0, bus)) {
         this._bird(answer - 0.28, bus);
         this.answerAt = answer;
-        this.answerEnd = answer + this.buffers.get('winstony').duration / 1.12;
+        this.answerEnd = answer + this.buffers.get('winstony').duration;
       }
     }
     bus.connect(this.master);
@@ -879,25 +912,71 @@ export class Soundtrack {
       this._note(this.master, t, 'keys', [352, 586, 514, 325], 0.29, 0.12, 0.039);
   }
 
+  // The audio clock keeps running during hit-stop. Read a 24 ms window of
+  // the already decoded call so the jaw can finish a syllable after a move
+  // ends, with no analyser node or work on the combat clock.
+  mouthLevels() {
+    this.jaws.fill(0);
+    if (this.mode !== 'fight' || this.muted || !this.ctx) return this.jaws;
+    const now = this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime;
+    for (let side = 0; side < 2; side++) {
+      const chant = this.chants.get(side);
+      const call = chant?.end > now && chant.name.startsWith('kitty-') ? chant : this.efforts.get(side);
+      if (!call || now < call.start || now >= call.end) continue;
+      const pcm = this.buffers.get(call.name).getChannelData(0);
+      const center = Math.round((now - call.start) * (call.rate ?? 1) * 24000);
+      let energy = 0;
+      for (let i = Math.max(0, center - 288); i < Math.min(center + 288, pcm.length); i += 4)
+        energy += pcm[i] ** 2;
+      this.jaws[side] = Math.min(1, Math.sqrt(energy / 144) * 5.2);
+    }
+    return this.jaws;
+  }
+
+  _effort(t, owner, pet, id, move) {
+    const takes = fightCalls[pet];
+    if (!takes || t < this.chantEnd || move?.clip === 'silent' || move?.clip === 'observe') return;
+    // One breath per seat, even in a mirror match. A tap alone never barks.
+    const last = this.efforts.get(owner);
+    if (last && t < last.next) return;
+    const turn = (last?.turn ?? -1) + 1;
+    const quick = id === 'air' || id === 'flurry' || (id === 'swipe' && move === 'slap');
+    let name = takes[quick || (turn % 2 && id !== 'range') ? 1 : 0];
+    if (pet === 'winstony' && move?.clip === 'echo') name = 'honk-echo';
+    if (pet === 'winstony' && id === 'range') name = 'honk-long';
+    if (pet === 'rumi' && (id === 'tug' || id === 'dexter')) name = 'rumi-bark';
+    const rate = [1, 0.965, 1.036, 0.99][turn % 4];
+    // Use only the isolated yip here. Save the long whine for Pick Me Up.
+    const cut = name === 'rumi' ? 0.173 : 0;
+    if (!this._voice(t, name, rate, quick ? 0.45 : 0.55, cut)) return;
+    const end = t + (cut || this.buffers.get(name).duration / rate);
+    this.efforts.set(owner, { start: t, end, turn, name, rate, next: t + (quick ? 1.15 : 1.36) });
+  }
+
   play(id, variant = 0, owner = variant, move, windupScale = 1) {
     if (!this.ctx || this.muted) return;
     // A blocked clock stays at zero. Don't replay a backlog of hits on the first tap.
     if (this.gesture && !globalThis.navigator?.userActivation?.isActive) return;
     const t = this.ctx.currentTime + 0.003;
-    const key = id === 'lasers' || id === beam.name || id === 'motion' || id === 'launch' ? id + owner : id;
+    const effort = (id === 'swipe' && (move === 'heavy' || move === 'slap')) ||
+      ['upper', 'air', 'dive', 'flurry', 'breaker', 'range', 'tug', 'dexter', 'lasers'].includes(id);
+    const key = effort || id === beam.name || id === 'motion' || id === 'launch' ? id + owner : id;
     if (t - this.last[key] < (id === 'hover' ? 0.044 : 0.023)) return;
     this.last[key] = t;
     if (Object.prototype.hasOwnProperty.call(transitions, id)) return this._transition(id, t);
     const pet = pets[variant]?.id;
     const hook = id === 'tunnel' || (id === 'victory' && pet === 'badger' && t >= (this.nextHook ?? 0));
-    const chant = hook || id === 'nova' || id === 'beam';
-    if (chant) this._chant(t, hook ? 'badger-chant' : id === 'nova' ? 'hakai' : 'beam', owner);
+    const verse = id === 'dance' ? 'kitty-meow-break' : id === 'disco' ? 'kitty-dance-break' : null;
+    const sing = verse && pet === 'kitty' && this.voices?.[verse] && t >= this.chantEnd &&
+      t >= (this.nextVerse[verse] ?? 0);
+    const chant = hook || id === 'nova' || id === 'beam' || sing;
+    if (chant) this._chant(t, sing ? verse : hook ? 'badger-chant' : id === 'nova' ? 'hakai' : 'beam', owner);
+    if (effort) this._effort(t, owner, pet, id, move);
     let bus = chant ? this.chant : this.master;
     if (pet === 'winstony' && replies[id]) this._reply(t, id);
     const n = (delay, wave, pitch, length, level, ...options) => {
       // A hit still makes contact during a shout, at a lower level so the syllables carry.
       const ducked = !chant && t + delay < this.chantEnd;
-      if (ducked && wave === 'honk') return;
       this._note(
         bus,
         t + delay,
@@ -908,6 +987,12 @@ export class Soundtrack {
         ...options,
       );
     };
+    if (sing) {
+      // A repeat gets the short line from Main. Let the other refrain
+      // answer as soon as the first finishes without talking over it.
+      this.nextVerse[verse] = t + 10;
+      return kittyBeat(n);
+    }
     if (hook) {
       this.nextHook = t + 10;
       badgerRiff(n);
@@ -921,6 +1006,7 @@ export class Soundtrack {
     if ((id === 'motion' || id === 'launch') && move?.fx) {
       if (id === 'motion') {
         if (pet === 'barkleigh') this._voice(t, pet, 1.06, 0.46, move.cost >= 50 ? 0 : 0.253);
+        else if (fightCalls[pet]) this._effort(t, owner, pet, id, move);
         else if (move.cost >= 50) this._voice(t, pet, 1, 0.39);
       }
       return motionCue(n, pet, move, id === 'launch');
@@ -1130,17 +1216,11 @@ export class Soundtrack {
         break;
       }
       case 'quiet':
-        this._voice(t, 'honk', 1.12, 0.32, 0.245);
-        n(0, 'noise', [610, 1810, 790], 0.176, 0.042, 0.043);
-        n(0.012, 'honk', [276, 342, 405, 399, 351], 0.22, 0.048, 0.048);
-        n(0.027, 'sine', [301, 382, 404, 354], 0.196, 0.017, 0.029);
+        // Leave the breath and the little click at the end of the call.
+        this._voice(t, 'winstony', 1, 0.32);
         break;
       case 'loud':
-        this._voice(t, 'honk', 0.92, 0.6);
-        n(0, 'noise', [704, 2650, 966], 0.192, 0.088, 0.035);
-        n(0.003, 'honk', [257, 402, 437, 416, 406, 352, 242], 0.422, 0.087, 0.043);
-        n(0.042, 'reed', [356, 438, 423, 410, 333, 234], 0.374, 0.038, 0.033);
-        n(0.019, 'bass', [154, 211, 207, 162], 0.281, 0.075, 0.028);
+        this._voice(t, 'honk', 1, 0.68);
         break;
       case 'nova':
         // An inward breath collapses on the second syllable of Hakai.
@@ -1185,7 +1265,7 @@ export class Soundtrack {
         // The call-and-response version already has its own timed twitter.
         if (t >= this.answerEnd) {
           this._bird(t + 0.045);
-          this._voice(t, 'honk', 1.19, 0.42, 0.195);
+          this._voice(t, 'honk', 1.016, 0.47);
         }
         break;
       case 'silent':
@@ -1195,12 +1275,7 @@ export class Soundtrack {
         n(0.045, 'sine', [588, 882], 0.215, 0.05, 0.063);
         break;
       case 'echo':
-        for (const d of [0, 0.21, 0.42]) {
-          const gain = d === 0.42 ? 0.029 : 0.103;
-          this._voice(t + d, 'honk', 1.09, gain * 4.2, 0.21);
-          n(d, 'honk', [264, 397, 418, 321], 0.233, gain * 0.43, 0.049, d === 0.21 ? 0.28 : -0.28);
-          n(d + 0.02, 'reed', [296, 404, 319], 0.199, gain * 0.21, 0.026);
-        }
+        this._voice(t, 'honk-echo', 1, 0.57);
         break;
       case 'skip':
       case 'spring':
@@ -1214,13 +1289,13 @@ export class Soundtrack {
             pan = i % 2 ? 0.18 : -0.18;
           n(delay, 'noise', [890, 3410, 610], 0.157, 0.097, 0.048, pan);
           if (i % 2 === 0 || count === 2)
-            this._voice(t + delay, 'emmy', 1.02 + i * 0.04, count > 2 ? 0.37 : 0.46, 0.19);
+            this._voice(t + delay, i && i < 4 ? 'emmy-yip' : 'emmy', i ? 1.03 : 0.98, 0.47);
         }
         if (count === 5) n(0, 'bass', [87, 142, 215], 0.67, 0.119, 0.36);
         break;
       }
       case 'prism':
-        this._voice(t, 'emmy', 1.08, 0.41);
+        this._voice(t, 'emmy', 0.98, 0.55);
         for (const pan of [-0.48, 0.48]) {
           n(0.05, 'keys', [294, 588 + 26 * pan, 392, 1175 + 48 * pan], 0.48, 0.062, 0.082, pan);
           n(0.19, 'sine', [1175, 881 + 13 * pan, 1470], 0.38, 0.048, 0.051, -pan);
@@ -1235,14 +1310,14 @@ export class Soundtrack {
         ]) {
           n(delay, 'noise', [500, 3900, 780], 0.19, 0.103, 0.04, pan);
           n(delay, 'keys', [588, 295 + pan * 44, 882], 0.21, 0.062, 0.033, pan);
-          this._voice(t + delay, 'emmy', 1.08 + delay, 0.34 - delay, 0.142);
+          if (delay !== 0.135) this._voice(t + delay, delay ? 'emmy-yip' : 'emmy', 1, delay ? 0.37 : 0.51);
         }
         break;
       case 'lightning': {
         // In half-speed demos, stretch the elemental charge to match the
         // animation. Keep the burst itself crisp at its original pitch.
         const hit = moves[variant].lowSpecial.stats[0] * windupScale;
-        this._voice(t, pet, 1.27, 0.39, hit);
+        this._voice(t, pet, 1.02, 0.48, hit);
         n(0, 'pulse', [170, 380, 1470], hit, 0.062, hit * 0.77);
         n(hit, 'noise', [8830, 1140, 252], 0.28, 0.247, 0.003);
         n(hit, 'bass', [174, 89, 42], 0.376, 0.164);
@@ -1255,12 +1330,12 @@ export class Soundtrack {
       }
       case 'tilt':
         n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
-        this._voice(t, 'bender', 1.21, 0.36, 0.27);
+        this._voice(t, 'bender', 1.025, 0.49);
         break;
       case 'rewind':
         n(0, 'purr', [466, 315, 175], 0.151, 0.127, 0.098, -0.29);
         n(0.046, 'noise', [251, 4500, 860], 0.33, 0.139, 0.164);
-        this._voice(t + 0.12, 'bender', 1.14, 0.42, 0.32);
+        this._voice(t + 0.12, 'bender', 0.97, 0.47);
         break;
       case 'stun':
       case 'question': {
@@ -1283,7 +1358,7 @@ export class Soundtrack {
         n(0.041, 'noise', [485, 2940, 481], 0.229, 0.085, 0.086);
         break;
       case 'wow':
-        this._voice(t, 'kabosu', 0.965, 0.56);
+        this._voice(t, 'kabosu-bark', 1.024, 0.56);
         n(0.015, 'noise', [430, 6100], 0.194, 0.094, 0.106);
         break;
       case 'orbit': {
@@ -1291,7 +1366,7 @@ export class Soundtrack {
         // the second onset. Slow training stretches just the gap.
         const gap = moves[variant].ultimate.gap * windupScale;
         this._voice(t, 'kabosu', 1.04, 0.48, gap);
-        this._voice(t + gap, 'kabosu', 0.975, 0.56);
+        this._voice(t + gap, 'kabosu-bark', 1.012, 0.56);
         chime([74, 81, 86], 0.099, 0.036, 0.11);
         break;
       }
@@ -1444,11 +1519,12 @@ export class Soundtrack {
         }
         break;
       case 'yap': {
-        // Fit the first bark to both hits. The full double bark is slower.
+        // Each bark has its own pitch and tongue click. Shorten only
+        // the gap between the two calls to follow the hit spacing.
         const { stats, gap } = moves[variant].skill;
         for (let i = 0; i < 2; i++) {
           const hit = stats[0] + i * gap;
-          this._voice(t + hit - 0.081, 'barkleigh', i ? 1.13 : 1.04, 0.52, i ? 0.26 : 0.17);
+          this._voice(t + hit - 0.081, 'barkleigh', i ? 1.03 : 1.04, 0.52, i ? 0 : 0.17, undefined, i ? 0.295 : 0);
           n(hit, 'noise', [2900, 831], 0.119, 0.094, 0.016, i ? 0.24 : -0.24);
         }
         break;

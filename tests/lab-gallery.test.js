@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pets } from '../src/pets.js';
 import { stages } from '../src/arenas.js';
-import { moves } from '../src/moves.js';
-import { beam } from '../src/arsenal.js';
+import { lessonsFor } from '../src/lessons.js';
 
 const gallery = new URL('../preview/lab/', import.meta.url);
 const shots = JSON.parse(readFileSync(new URL('shots.json', gallery), 'utf8'));
-const changed = new Set(['grumpy', 'kabosu', 'oatmeal', 'moo', 'pesto', 'kitty']);
+const originalOnly = new Set(['badger', 'harambe', 'punch']);
 
 test('the gallery covers each fighter once with a valid arena, face zoom and move', () => {
   assert.deepEqual(shots.map(s => s.id).sort(), pets.map(p => p.id).sort());
@@ -16,8 +15,9 @@ test('the gallery covers each fighter once with a valid arena, face zoom and mov
     assert.ok(stages.some(s => s.name === stage), id);
     assert.ok(face.length === 2 && face.every(n => Number.isFinite(n) && n >= 0 && n <= 1), id);
     const index = pets.findIndex(p => p.id === id);
-    const labels = [pets[index].move, ...Object.values(moves[index]).map(m => m.label)];
-    if (id === 'micky') labels.push(beam.label);
+    // The training list also knows the fighter's uppercut, ranged shot
+    // and alternate inputs such as Winstony's two honks.
+    const labels = lessonsFor(index).filter(l => l.group === 'Move').map(l => l.name);
     for (const name of move.split(' + ')) assert.ok(labels.includes(name), id + ' ' + name);
   }
 });
@@ -60,7 +60,7 @@ test('only revised voices get a second stereo 48 kHz PCM16 audition', () => {
   const files = readdirSync(new URL('sounds/', gallery));
   for (const shot of shots) {
     const { id } = shot, lab = id + '-lab.wav';
-    assert.equal(shot.changed, changed.has(id), id);
+    assert.equal(shot.changed, !originalOnly.has(id), id);
     assert.equal(files.includes(lab), shot.changed, id);
     const original = samples(id + '-main.wav');
     if (shot.changed) assert.ok(!original.equals(samples(lab)), id);

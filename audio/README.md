@@ -9,7 +9,14 @@ The animal recordings in this table carry [CC0 1.0](https://creativecommons.org/
 | `micky.wav` | [Mewing kitten 3 weeks](https://bigsoundbank.com/mewing-kitten-3-weeks-s0390.html) and [Small mewing of a cat](https://bigsoundbank.com/small-mewing-of-a-cat-s0098.html) by Joseph Sardin | Layered the high kitten call from 2.43 s under a friendly cat's meow from 2.12 s and adjusted their pitch. |
 | `kitty.wav` | [Small mewing of a cat](https://bigsoundbank.com/small-mewing-of-a-cat-s0098.html) by Joseph Sardin | Raised the pitch of the first meow, starting at 0.09 s. |
 | `purr.wav`, `mew.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Four seconds of `cat_purrsleepy_loop.wav` with gentle equalization, plus a short chirp from `cat_softmew.wav` for Micky’s Head Bonk. |
-| `winstony.wav`, `honk.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Short excerpts from `cat_softmew.wav` and `cat_mewfood.wav`. The game layers a synthesized horn underneath the honks. |
+| `winstony.wav`, `honk.wav`, `honk-echo.wav`, `honk-long.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Mixed two meows with a breathy nasal call. The pitch and timing follow Winstony’s [quick honk](https://www.lemon8-app.com/@fivecrazycats/7459605236508787242?region=us) and [double and falling honks](https://www.lemon8-app.com/@fivecrazycats/7459877873755865646?region=us). |
+| `bender-trill.wav` | [Cat meow](https://freesound.org/people/templeofhades/sounds/95516/) by templeofhades | Chirrup at 20.45 s. |
+| `pop-meow.wav` | [Cat Call](https://freesound.org/people/Jofae/sounds/362953/) by Jofae | Bright opening mew. |
+| `grumpy-meow.wav` | [Cat meow short](https://freesound.org/people/skymary/sounds/412017/) by skymary | Meow at 0.22 s. |
+| `kitty-meow.wav` | [Cat (Gato) Meowing](https://freesound.org/people/bagenzo/sounds/714179/) by bagenzo | First 0.79 s. |
+| `rumi-bark.wav` | [Dog Shih Tzu Bark](https://freesound.org/people/Glitchedtones/sounds/372569/) by Glitchedtones | First bark at 0.26 s. |
+| `emmy-yip.wav` | [Small Dog Bark](https://freesound.org/people/SecureSubset/sounds/800278/) by SecureSubset | Opening yip. |
+| `kabosu-bark.wav` | [Dog – Bark 1](https://freesound.org/people/Vrymaa/sounds/737885/) by Vrymaa | Single woof at 4.87 s. |
 | `emmy.wav` | [Small dog barking](https://bigsoundbank.com/small-dog-barking-s0612.html) by Joseph Sardin | A single bark at 9.26 s, pitched up. |
 | `enzo.wav`, `enzo-hop.wav` | [Barking Dog Inside](https://bigsoundbank.com/barking-dog-inside-s0112.html) and [Barking dog #3](https://bigsoundbank.com/barking-dog-3-s2955.html) by Joseph Sardin | Blended the first outdoor woof with two indoor barks at 0.01 s and 0.81 s, one for each variation. Lowered the pitch for a fuller sound. |
 | `enzo-plead.wav` | [Barking dog #1](https://bigsoundbank.com/barking-dog-s0916.html) by Joseph Sardin | Trimmed a quiet whimper at 0.73 s and lowered the pitch for Puppy Eyes. |
@@ -39,12 +46,14 @@ The speech was generated offline with [Kokoro-82M](https://huggingface.co/hexgra
 
 ### Kitty Cat
 
-Kitty Cat sings two short lines over the game's syncopated notes and percussion. The Lab version retunes syllables from the stock `af_bella` voice into a new D minor hook using pitch-synchronous overlap-add. A quiet layer of `kitty.wav` adds a meow to the vocal. Both clips keep their original timing for the dance animation. The audio contains no samples from Steve Ibsen’s video or recording.
+Cat Dance and Disco Fever each have a two-bar refrain at 140 BPM. A short pickup leads into the original game’s “I’m a kitty cat!” and two sets of three replies in different registers. The new performances use the stock `af_bella` and `am_fenrir` voices, with a little `kitty.wav` under the meows. [Steve Ibsen’s video](https://www.youtube.com/watch?v=SaA_cs4WZHM) inspired the timing. No audio from the video is included. Quick repeats use the short lines from Main.
 
 | File | Line |
 | --- | --- |
 | `kitty-dance.wav` | I’m a kitty cat! |
 | `kitty-disco.wav` | Dance! |
+| `kitty-meow-break.wav` | Cat Dance with two groups of three meows. |
+| `kitty-dance-break.wav` | Disco Fever with two groups of three dances. |
 
 ### Optional ringside voice
 

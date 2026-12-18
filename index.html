@@ -1020,7 +1020,8 @@ html.sideways {
   transform: translateY(-43%);
   background: var(--dark);
 }
-#hud {
+#hud,
+#fps {
   --rail: clamp(54px, min(6.2vw, 10.7vh), 122px);
   --rim: max(2px, calc(var(--rail) * 0.046));
   --inset: max(2.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -1030,6 +1031,8 @@ html.sideways {
   color: var(--paper);
   text-transform: uppercase;
   pointer-events: none;
+}
+#hud {
   font:
     normal var(--rail)/1 Title,
     Impact,
@@ -1214,16 +1217,25 @@ html.sideways {
   font-variant-numeric: tabular-nums;
   padding-top: 0.56em;
 }
-/* Opt-in performance readout. Combat cues have priority below the clock. */
+/* Keep the performance readout above every panel, including phone rotation.
+   Menus have no 3D buffer to measure, so only show those details in a match. */
 #fps {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  top: calc(var(--top) + var(--rail) + var(--stroke));
+  position: fixed;
+  z-index: 101;
+  left: max(4px, env(safe-area-inset-left));
+  top: max(4px, env(safe-area-inset-top));
   display: flex;
   background: var(--dark);
+  outline: 1px solid var(--line);
   white-space: nowrap;
-  font: 600 clamp(10px, min(1.06vw, 1.72vh), 16px)/1.6 Mono, monospace;
+  font: 600 clamp(12px, min(1.12vw, 1.82vh), 18px)/1.6 Mono, monospace;
+}
+#menu:not([hidden]) ~ #overlay[hidden] ~ #fps {
+  top: max(clamp(52px, 9vh, 102px), env(safe-area-inset-top));
+}
+#hud:not([hidden]) ~ #overlay[hidden] ~ #fps {
+  left: var(--inset);
+  top: calc(var(--top) + var(--rail) + var(--stroke));
 }
 #fps b {
   min-width: 8ch;
@@ -1231,17 +1243,18 @@ html.sideways {
   text-align: center;
 }
 #fps span {
+  display: none;
   padding-inline: 0.65em;
   border-left: 1px solid var(--line);
 }
-#call:not(:empty) ~ #fps {
-  display: none;
+@media (min-width: 720px) {
+  #hud:not([hidden]) ~ #overlay[hidden] ~ #fps span:nth-child(2) { display: block; }
 }
-@media (max-width: 680px) {
-  #fps span:last-child { display: none; }
+@media (min-width: 1080px) {
+  #hud:not([hidden]) ~ #overlay[hidden] ~ #fps span:last-child { display: block; }
 }
-@media (max-width: 420px) {
-  #fps span { display: none; }
+body:has(> #fps) #combos {
+  margin-top: clamp(20px, min(1.8vw, 3vh), 30px);
 }
 /* Keep the floor and round inside the timer, clear of the pause button. */
 #round:not(:empty) {
@@ -1451,7 +1464,7 @@ html.sideways {
   display: none;
 }
 @media (max-width: 980px), (max-height: 460px) {
-  #hud {
+  #hud, #fps {
     --inset: max(1.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
   }
   #bars .fighter > div + div {
@@ -1470,7 +1483,7 @@ html.sideways {
   }
 }
 @media (max-width: 740px) {
-  #hud {
+  #hud, #fps {
     --rail: 56px;
   }
   #bars .avatar {
@@ -1485,7 +1498,7 @@ html.sideways {
   }
 }
 @media (max-width: 550px) {
-  #hud {
+  #hud, #fps {
     --top: max(12px, env(safe-area-inset-top));
     --rail: 74px;
     --timer: 50px;
@@ -1894,6 +1907,17 @@ html.sideways {
   display: none;
 }
 
+/* The Stats and Help tabs reach the edge on narrow screens. Reserve a
+   line for the counter and let the scrollable page absorb the difference. */
+@media (max-width: 1060px) {
+  #overlay:is(.stats, .help, .moves):has(~ #fps) {
+    padding-top: max(2.5vh, calc(max(4px, env(safe-area-inset-top)) + 24px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #overlay:has(~ #fps) > .guide {
+    max-height: 100%;
+  }
+}
 /* Cutout portrait and the finisher sit on the dark side of the binding. */
 .guide {
   display: grid;
@@ -2730,7 +2754,7 @@ html.sideways {
   content: '✓';
   font-size: 0.88em;
 }
-.graphics .choices [role=switch] {
+.graphics .choices [aria-pressed] + [role=switch] {
   margin-top: 0.55em;
 }
 .graphics .choices [role=switch] span {
@@ -2760,17 +2784,21 @@ html.sideways {
   color: var(--dark);
   border-color: var(--dark);
 }
-/* Fit four thumb targets and the heading on a landscape phone. */
-@media (max-height: 400px) {
+/* Fit all five thumb targets and the heading on a landscape phone. */
+@media (max-height: 430px) {
   #overlay.graphics .choices button {
     min-height: 44px;
     padding-block: 0.28em;
   }
 }
+@media (max-height: 380px) {
+  #overlay.graphics .panel { padding: 0.4em 0.9em; max-height: 96vh; }
+  #overlay.graphics .choices { margin-top: 0.5em; }
+  .graphics .choices [aria-pressed] + [role=switch] { margin-top: 0.25em; }
+}
 @media (max-height: 350px) {
-  #overlay.paused .panel, #overlay.graphics .panel { padding: 0.56em 0.9em; max-height: 96vh; }
-  #overlay.graphics .panel { padding-block: 0.4em; }
-  #overlay.paused .choices, #overlay.graphics .choices { margin-top: 0.5em; }
+  #overlay.paused .panel { padding: 0.56em 0.9em; max-height: 96vh; }
+  #overlay.paused .choices { margin-top: 0.5em; }
   #overlay.paused .choices button { min-height: 36px; }
   #overlay.paused .panel small { margin-bottom: 0.15em; }
 }
@@ -4392,6 +4420,6 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 </script>
-<script src="assets/game.e57a8140baf06e9b.js"></script>
+<script src="assets/game.df62eda7609eb23f.js"></script>
 </body>
 </html>

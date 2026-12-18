@@ -6,9 +6,11 @@ The animal recordings in this table carry [CC0 1.0](https://creativecommons.org/
 
 | Game audio | Recording and contributor | Edits |
 | --- | --- | --- |
-| `micky.wav` | [Mewing kitten 3 weeks](https://bigsoundbank.com/mewing-kitten-3-weeks-s0390.html) and [Small mewing of a cat](https://bigsoundbank.com/small-mewing-of-a-cat-s0098.html) by Joseph Sardin | Layered the high kitten call from 2.43 s under a friendly cat's meow from 2.12 s and adjusted their pitch. |
+| `micky.wav`, `mew.wav` | [Kitten meows](https://freesound.org/people/Luke100000/sounds/476918/) by Luke100000 | High Note uses the meow at 34.146 s. Its pitch dips and climbs like the [reference meow](https://www.youtube.com/shorts/FOLXgf1XHtU). Head Bonk uses the short mew at 1.195 s. |
 | `kitty.wav` | [Small mewing of a cat](https://bigsoundbank.com/small-mewing-of-a-cat-s0098.html) by Joseph Sardin | Raised the pitch of the first meow, starting at 0.09 s. |
-| `purr.wav`, `mew.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Four seconds of `cat_purrsleepy_loop.wav` with gentle equalization, plus a short chirp from `cat_softmew.wav` for Micky’s Head Bonk. |
+| `purr.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Four seconds of `cat_purrsleepy_loop.wav` with gentle equalization. |
+| `harambe.wav`, `harambe-huff.wav`, `harambe-roar.wav` | [Gorilla Sounds](https://opengameart.org/content/gorilla-sounds) by AntumDeluge, from [MediaCollege](https://www.mediacollege.com/downloads/sound-effects/animals/primates/) and [J0ck0](https://freesound.org/people/J0ck0/sounds/397054/) | Grunt, snarl and roar recordings edited into four breaths for Chest Beat, a short effort and a bellow with two trailing hoots for Silverback Slam. |
+| `punch.wav`, `punch-chirp.wav`, `punch-chatter.wav` | [Fukushima et al., macaque calls](https://zenodo.org/records/4945428) | [Adult rhesus macaque calls](https://pmc.ncbi.nlm.nih.gov/articles/PMC4806230/) pitched up for a young Japanese macaque. Plush Bounce uses SN674 and QU871. Branch Hop uses QU766. Plush Parade combines SN674, SN795, SN999 and QU943. |
 | `winstony.wav`, `honk.wav`, `honk-echo.wav`, `honk-long.wav` | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow) by Kerzoven | Mixed two meows with a breathy nasal call. The pitch and timing follow Winstony’s [quick honk](https://www.lemon8-app.com/@fivecrazycats/7459605236508787242?region=us) and [double and falling honks](https://www.lemon8-app.com/@fivecrazycats/7459877873755865646?region=us). |
 | `bender-trill.wav` | [Cat meow](https://freesound.org/people/templeofhades/sounds/95516/) by templeofhades | Chirrup at 20.45 s. |
 | `pop-meow.wav` | [Cat Call](https://freesound.org/people/Jofae/sounds/362953/) by Jofae | Bright opening mew. |
@@ -37,12 +39,14 @@ These original sound effects use pitched pulses, filtered noise and changing res
 | File | Sound and reference |
 | --- | --- |
 | `badger.wav` | A growl with an uneven rattle and a breathy tail, based on the [South African National Biodiversity Institute’s honey badger account](https://www.sanbi.org/animal-of-the-week/honey-badger/). |
-| `harambe.wav` | Two low, resonant grunts, the second longer than the first. See the [Cleveland Zoological Society on gorilla communication](https://www.clevelandzoosociety.org/z/2022/03/04/ask-the-expert-how-do-gorillas-communicate). |
-| `punch.wav` | A high chirp followed by a rising and falling coo, inspired by [Japanese macaque phonatory physiology](https://pubmed.ncbi.nlm.nih.gov/29615529/). |
 
 ## Spoken and sung lines
 
 The speech was generated offline with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using the [ONNX Community conversion](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX). The model is licensed under Apache 2.0. Only rendered lines are included in this game, and the project dedicates these clips to CC0 1.0.
+
+### Bender
+
+`bender-huh.wav` uses the stock `am_michael` voice with a soft breath, a rising nasal vowel and a short room reflection. The first reaction in [this Short](https://www.youtube.com/shorts/PeWZogUCPBo) informed the timing and pitch. Both YouTube references were used for listening only.
 
 ### Kitty Cat
 
@@ -85,7 +89,7 @@ The spectator uses the stock `af_heart` voice.
 | `name-barkleigh.wav` | Barkleigh! | The stock `af_heart` voice says “Bark-lee”. |
 | `name-rumi.wav` | Rumi! | The stock `af_heart` voice says “Room-ee”. |
 | `name-micky.wav` | Micky! | The stock `af_heart` voice says “Mick-ee”. |
-| `beam.wav` | Kaa Meow Ha Meow Ha! | Five `af_heart` syllables layered with kitten calls from `micky.wav` and `mew.wav`. A sung reference guided the melody and rhythm only. Pitch-synchronous overlap-add shapes the rising notes and the long descending Ha when the beam fires at 1.5 seconds. Web Audio adds the stereo charge and blast. |
+| `beam.wav` | Kaa Meow Ha Meow Ha! | Five `af_heart` syllables layered with the original calls from Joseph Sardin’s [Mewing kitten 3 weeks](https://bigsoundbank.com/mewing-kitten-3-weeks-s0390.html) and [Small mewing of a cat](https://bigsoundbank.com/small-mewing-of-a-cat-s0098.html), plus Kerzoven’s [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow). A sung reference guided the melody and rhythm only. Pitch-synchronous overlap-add shapes the rising notes and the long descending Ha when the beam fires at 1.5 seconds. Web Audio adds the stereo charge and blast. |
 | `hakai.wav` | Hakai! | A lowered `am_fenrir` take with a quiet second layer and echo. |
 
 ## Adding a pet voice

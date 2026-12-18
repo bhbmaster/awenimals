@@ -560,6 +560,48 @@ test('animal efforts take a breath per seat while Winstony has four distinct hon
   }
 });
 
+test('Bender asks one question or two and still trills on ordinary attacks', () => {
+  const { s, starts } = samplePlayer();
+  s.commentary = false;
+  s.play('stun', 2, 0);
+  s.ctx.currentTime = 1;
+  s.play('question', 2, 0);
+  assert.deepEqual(starts.map(v => v.name), Array(3).fill('bender-huh'));
+  assert.equal(starts[0].rate, 1);
+  assert.ok(starts[2].rate > starts[1].rate);
+  assert.ok(starts[2].t - starts[1].t > 0.32);
+  // The echo of the first syllable may end before the second jaw motion.
+  s.ctx.currentTime = starts[2].t + 0.15;
+  assert.ok(s.mouthLevels()[0] > 0.2);
+  s.ctx.currentTime = 3;
+  s.play('upper', 2, 0);
+  assert.equal(starts.at(-1).name, 'bender-trill');
+});
+
+test('Micky, Harambe and Punch finish their calls and give the beam priority', () => {
+  const { s, starts } = samplePlayer();
+  s.commentary = false;
+  for (const [variant, cue, voice] of [
+    [14, 'knuckle', 'harambe-huff'], [14, 'drum', 'harambe'], [14, 'tremor', 'harambe-roar'],
+    [15, 'perch', 'punch-chirp'], [15, 'plush', 'punch'], [15, 'parade', 'punch-chatter'],
+    [8, 'bonk', 'mew'], [8, 'meow', 'micky'],
+  ]) {
+    s.play(cue, variant, 1);
+    const { name, t, end, rate } = starts.at(-1);
+    assert.equal(name, voice, cue);
+    assert.ok(Math.abs((end - t) * rate - s.buffers.get(voice).duration) < 0.0001, cue);
+    assert.equal(s.efforts.get(1).name, voice);
+    s.ctx.currentTime += 1.5;
+  }
+  s.play('beam', 8, 0);
+  s.ctx.currentTime += 0.2;
+  s.play('tremor', 14, 1);
+  s.play('parade', 15, 1);
+  s.play('question', 2, 1);
+  assert.equal(s.efforts.size, 0);
+  assert.equal(starts.at(-1).name, 'beam');
+});
+
 test('Silent Honk makes no sound, Observe is nonvocal, Bird Watch still chirps without commentary', () => {
   const { s, starts } = samplePlayer();
   const notes = [];

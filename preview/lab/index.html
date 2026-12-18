@@ -139,8 +139,8 @@ dialog::backdrop{background:#040507ef}
 </header>
 <div class="intro">
   <div>
-    <h1>Main <em>vs</em> Graphics Lab</h1>
-    <p>Drag across a fighter or tap their name for a close-up.<br>Both sides use Max. The Lab adds screen-space ray tracing.</p>
+    <h1>Before <em>vs</em> Graphics Lab</h1>
+    <p>Drag across a fighter or tap their name for a close-up.<br>Both sides use Max. Before shows the earlier game. Lab adds screen-space ray tracing.</p>
   </div>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Comparison layout">
@@ -163,7 +163,7 @@ dialog::backdrop{background:#040507ef}
         <div class="after"><img class="new" alt="" loading="lazy"></div>
         <div class="before"><img alt="" loading="lazy"></div>
       </div>
-      <div class="labels" aria-hidden="true"><span>Main</span><span class="lab">Lab + RT</span></div>
+      <div class="labels" aria-hidden="true"><span>Before</span><span class="lab">Lab + RT</span></div>
       <div class="rule"><svg class="grip" viewBox="0 0 44 44" aria-hidden="true"><path fill="#ffcf32" stroke="#100f0e" d="M22 1 43 22 22 43 1 22Z"/><path stroke="#100f0e" stroke-width="3" d="m18 17-5 5 5 5m8-10 5 5-5 5"/></svg></div>
       <input type="range" min="0" max="100" value="50">
     </div>
@@ -254,7 +254,7 @@ function setSplit(frame, pos) {
   frame.style.setProperty('--at',pos+'%');
   const slider = frame.querySelector('input');
   slider.value = pos;
-  slider.setAttribute('aria-valuetext',pos+'% main, '+(100-pos)+'% Graphics Lab');
+  slider.setAttribute('aria-valuetext',pos+'% earlier version, '+(100-pos)+'% Graphics Lab');
   const [l,r] = frame.querySelectorAll('.labels span');
   l.style.visibility = pos < 22 ? 'hidden' : '';
   r.style.visibility = pos > 70 ? 'hidden' : '';
@@ -266,7 +266,7 @@ function card(shot, detail) {
   const [right,left] = frame.querySelectorAll('img');
   if (detail) right.loading = left.loading = 'eager';
   right.alt = name+' in Graphics Lab at Max with ray tracing';
-  left.alt = name+' on main at Max';
+  left.alt = name+' in the earlier version at Max';
   right.src = shot.lab;
   left.src = shot.main;
   // Both images share a transform. Keep the eye line near the middle
@@ -287,7 +287,7 @@ function card(shot, detail) {
   tile.querySelector('.move').textContent = move;
   const play = tile.querySelector('.play');
   if(revised) {
-    sample(play,shot,'Main',original);
+    sample(play,shot,'Before',original);
     sample(play,shot,'Lab',revised);
   } else sample(play,shot,'Listen',original);
   if (detail) {

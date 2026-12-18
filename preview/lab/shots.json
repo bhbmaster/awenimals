@@ -1,18 +1,18 @@
 [
-  {"id":"micky","stage":"Spring","face":[0.7492,0.3344],"move":"Tiny Mew + Meowhamehamea","changed":true,"seconds":5.07,"camera":[-0.394736,0.868655,5.093325]},
+  {"id":"micky","stage":"Spring","face":[0.7492,0.3344],"move":"Head Bonk + High Note + Meowhamehamea","changed":true,"seconds":5.07,"camera":[-0.394736,0.868655,5.093325]},
   {"id":"winstony","stage":"Volcano","face":[0.6544,0.1945],"move":"Whisper Honk + Honk + Echo Honk + Star Honk","changed":true,"seconds":9.15,"camera":[-0.459879,0.870534,4.124047]},
   {"id":"emmy","stage":"Sakura Steps","face":[0.5004,0.304],"move":"Prism Spin + Side-Eye Blitz","changed":true,"seconds":8.64,"camera":[0.065594,0.723374,3.240988]},
   {"id":"kitty","stage":"Neon Heights","face":[0.5558,0.2366],"move":"Cat Dance + Disco Fever","changed":true,"seconds":4.05,"camera":[-0.099004,0.910616,4.130299]},
   {"id":"rumi","stage":"Spring","face":[0.7173,0.2551],"move":"Stuffy Tug + Pick Me Up","changed":true,"seconds":3.54,"camera":[-0.275619,0.659988,3.274372]},
   {"id":"barkleigh","stage":"Desert","face":[0.7197,0.2751],"move":"Yappy Hour + Squirrel Stampede","changed":true,"seconds":3.03,"camera":[-0.045181,0.786128,3.972849]},
   {"id":"enzo","stage":"Treasure Island","face":[0.7695,0.3031],"move":"Paw Toss + Woof","changed":true,"seconds":4.56,"camera":[-0.431856,0.96223,5.273479]},
-  {"id":"bender","stage":"Couch Kingdom","face":[0.6976,0.3516],"move":"Chin Check + Head Tilt","changed":true,"seconds":7.73,"camera":[-0.23817,0.81091,4.107796]},
+  {"id":"bender","stage":"Couch Kingdom","face":[0.6976,0.3516],"move":"Huh?! + Chin Check + Big Question","changed":true,"seconds":7.73,"camera":[-0.23817,0.81091,4.107796]},
   {"id":"kabosu","stage":"Treasure Island","face":[0.6305,0.2997],"move":"Very Air","changed":true,"seconds":7.62,"camera":[-0.023713,0.84352,4.178419]},
   {"id":"grumpy","stage":"Moonlit Cove","face":[0.7204,0.3107],"move":"Veto + Vacuum Ride","changed":true,"seconds":7.11,"camera":[-0.31404,0.637065,3.771179]},
   {"id":"oatmeal","stage":"Sakura Steps","face":[0.6798,0.379],"move":"Fizz Pop + Bug Snap + Bubble Bounce","changed":true,"seconds":6.6,"camera":[-0.216466,0.868829,4.300609]},
   {"id":"moo","stage":"Zoo","face":[0.6967,0.3281],"move":"U-Turn","changed":true,"seconds":6.09,"camera":[-0.164657,0.655844,3.734682]},
   {"id":"pesto","stage":"Moonlit Cove","face":[0.5812,0.2541],"move":"Ice Slide","changed":true,"seconds":5.58,"camera":[-0.135682,0.952054,4.531838]},
   {"id":"badger","stage":"Desert","face":[0.7832,0.4705],"move":"Tunnel Trouble","changed":false,"seconds":2.815,"camera":[-0.20286,0.439111,3.205227]},
-  {"id":"harambe","stage":"Zoo","face":[0.6329,0.2618],"move":"Chest Beat","changed":false,"seconds":2.01,"camera":[-0.032902,1.047431,5.627527]},
-  {"id":"punch","stage":"Zoo","face":[0.5302,0.2319],"move":"Plush Parade","changed":false,"seconds":1.5,"camera":[0.062186,0.577199,3.100737]}
+  {"id":"harambe","stage":"Zoo","face":[0.6329,0.2618],"move":"Knuckle Tap + Chest Beat + Silverback Slam","changed":true,"seconds":2.01,"camera":[-0.032902,1.047431,5.627527]},
+  {"id":"punch","stage":"Zoo","face":[0.5302,0.2319],"move":"Branch Hop + Plush Bounce + Plush Parade","changed":true,"seconds":1.5,"camera":[0.062186,0.577199,3.100737]}
 ]

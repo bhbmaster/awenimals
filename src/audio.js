@@ -229,6 +229,8 @@ const fightCalls = {
   kabosu: ['kabosu-bark', 'kabosu'],
   enzo: ['enzo', 'enzo-hop'],
   rumi: ['rumi-bark', 'rumi'],
+  harambe: ['harambe', 'harambe-huff'],
+  punch: ['punch', 'punch-chirp'],
 };
 
 // Don't stretch attacks to fit the two-bar refrain. The first kick lands
@@ -921,7 +923,8 @@ export class Soundtrack {
     const now = this.ctx.getOutputTimestamp?.().contextTime ?? this.ctx.currentTime;
     for (let side = 0; side < 2; side++) {
       const chant = this.chants.get(side);
-      const call = chant?.end > now && chant.name.startsWith('kitty-') ? chant : this.efforts.get(side);
+      let call = chant?.end > now && chant.name.startsWith('kitty-') ? chant : this.efforts.get(side);
+      if (call?.answer && now >= call.answer.start) call = call.answer;
       if (!call || now < call.start || now >= call.end) continue;
       const pcm = this.buffers.get(call.name).getChannelData(0);
       const center = Math.round((now - call.start) * (call.rate ?? 1) * 24000);
@@ -931,6 +934,17 @@ export class Soundtrack {
       this.jaws[side] = Math.min(1, Math.sqrt(energy / 144) * 5.2);
     }
     return this.jaws;
+  }
+
+  // Sync the jaw to the same PCM as the speakers. A special can take
+  // priority over an ordinary call, then leaves room for one breath.
+  _perform(t, owner, name, rate, level, cut = 0, cooldown, turn) {
+    if (!this._voice(t, name, rate, level, cut)) return;
+    const end = t + (cut || this.buffers.get(name).duration / rate);
+    const next = cooldown ? t + cooldown : end + 0.28;
+    const call = { start: t, end, turn, name, rate, next };
+    this.efforts.set(owner, call);
+    return call;
   }
 
   _effort(t, owner, pet, id, move) {
@@ -948,9 +962,7 @@ export class Soundtrack {
     const rate = [1, 0.965, 1.036, 0.99][turn % 4];
     // Use only the isolated yip here. Save the long whine for Pick Me Up.
     const cut = name === 'rumi' ? 0.173 : 0;
-    if (!this._voice(t, name, rate, quick ? 0.45 : 0.55, cut)) return;
-    const end = t + (cut || this.buffers.get(name).duration / rate);
-    this.efforts.set(owner, { start: t, end, turn, name, rate, next: t + (quick ? 1.15 : 1.36) });
+    this._perform(t, owner, name, rate, quick ? 0.45 : 0.55, cut, quick ? 1.15 : 1.36, turn);
   }
 
   play(id, variant = 0, owner = variant, move, windupScale = 1) {
@@ -1329,26 +1341,27 @@ export class Soundtrack {
         break;
       }
       case 'tilt':
-        n(0, 'noise', [650, 1880], 0.11, 0.065, 0.036);
-        this._voice(t, 'bender', 1.025, 0.49);
+        this._perform(t + 0.04, owner, 'bender-huh', 1.03, 0.52);
         break;
       case 'rewind':
         n(0, 'purr', [466, 315, 175], 0.151, 0.127, 0.098, -0.29);
         n(0.046, 'noise', [251, 4500, 860], 0.33, 0.139, 0.164);
-        this._voice(t + 0.12, 'bender', 0.97, 0.47);
+        this._perform(t + 0.12, owner, 'bender-huh', 0.95, 0.53);
         break;
       case 'stun':
       case 'question': {
-        // A breathed onset, a voiced dip, then Bender's distinctly rising vowel.
-        const big = id === 'question';
-        const phrase = (d, pitch) => {
-          this._voice(t + d, 'bender', pitch / 428, big ? 0.41 : 0.52);
-          n(d, 'noise', [770, 2420, 971], 0.125, 0.078, 0.028);
-          n(d + 0.034, 'purr', [221, 185, 209, 304, pitch], 0.307, 0.061, 0.12);
-        };
-        phrase(0, big ? 340 : 428);
-        if (big) phrase(0.235, 513);
-        n(big ? 0.235 : 0.148, 'bass', [139, 73, 40], 0.334, 0.152);
+        // Bender's normal calls are feline. Leave the low, puzzled "huh?"
+        // exposed here. Big Question answers on the second head tilt.
+        const line = this._perform(t, owner, 'bender-huh', 1, 0.63);
+        if (line && id === 'question') {
+          const start = t + 0.394;
+          const rate = 1.09;
+          this._voice(start, line.name, rate, 0.49);
+          const end = start + (line.end - t) / rate;
+          line.answer = { name: line.name, start, end, rate };
+          line.next = end + 0.28;
+        }
+        n(id === 'question' ? 0.29 : 0.148, 'bass', [139, 73, 40], 0.271, 0.093);
         break;
       }
       case 'curl':
@@ -1466,7 +1479,7 @@ export class Soundtrack {
       }
       case 'bonk':
         // A little collar bell over a short, high chirrup.
-        this._voice(t, 'mew', 1.26, 0.44, 0.345);
+        this._perform(t, owner, 'mew', 1, 0.47);
         chime([93], 0, 0.037, 0.104);
         break;
       case 'tank':
@@ -1489,7 +1502,7 @@ export class Soundtrack {
         break;
       case 'roar':
         // Lionheart keeps Micky's little meow, with a rumbling purr underneath.
-        this._call(t, 8);
+        this._perform(t, owner, 'micky', 1, 0.57);
         this._voice(t + 0.16, 'purr', 0.93, 0.73, 0.79);
         n(0.221, 'noise', [510, 5210, 840], 0.468, 0.119, 0.081);
         n(0.26, 'bass', [179, 81, 43], 0.481, 0.146, 0.04);
@@ -1585,56 +1598,59 @@ export class Soundtrack {
         chime([77, 84, 89], 0.058, 0.048, 0.27);
         break;
       case 'knuckle':
+        this._perform(t, owner, 'harambe-huff', 1.05, 0.44);
         n(0, 'noise', [450, 1850, 530], 0.212, 0.151, 0.096);
         n(0.15, 'mallet', [213, 94], 0.181, 0.175);
         break;
       case 'shoulder':
+        this._perform(t + 0.045, owner, 'harambe-huff', 0.93, 0.49);
         n(0, 'noise', [315, 1980, 381], 0.311, 0.193, 0.133);
         n(0.19, 'bass', [161, 62, 42], 0.312, 0.194);
         n(0.23, 'noise', [1526, 212], 0.239, 0.158);
         break;
       case 'drum':
-        this._call(t, variant);
+        this._perform(t, owner, 'harambe', 1, 0.64);
         // Alternate cupped palms, with a deeper resonance on the last beat.
         for (let i = 0; i < 4; i++) {
           const d = 0.2 + 0.14 * i;
           const pan = i % 2 ? 0.31 : -0.31;
           n(d, 'noise', [2150, 387], 0.112, 0.155, 0.006, pan);
-          n(d, 'mallet', [i % 2 ? 385 : 332, 261], 0.165, 0.136, 0.008, pan);
+          n(d, 'mallet', [i % 2 ? 305 : 280, 215], 0.13, 0.077, 0.008, pan);
           n(d, 'sine', [171, i === 3 ? 63 : 117], i === 3 ? 0.32 : 0.146, 0.17);
         }
         break;
       case 'tremor': {
         const start = moves[variant].ultimate.stats[0];
-        this._voice(t, pet, 0.93, 0.57);
-        n(0, 'noise', [412, 3110, 704], start, 0.158, start * 0.79);
-        n(start, 'bass', [181, 78, 46, 37], 0.575, 0.25);
-        n(start, 'noise', [3410, 578, 181], 0.485, 0.24);
-        for (const pan of [-0.6, 0.6]) n(start + 0.098, 'noise', [870, 253], 0.37, 0.185, 0.089, pan);
+        this._perform(t, owner, 'harambe-roar', 1, 0.67);
+        n(0, 'noise', [412, 3110, 704], start, 0.092, start * 0.79);
+        // Keep the thud low and short so the two trailing hoots carry.
+        n(start, 'bass', [164, 78, 46, 37], 0.46, 0.19);
+        n(start, 'noise', [2490, 578, 181], 0.21, 0.125);
+        for (const pan of [-0.6, 0.6]) n(start + 0.098, 'noise', [870, 253], 0.31, 0.079, 0.089, pan);
         break;
       }
       case 'perch':
-        this._voice(t, pet, 1.1, 0.41, 0.315);
-        n(0, 'triangle', [232, 574, 837], 0.193, 0.063, 0.051);
+        this._perform(t, owner, 'punch-chirp', 1, 0.48);
         n(0.12, 'sine', [231, 91], 0.134, 0.106);
         break;
       case 'blanket':
+        this._perform(t, owner, 'punch-chirp', 0.93, 0.45);
         n(0, 'noise', [530, 3580, 1140], 0.22, 0.145, 0.113, -0.31);
         n(0.144, 'noise', [2390, 910, 280], 0.336, 0.195, 0.093, 0.31);
         n(0.17, 'sine', [282, 96], 0.14, 0.108);
         break;
       case 'plush':
-        this._call(t, variant);
+        this._perform(t, owner, 'punch', 1, 0.54);
         n(0.113, 'noise', [2200, 610], 0.218, 0.117, 0.088);
         n(0.23, 'sine', [143, 69, 119], 0.24, 0.135);
-        n(0.257, 'keys', [312, 680, 777, 538], 0.266, 0.071, 0.078);
         break;
       case 'parade': {
         const { stats, gap } = moves[variant].ultimate;
-        this._call(t, variant);
+        // The four chatter accents are spaced 145 ms apart like the hits.
+        this._perform(t, owner, 'punch-chatter', 1, 0.58);
         for (const [i, note] of [74, 77, 81, 86].entries()) {
           const d = stats[0] + i * gap;
-          n(d, 'mallet', hz(note), 0.269, 0.12, 0.009, i % 2 ? 0.27 : -0.27);
+          n(d, 'mallet', hz(note), 0.21, 0.055, 0.009, i % 2 ? 0.27 : -0.27);
           n(d, 'sine', [184, 81], 0.133, 0.12);
           n(d + gap / 2, 'noise', [6790, 3830], 0.071, 0.091);
         }
@@ -1714,7 +1730,7 @@ export class Soundtrack {
       case 'meow':
       case 'special':
         if (variant === 8) {
-          this._call(t, variant);
+          this._perform(t, owner, 'micky', 1, 0.57);
           n(0.17, 'noise', [720, 3550, 1800], 0.42, 0.077, 0.076);
           n(0.2, 'sine', [147, 74, 55], 0.37, 0.162);
           chime([81, 86, 89], 0.093, 0.042, 0.25);

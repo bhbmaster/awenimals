@@ -8,9 +8,9 @@ Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind
 
 ## Compare the graphics
 
-**[Compare all 16 fighters](https://bhbmaster.github.io/awenimals/graphics-lab/compare/)** at Max. Drag each slider to reveal the main game on the left and Graphics Lab with screen-space ray tracing on the right. Choose **Side by side** for two full frames. Open a fighter by name and tap **Face** to see the coat and eyes up close.
+**[Compare all 16 fighters](https://bhbmaster.github.io/awenimals/graphics-lab/compare/)** at Max. Drag each slider to reveal the previous build on the left and Graphics Lab with screen-space ray tracing on the right. Choose **Side by side** for two full frames. Open a fighter by name and tap **Face** to see the coat and eyes up close.
 
-Choose **New audio** to compare 13 of the 16 fighters with the music off. Switch between **Main** and **Lab** to hear [Kitty Cat’s two refrains](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) or [Winstony’s four honks](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=winstony). The gallery uses [matched captures](preview/lab/README.md) so you can compare the same pose and camera even on a phone.
+Choose **New audio** to compare 15 of the 16 fighters with the music off. Switch between **Before** and **Lab** to hear [Kitty Cat’s two refrains](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) or [Winstony’s four honks](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=winstony). The gallery uses [matched captures](preview/lab/README.md) so you can compare the same pose and camera even on a phone.
 
 Watch Emmy and Micky at Spring in clear weather. Each link starts a fresh CPU fight. For a closer comparison, pause one fight and open **Graphics** to switch settings without restarting.
 
@@ -257,9 +257,11 @@ Slide your left thumb between the arrows to move or duck. Guard and Shift sit ju
 
 Turn on **Voice** next to the speaker and select Winstony, Micky, Rumi, Barkleigh, Honey Badger, Harambe or Punch to hear their names. Rumi sounds like “roomy” and Barkleigh sounds like “Bark-lee.” Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
 
-In the Lab, listen for recorded meows, trills and barks on heavy strikes, aerial attacks and ranged shots. Micky’s beam chant and Winstony’s **Hakai** sound the same as in the main game.
+Listen for recorded meows, trills and barks on heavy strikes, aerial attacks and ranged shots. [Bender](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=bender) asks “Huh?” once on **L** and twice on **Shift+L**. [Micky](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=micky) squeaks on **Head Bonk** and holds a high meow on **High Note**. His beam chant and purr are unchanged.
 
-Try [Kitty Cat in Training](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=kitty). Press **L** for the meow refrain in **Cat Dance** or **Shift+L** for the dance refrain in **Disco Fever**. Both original refrains run at 140 BPM. Repeat the same move within ten seconds to hear the main game’s shorter line.
+At the Zoo, try [Harambe vs Punch](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=harambe&p2=punch&arena=zoo). [Harambe](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=harambe) answers **Chest Beat** with four grunts and bellows during **Silverback Slam**. [Punch](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=punch) chirps on **Branch Hop**, coos on **Plush Bounce** and chatters through **Plush Parade**. See the [recording credits](audio/README.md) for the sources and edits.
+
+Try [Kitty Cat in Training](https://bhbmaster.github.io/awenimals/graphics-lab/?m=training&p1=kitty). Press **L** for the meow refrain in **Cat Dance** or **Shift+L** for the dance refrain in **Disco Fever**. Both original refrains run at 140 BPM. Repeat the same move within ten seconds to hear the original shorter line.
 
 ### Share a keyboard
 
@@ -546,6 +548,8 @@ Enzo’s **Fetch Ball** is a small example of how the game fits together. Look f
 Run `node --test tests/fetch.test.js` from the project folder to see those checks.
 
 ### Test the fighter balance
+
+See [all 16 win rates before and after tuning](BALANCE.md) from two runs of 57,600 rounds.
 
 Run the [simulator](tools/balance.mjs) from the repository root with Node.js. It plays individual rounds with food and Second Wind enabled. It uses the same combat rules as the browser.
 

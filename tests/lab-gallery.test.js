@@ -7,7 +7,7 @@ import { lessonsFor } from '../src/lessons.js';
 
 const gallery = new URL('../preview/lab/', import.meta.url);
 const shots = JSON.parse(readFileSync(new URL('shots.json', gallery), 'utf8'));
-const originalOnly = new Set(['badger', 'harambe', 'punch']);
+const originalOnly = new Set(['badger']);
 
 test('the gallery covers each fighter once with a valid arena, face zoom and move', () => {
   assert.deepEqual(shots.map(s => s.id).sort(), pets.map(p => p.id).sort());

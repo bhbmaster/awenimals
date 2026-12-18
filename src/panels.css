@@ -186,6 +186,17 @@
   display: none;
 }
 
+/* The Stats and Help tabs reach the edge on narrow screens. Reserve a
+   line for the counter and let the scrollable page absorb the difference. */
+@media (max-width: 1060px) {
+  #overlay:is(.stats, .help, .moves):has(~ #fps) {
+    padding-top: max(2.5vh, calc(max(4px, env(safe-area-inset-top)) + 24px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #overlay:has(~ #fps) > .guide {
+    max-height: 100%;
+  }
+}
 /* Cutout portrait and the finisher sit on the dark side of the binding. */
 .guide {
   display: grid;
@@ -1022,7 +1033,7 @@
   content: '✓';
   font-size: 0.88em;
 }
-.graphics .choices [role=switch] {
+.graphics .choices [aria-pressed] + [role=switch] {
   margin-top: 0.55em;
 }
 .graphics .choices [role=switch] span {
@@ -1052,17 +1063,21 @@
   color: var(--dark);
   border-color: var(--dark);
 }
-/* Fit four thumb targets and the heading on a landscape phone. */
-@media (max-height: 400px) {
+/* Fit all five thumb targets and the heading on a landscape phone. */
+@media (max-height: 430px) {
   #overlay.graphics .choices button {
     min-height: 44px;
     padding-block: 0.28em;
   }
 }
+@media (max-height: 380px) {
+  #overlay.graphics .panel { padding: 0.4em 0.9em; max-height: 96vh; }
+  #overlay.graphics .choices { margin-top: 0.5em; }
+  .graphics .choices [aria-pressed] + [role=switch] { margin-top: 0.25em; }
+}
 @media (max-height: 350px) {
-  #overlay.paused .panel, #overlay.graphics .panel { padding: 0.56em 0.9em; max-height: 96vh; }
-  #overlay.graphics .panel { padding-block: 0.4em; }
-  #overlay.paused .choices, #overlay.graphics .choices { margin-top: 0.5em; }
+  #overlay.paused .panel { padding: 0.56em 0.9em; max-height: 96vh; }
+  #overlay.paused .choices { margin-top: 0.5em; }
   #overlay.paused .choices button { min-height: 36px; }
   #overlay.paused .panel small { margin-bottom: 0.15em; }
 }

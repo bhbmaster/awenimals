@@ -37,13 +37,17 @@ function erode(shader, clock, shadow, origin) {
     shader.fragmentShader = 'uniform vec3 dustOrigin;\n' + shader.fragmentShader;
   }
   const site = origin ? 'dustSite-dustOrigin' : 'dustSite';
+  // Injected code shares main() with the coat shader, whose rim is RGB.
+  // Scope this scalar fade locally for both the full exit and combat dust.
   const cut = `float remaining = breakup(${site})-dustTime.x; if (remaining < 0.) discard;`;
   shader.fragmentShader = varying + erosion + (shadow
     ? shader.fragmentShader.replace('void main() {', 'void main() {' + cut)
     : shader.fragmentShader.replace('#include <opaque_fragment>', `
-        ${cut}
-        float rim = 1.-smoothstep(.0,.045,remaining);
-        outgoingLight += dustTime.y*rim*${origin ? 'vec3(.12,.76,1.6)' : 'vec3(1.36,.48,.078)'};
+        {
+          ${cut}
+          float dustRim = 1.-smoothstep(.0,.045,remaining);
+          outgoingLight += dustTime.y*dustRim*${origin ? 'vec3(.12,.76,1.6)' : 'vec3(1.36,.48,.078)'};
+        }
         #include <opaque_fragment>`));
 }
 

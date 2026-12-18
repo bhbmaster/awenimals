@@ -3,10 +3,11 @@ export const presets = [
   { id: 'medium', name: 'Medium', ratio: 1.15, pixels: 1555200, detail: 'Softer backgrounds and lighter shadows' },
   { id: 'low', name: 'Low', ratio: 0.85, pixels: 720000, detail: 'Fewer effects and lower resolution' },
 ];
-// Save tracing and quality independently. Changing either one must
-// leave any URL override for the other out of local storage.
+// Keep each preference independent. Changing one must leave URL
+// overrides for the others out of local storage.
 const qualityKey = 'awenimals.graphics';
 const rayKey = 'awenimals.rayTracing';
+const fpsKey = 'awenimals.fps';
 
 function read(key) {
   try {
@@ -35,14 +36,23 @@ export function loadGraphics(requested) {
 export function saveGraphics(preset) {
   save(qualityKey, preset.id);
 }
-export function loadRayTracing(requested) {
+function loadSwitch(key, requested) {
   const value = requested?.trim().toLowerCase();
   if (value === 'on' || value === '1') return true;
   if (value === 'off' || value === '0') return false;
-  return read(rayKey) === 'on';
+  return read(key) === 'on';
+}
+export function loadRayTracing(requested) {
+  return loadSwitch(rayKey, requested);
 }
 export function saveRayTracing(enabled) {
   save(rayKey, enabled ? 'on' : 'off');
+}
+export function loadFps(requested) {
+  return loadSwitch(fpsKey, requested);
+}
+export function saveFps(enabled) {
+  save(fpsKey, enabled ? 'on' : 'off');
 }
 
 // Cap the backing buffer on 4K / high-DPI displays. UI and hit testing

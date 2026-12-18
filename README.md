@@ -6,6 +6,8 @@
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
+**[v1.3.1](https://github.com/bhbmaster/awenimals/tree/v1.3.1)** · Open **Graphics → Show FPS** for a persistent frame counter. To [share what you’re playing](#share-a-matchup), copy the address bar in any of the six modes.
+
 ## New sounds and lighting
 
 [Hear Bender and Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&p2=micky) or [watch Harambe and Punch](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=harambe&p2=punch&arena=zoo). Try **G** for graphics settings. Ray tracing is optional and starts off. [See the balance results](BALANCE.md) for all 16 fighters.
@@ -28,7 +30,7 @@ Look under Micky’s chin as he gets close to Emmy. Max and Medium approximate l
 
 Try [Training with Harambe](https://bhbmaster.github.io/awenimals/?m=training&p1=harambe&p2=emmy&arena=zoo). Reverse direction, then jump. Watch his shoulders settle before his head. These movements use [springs](src/inertia.js) to give the animation weight while preserving hit timing and attack reach.
 
-[Show performance during a match](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on&fps=1) or add `fps=1` to any game link. The counter measures displayed frames per second. It leaves the combat clock alone.
+[Watch Emmy and Micky with the counter on](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on&fps=1). The counter measures animation frames independently of the combat clock.
 
 The [graphics-lab branch](https://github.com/bhbmaster/awenimals/tree/graphics-lab) keeps its [graphics settings](#graphics), commentary, celebrations and stats separate from the main game.
 
@@ -183,7 +185,15 @@ Stats stay in this browser. The offline game and the website keep separate recor
 
 ## Share a matchup
 
-Open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or copy this link and change the values after each `=`.
+**Copy the address bar while playing on the web.** A friend gets the same mode, pets, arena and difficulty in a fresh session. HP, time, input history, controllers and records stay local. The game updates one browser history entry as you play. The offline HTML file keeps its local address.
+
+- **Fighter select** uses `setup` after you apply a mode or change a pick. Your friend can edit the picks before pressing Fight. Starting a match changes `setup` to `m`.
+- **Single player, Local versus and CPU vs CPU** follow the current matchup, including Next Rival and arena changes. In Single player, `human=2` puts you on the right.
+- **Screensaver** follows each new pair. Copy the address during a celebration or exit to open that preview immediately. A P2 celebration includes `winner=2`.
+- **Training** follows the current `drill`, including automatic advances. `repeat=1` keeps that drill selected after you land it.
+- **Tournament** saves the ladder shuffle in `seed` and the current one-based `floor`. Try [floor three with Emmy](https://bhbmaster.github.io/awenimals/?m=tower&p1=emmy&seed=cat&floor=3). Opening a later floor skips earlier fights. Only a climb from the first floor earns a tower clear.
+
+For a custom link, open [Barkleigh vs Rumi at Spring on Hard](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard) in Screensaver, or change the values after each `=` below.
 
 ```text
 https://bhbmaster.github.io/awenimals/?m=screensaver&p1=barkleigh&p2=rumi&arena=spring&level=hard
@@ -206,10 +216,10 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 
 - **Fighters** (`p1` and `p2`) accept names or IDs. The IDs are `badger` (Honey Badger), `barkleigh`, `bender`, `emmy`, `enzo`, `grumpy`, `harambe`, `kabosu`, `kitty`, `micky`, `moo`, `oatmeal` (Pop Cat), `pesto`, `punch`, `rumi` and `winstony`. Omit both to draw two different pets for a direct match. Pick the same ID twice for a mirror match.
 - **Arena** (`arena`) accepts a name or number in order from 1 to 9. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert`, `zoo` or `volcano`. Omit it for a random arena in a direct match.
-- **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
+- **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Otherwise, copied links use `sky` for the opening battle and [random weather](#weather-and-arena-effects) after that.
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
 - **Ray tracing** (`rt` or `raytracing`) accepts `on` or `off` (also `1` or `0`). Try `?graphics=medium&rt=on`. The link overrides your saved ray tracing choice for this visit. The default is Off.
-- **Frame counter** (`fps=1`) displays the observed frame rate below the clock. Wider screens also show the drawing resolution, quality and ray tracing setting. Measuring starts over after a pause.
+- **Frame counter** (`fps=1` or `fps=0`) overrides the saved setting for this visit. Graphics, ray tracing and FPS travel with a link when set explicitly in the address or Graphics menu during that visit.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **Celebration** (`celebration`) accepts `shuffle`, `nuzzle`, `chase`, `jumps` or `highfive`. Add `&celebration=chase` to watch a lap after each battle for this visit. To see one ending right away, use `?m=screensaver&preview=chase`. Swap `chase` for any of the other three endings.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline`, `squirrel`, `dust`, `blackhole` or `hole`. The first exit plays after the opening battle. Screensaver then cycles through the list in order. Use `preview` in place of `exit` to watch a transition right away.
@@ -248,6 +258,8 @@ Spring and [Desert](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=badg
 ### Graphics
 
 On the roster or pause menu, select **Graphics**, press **G** or click the **left stick** (LS / L3). The game starts at **Max** with **Ray tracing** off. Your browser saves each setting independently.
+
+Turn **Show FPS** on to see a yellow counter at the upper left, just below the left health bar in a fight. The first reading takes about a second. It stays visible through menus, announcements, pauses and transitions. Wider screens also show the drawing resolution and, when space permits, quality and ray tracing. The menu and paused readings measure the browser’s animation loop. Check performance during an active fight.
 
 If play feels choppy, turn off ray tracing first. **Medium** uses softer backgrounds and lighter shadows. **Low** lowers the resolution and skips the cinematic effects. You can turn ray tracing on at any quality. Lower presets trace fewer rays.
 

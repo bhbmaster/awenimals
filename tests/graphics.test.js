@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { presets, resolution, loadGraphics, saveGraphics, loadRayTracing, saveRayTracing } from '../src/graphics.js';
+import { presets, resolution, loadGraphics, saveGraphics, loadRayTracing, saveRayTracing, loadFps, saveFps } from '../src/graphics.js';
 import { Inputs } from '../src/inputs.js';
 
 function withPreferences(check) {
@@ -37,8 +37,28 @@ test('start at Max, remember a chosen quality, tolerate unavailable or outdated 
     assert.equal(loadGraphics('medium').id, 'medium');
     assert.equal(loadRayTracing(), false);
     assert.equal(loadRayTracing('on'), true);
+    assert.equal(loadFps(), false);
+    assert.equal(loadFps('1'), true);
+    assert.doesNotThrow(() => saveFps(true));
     assert.doesNotThrow(() => saveGraphics(presets[2]));
     assert.doesNotThrow(() => saveRayTracing(true));
+  });
+});
+
+test('FPS is opt-in, remembers both switch states and respects temporary link overrides', () => {
+  withPreferences((prefs) => {
+    assert.equal(loadFps(), false);
+    for (const value of ['1', 'on', ' ON ']) assert.equal(loadFps(value), true);
+    assert.equal(prefs.size, 0);
+    saveFps(true);
+    for (const value of ['0', 'off', ' Off ']) assert.equal(loadFps(value), false);
+    saveRayTracing(true);
+    saveGraphics(presets[2]);
+    for (const value of [undefined, null, '', 'invalid']) assert.equal(loadFps(value), true);
+    saveFps(false);
+    assert.equal(loadFps(), false);
+    assert.equal(loadRayTracing(), true);
+    assert.equal(loadGraphics(), presets[2]);
   });
 });
 

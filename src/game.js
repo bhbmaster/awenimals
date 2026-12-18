@@ -1,13 +1,14 @@
-import { loadGraphics, saveGraphics, loadRayTracing, saveRayTracing, presets } from './graphics.js';
+import { loadGraphics, saveGraphics, loadRayTracing, saveRayTracing, loadFps, saveFps, presets } from './graphics.js';
 import { frameCounter } from './fps.js';
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
-import { launchOptions } from './launch.js';
+import { addressBar, forecastForLink, launchOptions, matchLink, setupMode } from './launch.js';
+import { towerLink } from './tower-link.js';
 import { celebrations } from './celebration.js';
 import { finishNames, loadFinish, saveFinish, pickFinish, finishCues } from './finish-options.js';
 import { artByName } from './arts.js';
 import { Inputs, layouts as bindings } from './inputs.js';
-import { Battle, exits, exitSequence, modeNames, resultMenu, screensaver, tournament } from './modes.js';
+import { Battle, exits, exitSequence, modeNames, presets as seatPresets, resultMenu, screensaver } from './modes.js';
 import { Motions } from './motions.js';
 import { motionGuide } from './motionGuide.js';
 import { basics, modeGuide, secondWind } from './help.js';
@@ -35,6 +36,14 @@ const heart = svg('<path d="M12 21C-10 7 7-2 12 7 17-2 34 7 12 21Z" fill="curren
 const levels = ['Easy', 'Normal', 'Hard'];
 const query = new URLSearchParams(location.search);
 const preset = launchOptions(query, pets, stages);
+const updateAddress = addressBar(window);
+const displayKeys = new Set(query.keys());
+if (query.has('raytracing')) displayKeys.add('rt');
+// Startup requests are immutable. Never feed a newly published scene
+// back into the local match (doing so would pin every subsequent forecast).
+let openingSky = preset.mode ? forecastForLink(query) : null;
+let openingTraining = preset.mode === 'training' ? query : null;
+let sharedSky, sharedPreview, saverExit;
 const featured = query.get('pet')?.toLowerCase();
 const featuredBouts = new Map([
   ['enzo', [9, 8, 5]],
@@ -165,6 +174,7 @@ function settings(paused = false, returnTo = null) {
       mode = kind;
       level = difficulty;
       if (!paused) target = tower() ? 0 : primary();
+      syncLink();
       close();
     },
   });
@@ -229,20 +239,36 @@ function soundIcon() {
 const coarse = matchMedia('(pointer: coarse)');
 let graphics = loadGraphics(query.get('graphics'));
 let rayTracing = loadRayTracing(query.get('rt') ?? query.get('raytracing'));
-const measure = query.get('fps') === '1' ? addFrameMeter() : null;
+let showFps = loadFps(query.get('fps'));
+// Share the rules and the current pairing, never a device ID or personal
+// record. Graphics settings travel only if supplied or edited this visit.
+function syncLink(changed) {
+  if (pendingLaunch) return;
+  if (changed && changed !== 'browse') displayKeys.add(changed);
+  const href = matchLink(location.href, {
+    active: !!(match || run), mode, player, enemy, stage, level, human: primary(),
+    finish: finishChoice, seed: run?.seed, floor,
+    drill: match?.lesson?.id, repeat: match?.autoAdvance === false,
+    sky: sharedSky, preview: sharedPreview, winner: match?.winner, exit: saverExit,
+    graphics: displayKeys.has('graphics') ? graphics.id : undefined,
+    rt: displayKeys.has('rt') ? rayTracing : undefined,
+    fps: displayKeys.has('fps') ? showFps : undefined,
+  }, pets, stages);
+  updateAddress(href, changed === 'browse');
+}
+let measure = showFps ? addFrameMeter() : null;
 function addFrameMeter() {
   const meter = document.createElement('div');
   meter.id = 'fps';
-  meter.hidden = true;
-  meter.innerHTML = '<b></b><span></span><span></span>';
-  $('hud').append(meter);
+  meter.innerHTML = '<b>— FPS</b><span></span><span></span>';
+  // Menus and transitions can hide the entire HUD. Keep the readout
+  // on its own layer so it can be seen as soon as the switch is flipped.
+  document.body.append(meter);
   const [rate, size, detail] = meter.children;
   const canvas = $('world');
   return frameCounter((fps) => {
-    meter.hidden = fps === null;
-    if (meter.hidden) return;
+    rate.textContent = (fps ?? '—') + ' FPS';
     // The canvas tracks the capped drawing buffer even on a rotated phone.
-    rate.textContent = fps + ' FPS';
     size.textContent = canvas.width + '×' + canvas.height;
     detail.textContent = graphics.name + ' · RT ' + (rayTracing ? 'On' : 'Off');
   });
@@ -480,12 +506,14 @@ function selectPet(id, anchor = null) {
   else player = id;
   sound('select', id);
   paint();
+  syncLink('browse');
 }
 function changeStage(n) {
   if (tower()) return;
   stage = (stage + n + stages.length) % stages.length;
   sound('hover');
   paint();
+  syncLink('browse');
 }
 function closeArenas() {
   $('overlay').hidden = true;
@@ -730,7 +758,7 @@ function controlList(id) {
       ? '<b>Drills</b> Tap the title to pick a move. Use Q / E or flick the right stick left / right to switch. T / R or left / right stick clicks start a demo or reset.'
       : '<b>Second Wind</b> ' + secondWind(layout())}</div>
     <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>
-    <div class="guide-tip"><b>Graphics</b> On the roster or pause menu, tap Graphics, press G or click the left stick (LS / L3). Ray tracing works with every preset.</div>`;
+    <div class="guide-tip"><b>Graphics</b> On the roster or pause menu, tap Graphics, press G or click the left stick (LS / L3). Toggle Show FPS or Ray tracing with any preset.</div>`;
 }
 const guidePages = [
   ['Basics', (id) => basics(id, training() ? layout(0) : layout(), mode)],
@@ -847,6 +875,7 @@ function backToMenu(reconnect = false) {
   // A failed asset load may return here before a link preview is consumed.
   // Never carry that request into a newly selected battle or lesson.
   previewFinish = previewExit = null;
+  openingSky = openingTraining = sharedSky = sharedPreview = saverExit = null;
   // Practice has no win screen. Reset, Demo and changing drills all
   // belong to the same visit, so commit the human's practice once here.
   if (training() && match?.practiceStats && roundStats)
@@ -876,6 +905,7 @@ function backToMenu(reconnect = false) {
   audio.setMode('select');
   hints();
   paint();
+  syncLink();
   if (summary) showStats(summary, reconnect ? () => settings() : null);
   else if (reconnect) settings();
 }
@@ -883,7 +913,7 @@ function graphicsLabel() {
   const button = $('graphics');
   button.innerHTML = svg('<rect x="2" y="4" width="20" height="14" rx="1"/><path d="M8 21h8M12 18v3M6 14v-2m4 2V9m4 5v-4m4 4V7"/>') +
     '<span>Graphics</span><strong>' + graphics.name + '</strong>';
-  button.title = `Graphics · ${graphics.name} · Ray tracing ${rayTracing ? 'on' : 'off'} (G · LS / L3)`;
+  button.title = `Graphics · ${graphics.name} · Ray tracing ${rayTracing ? 'on' : 'off'} · FPS ${showFps ? 'on' : 'off'} (G · LS / L3)`;
 }
 let closeGraphics;
 function showGraphics() {
@@ -906,18 +936,43 @@ function showGraphics() {
     graphics = preset;
     saveGraphics(preset);
     world?.setQuality(preset);
+    syncLink('graphics');
     graphicsLabel();
     closeGraphics();
   }]);
-  // The switch is independent of the quality rows. Leave it open so a
-  // player can also select a preset without returning to the menu first.
-  choices.push(['Ray tracing', () => {
-    rayTracing = !rayTracing;
-    saveRayTracing(rayTracing);
-    world?.setRayTracing(rayTracing);
+  // Keep switches open so a player can change both and then pick a preset.
+  const switches = [
+    {
+      key: 'rt', name: 'Ray tracing', hint: 'Screen-space bounce light',
+      icon: '<path d="m3 5 8 13L21 4m-6 1 6-1 1 6M3 20h18"/>',
+      read: () => rayTracing,
+      toggle() {
+        rayTracing = !rayTracing;
+        saveRayTracing(rayTracing);
+        world?.setRayTracing(rayTracing);
+      },
+    },
+    {
+      key: 'fps', name: 'Show FPS', hint: 'Frames per second',
+      icon: '<path d="M2 18a10 10 0 1 1 20 0M12 15l5-6M5 18h14"/>',
+      read: () => showFps,
+      toggle() {
+        showFps = !showFps;
+        saveFps(showFps);
+        if (showFps) measure = addFrameMeter();
+        else {
+          measure = null;
+          $('fps').remove();
+        }
+      },
+    },
+  ];
+  switches.forEach((option, i) => choices.push([option.name, () => {
+    option.toggle();
+    syncLink(option.key);
     graphicsLabel();
-    updateSwitch();
-  }]);
+    updateSwitch(rows[presets.length + i], option.read());
+  }]));
   dialog('graphics', '<div class="setup-title"><h2 id="graphics-title">Graphics</h2><button aria-label="Close">×</button></div>',
     choices, presets.indexOf(graphics));
   const panel = $('overlay').querySelector('.panel');
@@ -927,27 +982,28 @@ function showGraphics() {
   const close = panel.querySelector('.setup-title button');
   close.onclick = closeGraphics;
   const rows = [...panel.querySelectorAll('.choices button')];
-  const toggle = rows[presets.length];
   rows.forEach((button, i) => {
     button.onfocus = () => highlight(i);
-    if (button !== toggle) button.setAttribute('aria-pressed', String(graphics === presets[i]));
+    const option = switches[i - presets.length];
     const hint = document.createElement('span');
-    hint.textContent = presets[i]?.detail ?? 'Screen-space bounce light';
+    hint.textContent = presets[i]?.detail ?? option.hint;
     button.append(hint);
+    if (!option) {
+      button.setAttribute('aria-pressed', String(graphics === presets[i]));
+      return;
+    }
+    hint.id = option.key + '-hint';
+    button.setAttribute('role', 'switch');
+    button.setAttribute('aria-label', option.name);
+    button.setAttribute('aria-describedby', hint.id);
+    button.insertAdjacentHTML('afterbegin', svg(option.icon));
+    button.insertAdjacentHTML('beforeend', '<b aria-hidden="true"></b>');
+    updateSwitch(button, option.read());
   });
-  toggle.setAttribute('role', 'switch');
-  toggle.setAttribute('aria-label', 'Ray tracing');
-  toggle.querySelector('span').id = 'ray-hint';
-  toggle.setAttribute('aria-describedby', 'ray-hint');
-  toggle.insertAdjacentHTML('afterbegin', svg('<path d="m3 5 8 13L21 4m-6 1 6-1 1 6M3 20h18"/>'));
-  const state = document.createElement('b');
-  state.setAttribute('aria-hidden', 'true');
-  toggle.append(state);
-  function updateSwitch() {
-    toggle.setAttribute('aria-checked', String(rayTracing));
-    state.textContent = rayTracing ? 'On' : 'Off';
+  function updateSwitch(button, enabled) {
+    button.setAttribute('aria-checked', String(enabled));
+    button.querySelector('b').textContent = enabled ? 'On' : 'Off';
   }
-  updateSwitch();
   // In menus Tab swaps sides and confirm activates the highlighted row.
   // Keep Tab inside this dialog and allow native activation of Close.
   panel.onkeydown = (event) => {
@@ -978,6 +1034,7 @@ function pauseMenu() {
       ['Choose drill', chooseDrill],
       [sequenceLabel(), () => {
         match.autoAdvance = !match.autoAdvance;
+        syncLink();
         $('overlay').querySelector('.choices .active').textContent = sequenceLabel();
       }],
     ] : []),
@@ -1058,6 +1115,7 @@ function practice(action) {
   if (action === 'choose') return chooseDrill();
   if (action === 'auto') {
     match.autoAdvance = !match.autoAdvance;
+    syncLink();
     return hud();
   }
   audio.cancelChant(0);
@@ -1069,6 +1127,7 @@ function practice(action) {
   else if (typeof action === 'number') match.selectLesson(action);
   else if (action === 'demo' && !match.playing) match.demo();
   else match.reset();
+  syncLink();
   world.nextRound(match);
   hud();
 }
@@ -1270,7 +1329,9 @@ function event(type, p, d) {
     }
     // Commit once, at the deciding hit. The results menu can be rebuilt,
     // and leaving during the next fight must keep this one in the books.
-    session?.finish(p.side, !!run && floor === run.floors.length - 1 && p.side === 0);
+    // Opening a friend's late floor is a real fight, but a tower clear
+    // requires playing from the first floor on this device.
+    session?.finish(p.side, run?.first === 0 && floor === run.floors.length - 1 && p.side === 0);
     celebrateWin(p);
   } else if (['swipe', 'jump', 'land', 'block'].includes(type)) {
     // A heavy swipe belongs to the attacker. The later hit event is
@@ -1285,7 +1346,11 @@ function celebrateWin(p, kind = pickFinish(finishChoice, lastFinish)) {
   audio.setMode('win', p);
   sound('finish');
   $('hud').classList.add('end');
-  if (saver()) $('hud').classList.add('saver');
+  if (saver()) {
+    $('hud').classList.add('saver');
+    sharedPreview = kind;
+    syncLink();
+  }
   flash(kind === 'nuzzle' ? p.pet.finisher : finishNames[kind], 4.25);
 }
 function banner(msg) {
@@ -1386,7 +1451,7 @@ function markWins() {
 function newRound() {
   const strength = run && floor < 2 ? Math.max(0, level - 1) : level;
   const next = training()
-    ? new TrainingMatch(player, enemy, level, event, query.get('drill'))
+    ? new TrainingMatch(player, enemy, level, event, openingTraining?.get('drill'))
     : new Match(player, enemy, strength, event, { cpu: [cpu(0), cpu(1)] });
   roundStats = session ? trackFight(next) : null;
   if (training()) next.trackPractice();
@@ -1442,7 +1507,11 @@ function startExit() {
   banner('');
   flash('', 0);
   between = opening = 0;
-  transition = { kind: nextExit(), u: 0 };
+  transition = { kind: saver() ? saverExit : nextExit(), u: 0 };
+  if (saver()) {
+    sharedPreview = transition.kind;
+    syncLink();
+  }
   phase = 'exit';
   previous = performance.now();
   audio.setMode('win');
@@ -1453,6 +1522,7 @@ function finishExit() {
   // Other modes have already selected the next opponent and arena.
   if (saver()) {
     ({ player, enemy, stage } = rotation());
+    saverExit = nextExit();
     bout++;
   }
   return start(true);
@@ -1487,7 +1557,11 @@ async function start(drop = false) {
     session?.start([pets[player].id, pets[enemy].id]);
     match = newRound();
     $('world').hidden = false;
-    await world.start(match, stage, transition, query.get('weather'));
+    await world.start(match, stage, transition, openingSky || query.get('weather'));
+    if (openingTraining?.get('repeat') === '1') match.autoAdvance = false;
+    openingSky = openingTraining = sharedPreview = null;
+    sharedSky = world.weather.forecast.kind;
+    syncLink();
     $('bars').innerHTML = match.players
       .map(
         (p, i) =>
@@ -1512,8 +1586,8 @@ async function start(drop = false) {
       controls.menu = false;
       controls.reset();
       banner('');
-      match.winner = 0;
-      celebrateWin(match.players[0], previewFinish);
+      match.winner = query.get('winner') === '2' ? 1 : 0;
+      celebrateWin(match.players[match.winner], previewFinish);
       previewFinish = null;
       previous = performance.now();
     } else if (previewExit) {
@@ -1534,41 +1608,51 @@ async function start(drop = false) {
   }
 }
 
-// Selected links are resolved exactly once. Keep a portrait phone on the
-// turn screen until landscape so the first CPU round doesn't start paused.
+// Recreate the roles with the recipient's available controllers.
+function restoreSeats(kind) {
+  mode = kind;
+  const reverse = mode === 'solo' && query.get('human') === '2';
+  if (watching() || mode === 'local' || reverse) {
+    assigned = true;
+    devices = seatPresets(mode, devices, controls.options());
+    if (reverse) devices.reverse();
+    controls.assign(...devices);
+  }
+  target = primary();
+}
+// Resolve direct links once, after a portrait phone leaves the turn screen.
 function launchLink() {
   if (!pendingLaunch || turnPhone) return;
   pendingLaunch = false;
-  mode = preset.mode;
-  if (watching() || mode === 'local') {
-    assigned = true;
-    devices = watching() ? ['cpu', 'cpu'] : ['keyboard', 'keyboard'];
-    controls.assign(...devices);
-  }
+  restoreSeats(preset.mode);
   hints();
   paint();
-  launch();
+  launch(query);
 }
-function launch() {
+function launch(link) {
   if (disconnected()) return settings();
   session = newSession();
-  nextExit = exitSequence(mode, previewExit ?? query.get('exit'));
+  nextExit = exitSequence(mode, previewExit ?? link?.get('exit'));
+  saverExit = saver() ? nextExit() : null;
   rotation = saver() ? screensaver(pets, stages, player, enemy, stage) : null;
   bout = 0;
   if (!tower()) return start();
-  floor = 0;
-  run = { floors: tournament(pets, stages, player), stage, enemy };
+  const ladder = towerLink(pets, stages, player, link);
+  floor = ladder.floor;
+  run = { floors: ladder.floors, seed: ladder.seed, first: floor, stage, enemy };
   showTower();
 }
 function showTower(advancing = false) {
   const current = run.floors[floor];
   enemy = current.enemy;
   stage = current.stage;
+  sharedSky = openingSky;
+  syncLink();
   const final = floor === run.floors.length - 1;
   const list = run.floors
     .map(
       (entry, i) => `<div class="floor ${i < floor ? 'cleared' : i === floor ? 'active' : ''}">
-    <b>${i < floor ? '✓' : String(i + 1).padStart(2, '0')}</b>
+    <b>${i < run.first ? '–' : i < floor ? '✓' : String(i + 1).padStart(2, '0')}</b>
     <div class="face" style="${photo(entry.enemy)}"></div>
     <span>${pets[entry.enemy].name}</span>
     <em>${stages[entry.stage].name}</em>
@@ -1597,6 +1681,10 @@ function nextArena() {
     player = available[Math.floor(Math.random() * available.length)];
   }
   stage = (stage + 1) % stages.length;
+  // Once Next Rival is committed, a graphics change during the exit
+  // must not attach the outgoing forecast to the incoming arena.
+  sharedSky = null;
+  syncLink();
   startExit();
 }
 function stopAuto() {
@@ -1623,7 +1711,7 @@ function result() {
         ['Leave tournament', askLeave],
       ];
     else if (final) {
-      victory = `${w.pet.name} <em>takes the tower!</em>`;
+      victory = `${w.pet.name} <em>${run.first ? 'wins the final!' : 'takes the tower!'}</em>`;
       actions = [
         ['Fighter select', backToMenu],
         [
@@ -1631,7 +1719,7 @@ function result() {
           () => {
             showStats(session.summary, () => {
               session = newSession();
-              floor = 0;
+              run.first = floor = 0;
               showTower();
             });
           },
@@ -1699,6 +1787,7 @@ function advance(dt) {
       const demo = training() && match.playing;
       match.step(controls.state(0, tick), STEP, controls.state(1, tick));
       if ((demo && !match.playing) || (drill && drill !== match.lesson)) {
+        if (drill !== match.lesson) syncLink();
         flash('', 0);
         controls.reset();
         motions.reset();
@@ -1767,7 +1856,7 @@ function frame(now) {
   controls.poll();
   const visible = !turnPhone && !document.hidden;
   if (visible && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
-  measure?.(visible && (phase === 'intro' || phase === 'play') ? now : null);
+  measure?.(document.hidden ? null : now);
   requestAnimationFrame(frame);
 }
 $('p1').onclick = () => toggle(0);
@@ -1791,7 +1880,7 @@ window.addEventListener('storage', e => {
     $('overlay').querySelector('.winner .battle-tally')?.remove();
   }
 });
-$('fight').onclick = launch;
+$('fight').onclick = () => launch();
 $('mode').onclick = () => settings();
 $('difficulty').onclick = chooseDifficulty;
 $('pause').onclick = pause;
@@ -1870,6 +1959,10 @@ $('rotate-play').onclick = () => {
   syncScreen();
 };
 watchViewport(syncScreen);
+// The first animation frame normally discovers gamepads. A direct link
+// assigns seats earlier, so include any pads the browser already exposes.
+controls.poll();
+if (!preset.mode && setupMode(query)) restoreSeats(setupMode(query));
 syncScreen();
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 window.addEventListener('blur', () => {

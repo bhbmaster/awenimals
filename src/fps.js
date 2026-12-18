@@ -1,6 +1,6 @@
 // Count intervals between real animation frames, in milliseconds. Combat
 // clamps its own elapsed time and may run several physics steps per frame.
-// Pass null outside the fight. Clear a stale reading on a suspension too.
+// Pass null when the tab is hidden. Clear stale readings on suspension too.
 export function frameCounter(report) {
   let first, last = null, intervals = 0;
   return (now) => {

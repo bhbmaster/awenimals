@@ -5,6 +5,8 @@ import { PerspectiveCamera, Scene, ShaderLib, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Lighting } from '../src/lighting.js';
 import { Scatter } from '../src/scatter.js';
+import { DustField } from '../src/dust.js';
+import { dress } from '../src/surfaces.js';
 import { Weather } from '../src/weather.js';
 
 async function fighter(id, x) {
@@ -27,6 +29,21 @@ function shaderOf(mesh) {
   assert.match(shader.fragmentShader, /irradiance = exchangeLight/);
   return shader.uniforms;
 }
+
+test('dust erosion and the face shader keep distinct rim lighting variables', async () => {
+  const rig = await fighter('emmy', 0);
+  dress(rig.model, 1);
+  const material = rig.j['head-face'].material;
+  const dust = new DustField(new Scene(), [rig]);
+  dust.attach(material, false);
+  const shader = { ...ShaderLib.standard, uniforms: {} };
+  material.onBeforeCompile(shader);
+  // Both hooks splice into the same GLSL main before opaque_fragment.
+  assert.match(shader.fragmentShader, /vec3 rim\s*=/);
+  assert.match(shader.fragmentShader, /float dustRim\s*=/);
+  assert.doesNotMatch(shader.fragmentShader, /float rim\s*=/);
+  dust.detach();
+});
 
 test('floor reflection follows the forecast without accumulating a color cast', () => {
   const scene = new Scene();

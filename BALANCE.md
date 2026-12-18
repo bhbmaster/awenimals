@@ -1,5 +1,7 @@
 # Awenimals CPU balance comparison
 
+The v1.3.1 verification run reproduced all four seed blocks below exactly. Across 57,600 CPU rounds, the left side won 50.22% and the average round lasted 31.15 seconds. No rounds timed out. Fighter tuning is unchanged from v1.3.0.
+
 Grumpy Cat’s power went from 0.95 to 0.96 and Harambe’s from 1.02 to 1.03. The gap between the highest and lowest overall win rates narrowed from 5.11 to 4.62 percentage points. The before column uses the [earlier game](https://github.com/bhbmaster/awenimals/tree/347b494). The after column uses the same simulator with those two changes.
 
 The simulator played 57,600 rounds per build, 7,200 per fighter. Each pair faced off 480 times, split evenly between both sides and all three CPU difficulties. The baseline and adjusted builds used the same seed blocks 101–120, 535–554, 700–719 and 810–829. Mirror matches were excluded. Win rates describe individual CPU rounds. Human play and first-to-two battles may produce different results.

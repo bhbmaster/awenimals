@@ -141,6 +141,8 @@ export function modeGuide(current) {
     ${kinds.map(mode => `<section class="mode-rule">
       ${modeIcon(mode)}<div><strong>${modeNames[mode]}</strong>${mode === current ? '<small>Selected</small>' : ''}
         <p>${modeTips[mode]}</p></div></section>`).join('')}
+    <section><strong>Share a matchup</strong>
+      <p>Copy the address bar on the roster to share your picks. Copy it during play to open a fresh fight with the same pets and arena. Training follows the drill, Tournament follows the floor and Screensaver follows each new pair.</p></section>
     <section><strong>Stats</strong>
       <p>Return to the roster or choose <b>Climb again</b> to see your run. Only finished battles count. Single player and Tournament share career records. Local versus and Training stay separate. CPU vs CPU and Screensaver skip stats.</p>
       <p>On fighter select, tap <b>Stats</b>, press <kbd>Y</kbd> on the keyboard or click the right stick. To clear your records in this browser, choose <b>Reset all → Erase stats</b>.</p></section>
@@ -149,7 +151,8 @@ export function modeGuide(current) {
       <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>
     <section><strong>Graphics</strong>
       <p>On the roster or pause menu, tap <b>Graphics</b>, press <kbd>G</kbd> or click the left stick (LS / L3). Max gives you full lighting, Medium uses lighter shadows and Low skips cinematic effects.</p>
-      <p>Turn on <b>Ray tracing</b> at any quality to see light bounce off visible surfaces. If play slows down, switch it off first. Add <b>fps=1</b> to a match link for a frame counter. Your browser saves quality and ray tracing separately.</p></section>
+      <p>Turn on <b>Ray tracing</b> at any quality to see light bounce off visible surfaces. If play slows down, switch it off first.</p>
+      <p>Turn on <b>Show FPS</b> to see frames per second at the top left. The first reading takes a second. During a fight, look just under the left health bar. Your browser remembers each graphics setting separately.</p></section>
     <section><strong>Celebrations</strong>
       <p>Choose <b>Mode → Celebration</b> before the battle. Shuffle avoids repeats. Pick Nuzzle for a slow blink and a nap, Chase for a victory lap, Jumps for two bounces or High five for a paw tap. Emmy uses her hind foot.</p></section>
     <section><strong>Transitions</strong>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addCoat } from './coat.js';
+import { GroundBounce, PetBounce, bounceLighting } from './bounce.js';
 
 // Fill, right rim, left rim, projected shadow direction in the ground plane.
 const palettes = [
@@ -37,6 +38,7 @@ const petLighting = /* glsl */ `
   uniform bool petDiffuseFill, petCast;
   uniform sampler2D petMask;
   uniform vec2 castDir;
+  ${bounceLighting}
   float sunVisibility(vec3 world,vec3 n) {
     float facing = dot(n,petKeyDirection);
     if(!petCast || facing < -.24 || world.y > 3.97) return 1.;
@@ -84,9 +86,16 @@ const studio = /* glsl */ `
   // stays on the belly and the cooler skylight catches the back.
   float skyWeight = smoothstep(-1.3,1.22,petN.y);
   float airborne = smoothstep(1.6,3.7,worldPet.y);
-  vec3 irradiance = mix(petBounce * (1. - .24 * airborne),petSky,skyWeight);
+  vec3 ground = groundLight(worldPet, petN);
+  vec3 irradiance = mix(ground * (1. - .24 * airborne),petSky,skyWeight);
   irradiance += vec3(.245,.246,.25)*max(0.,petN.z);
   irradiance *= mix(.84,1.,petVisibility);
+  if (!petDiffuseFill && rivalHead.w > 0.) {
+    // Replace a fraction of the diffuse environment before Three applies
+    // the receiver's albedo. Leave eye reflections and direct lights alone.
+    irradiance = exchangeLight(irradiance, worldPet, petN, rivalBody);
+    irradiance = exchangeLight(irradiance, worldPet, petN, rivalHead);
+  }
   IncidentLight lamp;
   lamp.visible = true;
   lamp.direction = mat3(viewMatrix) * petKeyDirection;
@@ -225,7 +234,10 @@ class ShadowMask {
           shade += textureLod(silhouette, maskUV + stepUV*vec2(-1.,1.), blur).r * .17;
           shade += textureLod(silhouette, maskUV + stepUV*vec2(1.,-1.), blur).r * .17;
           float lip = smoothstep(.08,.31,maskUV.y)*(1.-smoothstep(.679,.755,maskUV.y));
-          gl_FragColor = vec4(.006,.004,.016,.66*lip*shade/(1.+.24*h));
+          // Cinema blends the foreground into linear light. Convert the
+          // shadow's transmission as well so the paws still feel grounded.
+          float transmission = 1. - .66*lip*shade/(1.+.24*h);
+          gl_FragColor = vec4(.006,.004,.016,1.-pow(transmission,1.78));
           #include <colorspace_fragment>
         }`,
     });
@@ -306,6 +318,9 @@ const shadowFragment = /* glsl */ `
         transmission *= 1.-paw.z*oval(floorPos-paw.xy,vec2(1.,.88)*paw.w);
       }
     #endif
+    #ifndef BODY_ONLY
+      transmission = pow(max(0.,transmission), 1.78);
+    #endif
     gl_FragColor = vec4(.003,.002,.008,1.-transmission);
     #include <colorspace_fragment>
   }
@@ -368,6 +383,10 @@ export class Lighting {
       petSun: { value: new THREE.Color(key).multiplyScalar(intensity) },
       petKeyDirection: { value: new THREE.Vector3(-x, 1, -z).normalize() },
     };
+    this.ground = new GroundBounce(this.uniforms);
+    this.uniforms.petFloorSun = { value: this.ground.direct };
+    this.models = new WeakMap();
+    this.unpaired = new PetBounce();
     this.materials = new Map();
     this.box = new THREE.Box3();
     this.paw = new THREE.Vector3();
@@ -394,10 +413,17 @@ export class Lighting {
       : null;
     this.uniforms.petCast.value = !!this.mask;
     this.uniforms.petMask.value = this.mask?.target.texture ?? null;
-    // Re-register the existing rigs as casters on the next update. Keep
-    // material hooks intact so a live switch never stacks shader patches.
-    this.models = new WeakMap();
-    this._clearShadows();
+    // Scatter and Dust shrink these patches before the lighting pass.
+    // Keep their transforms so the contact and bounce fade together on
+    // the first frame after a switch. Only Low changes the shader itself.
+    for (const { material } of this.shadows) {
+      material.uniforms.fallback.value = this.mask ? 0 : 1;
+      const bodyOnly = quality === 'low';
+      if (bodyOnly === !!material.defines.BODY_ONLY) continue;
+      if (bodyOnly) material.defines.BODY_ONLY = 1;
+      else delete material.defines.BODY_ONLY;
+      material.needsUpdate = true;
+    }
   }
 
   _clearShadows() {
@@ -408,7 +434,7 @@ export class Lighting {
     this.shadows.length = 0;
   }
 
-  _lightMesh(mesh) {
+  _lightMesh(mesh, bounce = this.unpaired) {
     if (!mesh.isMesh || !mesh.layers.isEnabled(1)) return;
     this.mask?.add(mesh);
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -418,10 +444,10 @@ export class Lighting {
       const { onBeforeCompile, customProgramCacheKey } = mat;
       this.materials.set(mat, { onBeforeCompile, customProgramCacheKey });
       const previousKey = mat.customProgramCacheKey();
-      mat.customProgramCacheKey = () => previousKey + '-pet-lights-v1';
+      mat.customProgramCacheKey = () => previousKey + '-pet-lights-v2';
       mat.onBeforeCompile = (shader, renderer) => {
         onBeforeCompile.call(mat, shader, renderer);
-        Object.assign(shader.uniforms, this.uniforms);
+        Object.assign(shader.uniforms, this.uniforms, bounce.uniforms);
         const eyes =
           shader.uniforms.centers &&
           shader.uniforms.rectE &&
@@ -468,8 +494,8 @@ export class Lighting {
   }
 
   update(positions) {
+    this.ground.update();
     for (let i = 0; i < this.shadows.length; i++) this.shadows[i].visible = i < positions.length;
-    if (positions.some((p) => !p.model)) this.scene.traverseVisible((o) => this._lightMesh(o));
     for (let i = 0; i < positions.length; i++) {
       const { x, y = 0, z = 0, model } = positions[i];
       const mesh = (this.shadows[i] ??= this._shadow());
@@ -478,15 +504,23 @@ export class Lighting {
       lift.value = Math.max(0, y);
       for (const p of paws.value) p.z = 0;
       if (!model) continue;
-      if (!this.models.has(model)) {
-        model.traverse((o) => this._lightMesh(o));
-        this.models.set(model, this.quality === 'low' ? null : footContacts(model));
+      let rig = this.models.get(model);
+      if (!rig) {
+        rig = { bounce: new PetBounce() };
+        this.models.set(model, rig);
+      }
+      // Re-register casters after a live switch without replacing the
+      // uniform objects captured by the compiled materials.
+      if (rig.mask !== this.mask) {
+        model.traverse((o) => this._lightMesh(o, rig.bounce));
+        rig.mask = this.mask;
       }
       if (this.quality === 'low' || y > 0.32) continue;
       // The world updates the whole scene just before the light pass.
       // Standalone previews can still provide individual unupdated models.
       if (this.quality === 'max' || model.parent !== this.scene) model.updateWorldMatrix(true, true);
-      this.models.get(model).forEach(({ joint, center, radius }, j) => {
+      rig.feet ??= footContacts(model);
+      rig.feet.forEach(({ joint, center, radius }, j) => {
         if (!joint || !joint.visible) return;
         if (center) {
           const p = this.paw.copy(center).applyMatrix4(joint.matrixWorld);
@@ -518,6 +552,13 @@ export class Lighting {
           0.17,
         );
       });
+    }
+    if (positions.some((p) => !p.model)) this.scene.traverseVisible((o) => this._lightMesh(o));
+    if (this.quality !== 'low') {
+      for (let i = 0; i < positions.length; i++) {
+        const rig = this.models.get(positions[i].model);
+        rig?.bounce.update(positions[1 - i], this.shadows[1 - i]?.scale.x);
+      }
     }
     this.mask?.update();
   }

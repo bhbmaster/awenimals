@@ -147,6 +147,9 @@ export function modeGuide(current) {
     <section><strong>Arenas &amp; weather</strong>
       <p>Scatter petals at Sakura Steps or kick up embers at <b>Volcano</b>. Each outdoor battle gets one forecast for all rounds. Rematches draw again unless your link sets the weather.</p>
       <p>Watch for funnel clouds at Spring and sandstorms in the Desert. Weather and scenery never affect the fight. Turn on Reduce Motion to skip lightning and thunder.</p></section>
+    <section><strong>Graphics</strong>
+      <p>On the roster or pause menu, tap <b>Graphics</b>, press <kbd>G</kbd> or click the left stick (LS / L3). Max gives you full lighting, Medium uses lighter shadows and Low skips cinematic effects.</p>
+      <p>Turn on <b>Ray tracing</b> at any quality to see light bounce off visible surfaces. If play slows down, switch it off first. Add <b>fps=1</b> to a match link for a frame counter. Your browser saves quality and ray tracing separately.</p></section>
     <section><strong>Celebrations</strong>
       <p>Choose <b>Mode → Celebration</b> before the battle. Shuffle avoids repeats. Pick Nuzzle for a slow blink and a nap, Chase for a victory lap, Jumps for two bounces or High five for a paw tap. Emmy uses her hind foot.</p></section>
     <section><strong>Transitions</strong>

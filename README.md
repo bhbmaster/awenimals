@@ -6,7 +6,35 @@
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
-**New in [v1.2.1](https://github.com/bhbmaster/awenimals/tree/v1.2.1)** · [Watch Winstony in Training](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&p2=bender&arena=spring&weather=clear). Leave him sitting for a few seconds to see his slow blink and relaxed ears.
+## New sounds and lighting
+
+[Hear Bender and Micky](https://bhbmaster.github.io/awenimals/?m=training&p1=bender&p2=micky) or [watch Harambe and Punch](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=harambe&p2=punch&arena=zoo). Try **G** for graphics settings. Ray tracing is optional and starts off. [See the balance results](BALANCE.md) for all 16 fighters.
+
+### Compare the graphics
+
+**[Compare all 16 fighters](https://bhbmaster.github.io/awenimals/graphics-lab/compare/)** at Max. Drag each slider to reveal the previous build on the left and the new lighting with screen-space ray tracing on the right. Choose **Side by side** for two full frames. Open a fighter by name and tap **Face** to see the coat and eyes up close.
+
+Choose **New audio** to compare 15 of the 16 fighters with the music off. Switch between **Before** and **Lab** to hear [Kitty Cat’s two refrains](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=kitty) or [Winstony’s four honks](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=winstony). The gallery uses [matched captures](https://github.com/bhbmaster/awenimals/blob/graphics-lab/preview/lab/README.md) so you can compare the same pose and camera even on a phone.
+
+Watch Emmy and Micky at Spring in clear weather. Each link starts a fresh CPU fight. For a closer comparison, pause one fight and open **Graphics** to switch settings without restarting.
+
+| Quality | Ray tracing off | Ray tracing on |
+| --- | --- | --- |
+| **Max** | [Watch Max · Off](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=off) | [Watch Max · On](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on) |
+| **Medium** | [Watch Medium · Off](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=medium&rt=off) | [Watch Medium · On](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=medium&rt=on) |
+| **Low** | [Watch Low · Off](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=low&rt=off) | [Watch Low · On](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=low&rt=on) |
+
+Look under Micky’s chin as he gets close to Emmy. Max and Medium approximate light bouncing off the ground and the other pet’s coat, then apply a cinematic color grade and a soft glow to highlights. **Ray tracing** adds another pass that traces light through the depth and color visible on screen. Hidden surfaces and objects beyond the frame can’t contribute to that pass. It runs in WebGL 2 without dedicated ray-tracing hardware.
+
+Try [Training with Harambe](https://bhbmaster.github.io/awenimals/?m=training&p1=harambe&p2=emmy&arena=zoo). Reverse direction, then jump. Watch his shoulders settle before his head. These movements use [springs](src/inertia.js) to give the animation weight while preserving hit timing and attack reach.
+
+[Show performance during a match](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&weather=clear&graphics=max&rt=on&fps=1) or add `fps=1` to any game link. The counter measures displayed frames per second. It leaves the combat clock alone.
+
+The [graphics-lab branch](https://github.com/bhbmaster/awenimals/tree/graphics-lab) keeps its [graphics settings](#graphics), commentary, celebrations and stats separate from the main game.
+
+## Recent releases
+
+**[v1.2.1](https://github.com/bhbmaster/awenimals/tree/v1.2.1)** · [Watch Winstony in Training](https://bhbmaster.github.io/awenimals/?m=training&p1=winstony&p2=bender&arena=spring&weather=clear). Leave him sitting for a few seconds to see his slow blink and relaxed ears.
 
 **[v1.2](https://github.com/bhbmaster/awenimals/tree/v1.2)** · Try the new footwork, meet the remodeled Winstony and Bender, and see if a CPU answers your beam. [Pick a celebration](#celebrate-together) or [watch Emmy high-five Micky](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=emmy&p2=micky&arena=spring&preview=highfive).
 
@@ -180,6 +208,8 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 - **Arena** (`arena`) accepts a name or number in order from 1 to 9. Use `neon-heights`, `sakura-steps`, `couch-kingdom`, `moonlit-cove`, `spring`, `treasure-island`, `desert`, `zoo` or `volcano`. Omit it for a random arena in a direct match.
 - **Weather** (`weather`) pins a forecast with repeatable timing. Use `?weather=clear`, `?weather=rain` or `?weather=storm` on its own, or add `&weather=storm` to a matchup link. Omit it for [random weather](#weather-and-arena-effects).
 - **Graphics** (`graphics`) accepts `max` (also `best`), `medium` or `low`. A link sets the starting quality for this visit without overwriting your preference. Missing or unknown values use the last setting you selected, defaulting to Max.
+- **Ray tracing** (`rt` or `raytracing`) accepts `on` or `off` (also `1` or `0`). Try `?graphics=medium&rt=on`. The link overrides your saved ray tracing choice for this visit. The default is Off.
+- **Frame counter** (`fps=1`) displays the observed frame rate below the clock. Wider screens also show the drawing resolution, quality and ray tracing setting. Measuring starts over after a pause.
 - **CPU difficulty** (`level`) accepts `easy`, `normal` or `hard`.
 - **Celebration** (`celebration`) accepts `shuffle`, `nuzzle`, `chase`, `jumps` or `highfive`. Add `&celebration=chase` to watch a lap after each battle for this visit. To see one ending right away, use `?m=screensaver&preview=chase`. Swap `chase` for any of the other three endings.
 - **First Screensaver exit** (`exit`) accepts `broom`, `tornado`, `comet`, `fan`, `balloons`, `trampoline`, `squirrel`, `dust`, `blackhole` or `hole`. The first exit plays after the opening battle. Screensaver then cycles through the list in order. Use `preview` in place of `exit` to watch a transition right away.
@@ -198,7 +228,7 @@ Use lowercase values. With a mode (`m`), the game goes straight into play or ope
 | CPU difficulty | F | Menu | Options |
 | Help | H | B | Circle |
 | Jump straight to Moves | C | — | — |
-| Graphics | G | — | — |
+| [Graphics](#graphics) | G | Click left stick (LS) | L3 |
 | [Stats](#stats-and-personal-bests) | Y | Click right stick (RS) | R3 |
 | Credits | V | — | — |
 | Fight or confirm | Enter or Space | A | Cross |
@@ -217,7 +247,9 @@ Spring and [Desert](https://bhbmaster.github.io/awenimals/?m=screensaver&p1=badg
 
 ### Graphics
 
-Select **Graphics** on the roster (**G**) or choose **Pause → Graphics** during a fight. **Max** starts you off with full lighting and shadows. If play feels choppy, try **Medium** for softer backgrounds and lighter shadows or **Low** for fewer effects and lower resolution. Your browser saves the choice locally.
+On the roster or pause menu, select **Graphics**, press **G** or click the **left stick** (LS / L3). The game starts at **Max** with **Ray tracing** off. Your browser saves each setting independently.
+
+If play feels choppy, turn off ray tracing first. **Medium** uses softer backgrounds and lighter shadows. **Low** lowers the resolution and skips the cinematic effects. You can turn ray tracing on at any quality. Lower presets trace fewer rays.
 
 ### On a phone
 
@@ -228,6 +260,12 @@ Slide your left thumb between the arrows to move or duck. Guard and Shift sit ju
 ### Ringside voice
 
 Turn on **Voice** next to the speaker and select Winstony, Micky, Rumi, Barkleigh, Honey Badger, Harambe or Punch to hear their names. Rumi sounds like “roomy” and Barkleigh sounds like “Bark-lee.” Try Winstony’s **Bird Watch** for an occasional reply from the crowd. Turning off Voice leaves the pets’ own lines audible, including Kitty Cat’s dance calls, Micky’s high chant and Winstony’s deep **Hakai**. The speaker button mutes all sound.
+
+Listen for recorded meows, trills and barks on heavy strikes, aerial attacks and ranged shots. [Bender](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=bender) asks “Huh?” once on **L** and twice on **Shift+L**. [Micky](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=micky) squeaks on **Head Bonk** and holds a high meow on **High Note**. His beam chant and purr are unchanged.
+
+At the Zoo, try [Harambe vs Punch](https://bhbmaster.github.io/awenimals/?m=training&p1=harambe&p2=punch&arena=zoo). [Harambe](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=harambe) answers **Chest Beat** with four grunts and bellows during **Silverback Slam**. [Punch](https://bhbmaster.github.io/awenimals/graphics-lab/compare/?pet=punch) chirps on **Branch Hop**, coos on **Plush Bounce** and chatters through **Plush Parade**. See the [recording credits](audio/README.md) for the sources and edits.
+
+Try [Kitty Cat in Training](https://bhbmaster.github.io/awenimals/?m=training&p1=kitty). Press **L** for the meow refrain in **Cat Dance** or **Shift+L** for the dance refrain in **Disco Fever**. Both original refrains run at 140 BPM. Repeat the same move within ten seconds to hear the original shorter line.
 
 ### Share a keyboard
 
@@ -501,7 +539,7 @@ open dist/index.html
 
 **Play offline.** The last command opens the standalone game on macOS. You can also double-click `dist/index.html`. Everything you need is in that one file.
 
-**Host online.** Publish the entire `dist/web/` folder, including `assets/`. The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
+**Host online.** Publish the contents of `dist/web/`, including `assets/`, to [the preview folder](#publishing-to-github-pages). The smaller opening page loads models and artwork as needed. To preview this version locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/web` from the project folder and open [the local game](http://127.0.0.1:8000/).
 
 ### Follow a tennis ball through the code
 
@@ -514,6 +552,8 @@ Enzo’s **Fetch Ball** is a small example of how the game fits together. Look f
 Run `node --test tests/fetch.test.js` from the project folder to see those checks.
 
 ### Test the fighter balance
+
+See [all 16 win rates before and after tuning](BALANCE.md) from two runs of 57,600 rounds.
 
 Run the [simulator](tools/balance.mjs) from the repository root with Node.js. It plays individual rounds with food and Second Wind enabled. It uses the same combat rules as the browser.
 

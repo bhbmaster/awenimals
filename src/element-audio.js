@@ -3,11 +3,10 @@
 // between frequencies in Hz. For noise, it moves the filter instead.
 export const elementCues = {
   gale(n, hit) {
-    // Two crossing gusts carry Winstony's honk up into a whistle.
+    // Leave the nasal call exposed through the windup, then pan the gust.
     n(0, 'noise', [230, 1700], hit, 0.16, hit * 0.7, -0.42);
     n(hit, 'noise', [770, 4100, 1930, 660], 0.51, 0.279, 0.032, 0.34);
-    n(hit, 'honk', [278, 413, 608], 0.23, 0.109, 0.012);
-    n(hit + 0.06, 'sine', [470, 1034, 1470, 890], 0.47, 0.069, 0.102, -0.27);
+    n(hit + 0.06, 'sine', [470, 1034, 1470, 890], 0.47, 0.041, 0.102, -0.27);
   },
 
   aurora(n, hit, { gap }) {

@@ -1,4 +1,5 @@
-import { loadGraphics, saveGraphics, presets } from './graphics.js';
+import { loadGraphics, saveGraphics, loadRayTracing, saveRayTracing, presets } from './graphics.js';
+import { frameCounter } from './fps.js';
 import { pets } from './pets.js';
 import { stages } from './arenas.js';
 import { launchOptions } from './launch.js';
@@ -227,6 +228,25 @@ function soundIcon() {
 }
 const coarse = matchMedia('(pointer: coarse)');
 let graphics = loadGraphics(query.get('graphics'));
+let rayTracing = loadRayTracing(query.get('rt') ?? query.get('raytracing'));
+const measure = query.get('fps') === '1' ? addFrameMeter() : null;
+function addFrameMeter() {
+  const meter = document.createElement('div');
+  meter.id = 'fps';
+  meter.hidden = true;
+  meter.innerHTML = '<b></b><span></span><span></span>';
+  $('hud').append(meter);
+  const [rate, size, detail] = meter.children;
+  const canvas = $('world');
+  return frameCounter((fps) => {
+    meter.hidden = fps === null;
+    if (meter.hidden) return;
+    // The canvas tracks the capped drawing buffer even on a rotated phone.
+    rate.textContent = fps + ' FPS';
+    size.textContent = canvas.width + '×' + canvas.height;
+    detail.textContent = graphics.name + ' · RT ' + (rayTracing ? 'On' : 'Off');
+  });
+}
 const layoutStyle = $('layout');
 const normalCSS = layoutStyle.textContent;
 let rotatedCSS, manual = false, board = viewport();
@@ -709,7 +729,8 @@ function controlList(id) {
     <div class="guide-tip">${training()
       ? '<b>Drills</b> Tap the title to pick a move. Use Q / E or flick the right stick left / right to switch. T / R or left / right stick clicks start a demo or reset.'
       : '<b>Second Wind</b> ' + secondWind(layout())}</div>
-    <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>`;
+    <div class="guide-tip"><b>Dash</b> Double-tap a direction. <b>Parry</b> Guard just before a hit. <b>Evade</b> Time a duck to slip one strike. Low attacks still connect.</div>
+    <div class="guide-tip"><b>Graphics</b> On the roster or pause menu, tap Graphics, press G or click the left stick (LS / L3). Ray tracing works with every preset.</div>`;
 }
 const guidePages = [
   ['Basics', (id) => basics(id, training() ? layout(0) : layout(), mode)],
@@ -862,7 +883,7 @@ function graphicsLabel() {
   const button = $('graphics');
   button.innerHTML = svg('<rect x="2" y="4" width="20" height="14" rx="1"/><path d="M8 21h8M12 18v3M6 14v-2m4 2V9m4 5v-4m4 4V7"/>') +
     '<span>Graphics</span><strong>' + graphics.name + '</strong>';
-  button.title = 'Graphics · ' + graphics.name + ' (G)';
+  button.title = `Graphics · ${graphics.name} · Ray tracing ${rayTracing ? 'on' : 'off'} (G · LS / L3)`;
 }
 let closeGraphics;
 function showGraphics() {
@@ -873,6 +894,7 @@ function showGraphics() {
       // Keep the exact round/transition that was paused.
       pauseMenu();
       highlight(choosing.findIndex(([name]) => name.startsWith('Graphics')));
+      revealChoice();
     } else {
       phase = 'select';
       $('overlay').hidden = true;
@@ -887,18 +909,59 @@ function showGraphics() {
     graphicsLabel();
     closeGraphics();
   }]);
-  dialog('graphics', '<div class="setup-title"><h2>Graphics</h2><button aria-label="Close">×</button></div>',
+  // The switch is independent of the quality rows. Leave it open so a
+  // player can also select a preset without returning to the menu first.
+  choices.push(['Ray tracing', () => {
+    rayTracing = !rayTracing;
+    saveRayTracing(rayTracing);
+    world?.setRayTracing(rayTracing);
+    graphicsLabel();
+    updateSwitch();
+  }]);
+  dialog('graphics', '<div class="setup-title"><h2 id="graphics-title">Graphics</h2><button aria-label="Close">×</button></div>',
     choices, presets.indexOf(graphics));
   const panel = $('overlay').querySelector('.panel');
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Graphics');
-  panel.querySelector('.setup-title button').onclick = closeGraphics;
-  $('overlay').querySelectorAll('.choices button').forEach((button, i) => {
-    button.setAttribute('aria-pressed', String(graphics === presets[i]));
+  panel.setAttribute('aria-modal', 'true');
+  panel.setAttribute('aria-labelledby', 'graphics-title');
+  const close = panel.querySelector('.setup-title button');
+  close.onclick = closeGraphics;
+  const rows = [...panel.querySelectorAll('.choices button')];
+  const toggle = rows[presets.length];
+  rows.forEach((button, i) => {
+    button.onfocus = () => highlight(i);
+    if (button !== toggle) button.setAttribute('aria-pressed', String(graphics === presets[i]));
     const hint = document.createElement('span');
-    hint.textContent = presets[i].detail;
+    hint.textContent = presets[i]?.detail ?? 'Screen-space bounce light';
     button.append(hint);
   });
+  toggle.setAttribute('role', 'switch');
+  toggle.setAttribute('aria-label', 'Ray tracing');
+  toggle.querySelector('span').id = 'ray-hint';
+  toggle.setAttribute('aria-describedby', 'ray-hint');
+  toggle.insertAdjacentHTML('afterbegin', svg('<path d="m3 5 8 13L21 4m-6 1 6-1 1 6M3 20h18"/>'));
+  const state = document.createElement('b');
+  state.setAttribute('aria-hidden', 'true');
+  toggle.append(state);
+  function updateSwitch() {
+    toggle.setAttribute('aria-checked', String(rayTracing));
+    state.textContent = rayTracing ? 'On' : 'Off';
+  }
+  updateSwitch();
+  // In menus Tab swaps sides and confirm activates the highlighted row.
+  // Keep Tab inside this dialog and allow native activation of Close.
+  panel.onkeydown = (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+      const buttons = [close, ...rows];
+      const i = buttons.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+      buttons[(i + buttons.length) % buttons.length].focus();
+    } else if (event.target === close && ['Enter', ' ', 'NumpadEnter'].includes(event.key)) {
+      event.stopPropagation();
+    }
+  };
+  revealChoice();
 }
 function pause() {
   if (!activeRound() && phase !== 'moves') return;
@@ -940,7 +1003,7 @@ function pauseMenu() {
         $('overlay').querySelector('.choices .active').textContent = audio.musicLabel;
       },
     ],
-    ['Graphics  ' + graphics.name, showGraphics],
+    ['Graphics  ' + graphics.name + (rayTracing ? ' + RT' : ''), showGraphics],
     saver() && !transition ? ['Next matchup', startExit] :
       training() ? ['Reset training', () => { resume(); practice('reset'); }] : ['Restart battle', start],
     run ? ['Leave tournament', askLeave] : ['Roster', backToMenu],
@@ -1015,6 +1078,7 @@ function press(a, i = 0) {
   // C goes straight to the selected fighter's kit. H starts at the rules.
   const helpTab = a === 'help' ? movesTab : 0;
   if (a === 'basics') a = 'help';
+  if (a === 'graphics') return phase === 'graphics' ? closeGraphics() : showGraphics();
   if (a === 'music') {
     if (phase === 'play' || phase === 'intro') {
       audio.nextMusic();
@@ -1090,7 +1154,7 @@ function press(a, i = 0) {
   } else if (!['finish', 'loading'].includes(phase)) {
     if (['left', 'right', 'up', 'down'].includes(a)) {
       highlight(cursor + (a === 'left' || a === 'up' ? -1 : 1));
-      if (phase === 'paused') revealChoice();
+      if (phase === 'paused' || phase === 'graphics') revealChoice();
     }
     if (a === 'confirm') return choosing[cursor]?.[1]();
     if (a === 'back' || a === 'pause' || a === 'help') {
@@ -1168,10 +1232,10 @@ function event(type, p, d) {
     const { name, n } = p.move;
     sound('release', name === 'bubble' ? 221 : name === 'chorus' ? 315 + n * 61 : 487 - n * 47);
   } else if (type === 'swipe' && ['upper', 'air', 'dive'].includes(d)) {
-    sound(d, p.id);
+    sound(d, p.id, p.side);
     flash(arsenal[p.id][d], 0.49);
   } else if (type === 'swipe' && (d === 'flurry' || d === 'breaker')) {
-    sound(d, p.id);
+    sound(d, p.id, p.side);
     flash(d, 0.43);
   } else if (type === 'empty' && !cpu(p.side)) flash('Need ' + d + ' meter', 0.46);
   else if (type === 'evade') {
@@ -1208,7 +1272,11 @@ function event(type, p, d) {
     // and leaving during the next fight must keep this one in the books.
     session?.finish(p.side, !!run && floor === run.floors.length - 1 && p.side === 0);
     celebrateWin(p);
-  } else if (['swipe', 'jump', 'land', 'block'].includes(type)) sound(type, p.id);
+  } else if (['swipe', 'jump', 'land', 'block'].includes(type)) {
+    // A heavy swipe belongs to the attacker. The later hit event is
+    // dispatched on the defender, who may be playing the same pet.
+    sound(type, p.id, p.side, d);
+  }
 }
 function celebrateWin(p, kind = pickFinish(finishChoice, lastFinish)) {
   phase = 'finish';
@@ -1413,6 +1481,7 @@ async function start(drop = false) {
     audio.startBattle(stage);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     world ??= new World($('world'), graphics);
+    world.setRayTracing(rayTracing);
     world.setView(board);
     battle = new Battle();
     session?.start([pets[player].id, pets[enemy].id]);
@@ -1688,6 +1757,7 @@ function advance(dt) {
     audio.answerPhase(),
     between > 0 ? roundBreak - between : -1,
     transition,
+    audio.mouthLevels(),
   );
   audio.weather(world.weather?.state);
 }
@@ -1695,7 +1765,9 @@ function frame(now) {
   const dt = Math.min(0.25, Math.max(0, (now - previous) * 0.001));
   previous = now;
   controls.poll();
-  if (!turnPhone && !document.hidden && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
+  const visible = !turnPhone && !document.hidden;
+  if (visible && (activeRound() || phase === 'finish' || phase === 'result')) advance(dt);
+  measure?.(visible && (phase === 'intro' || phase === 'play') ? now : null);
   requestAnimationFrame(frame);
 }
 $('p1').onclick = () => toggle(0);
@@ -1705,11 +1777,6 @@ $('next').onclick = () => changeStage(1);
 $('location').onclick = browseArenas;
 graphicsLabel();
 $('graphics').onclick = showGraphics;
-window.addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyG' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || turnPhone) return;
-  if (phase === 'graphics') closeGraphics();
-  else if (phase === 'select' || phase === 'paused') showGraphics();
-});
 $('help').onclick = () => help();
 $('credits').onclick = showCredits;
 $('stats').onclick = () => showStats();
@@ -1811,6 +1878,8 @@ window.addEventListener('blur', () => {
 });
 document.addEventListener('visibilitychange', () => {
   previous = performance.now();
+  // A background tab may receive no frames at all until it returns.
+  measure?.(null);
   if (document.hidden && activeRound() && !watching()) pause();
 });
 hints();

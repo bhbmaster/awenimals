@@ -209,6 +209,35 @@
   font-variant-numeric: tabular-nums;
   padding-top: 0.56em;
 }
+/* Opt-in performance readout. Combat cues have priority below the clock. */
+#fps {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(var(--top) + var(--rail) + var(--stroke));
+  display: flex;
+  background: var(--dark);
+  white-space: nowrap;
+  font: 600 clamp(10px, min(1.06vw, 1.72vh), 16px)/1.6 Mono, monospace;
+}
+#fps b {
+  min-width: 8ch;
+  color: var(--gold);
+  text-align: center;
+}
+#fps span {
+  padding-inline: 0.65em;
+  border-left: 1px solid var(--line);
+}
+#call:not(:empty) ~ #fps {
+  display: none;
+}
+@media (max-width: 680px) {
+  #fps span:last-child { display: none; }
+}
+@media (max-width: 420px) {
+  #fps span { display: none; }
+}
 /* Keep the floor and round inside the timer, clear of the pause button. */
 #round:not(:empty) {
   position: absolute;

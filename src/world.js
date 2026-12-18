@@ -436,7 +436,7 @@ function motionTurn(fx, wind, beat, strike, u) {
   }
 }
 
-function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, waking = false) {
+function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, waking = false, call = 0) {
   const { j, model } = r,
     id = p.id,
     d = p.dir;
@@ -846,7 +846,8 @@ function pose(r, p, t, dt, intro, end, won, answer, finishingHa, finale = null, 
   );
   const face = j['head-face'],
     jaw = face.morphTargetDictionary?.JawOpen;
-  r.mouth.value = blend(r.mouth.value, max(vocal, finishingHa), 1 - exp(-dt * 56));
+  // A recorded meow or bark can outlast the paw strike that triggered it.
+  r.mouth.value = blend(r.mouth.value, max(vocal, finishingHa, call), 1 - exp(-dt * 56));
   if (jaw !== undefined) face.morphTargetInfluences[jaw] = r.mouth.value * (1 + 0.13 * smile);
   const tongue = j['tongue-skin']?.morphTargetInfluences;
   if (tongue) tongue[0] = smile * r.mouth.value;
@@ -1077,7 +1078,12 @@ export class World {
       powerPreference: 'high-performance',
     });
     this.quality = quality;
+    this.rayTracing = false;
     this.view = { width: innerWidth, height: innerHeight, sideways: false };
+  }
+  setRayTracing(enabled) {
+    this.rayTracing = !!enabled;
+    this.focus?.setRayTracing(this.rayTracing);
   }
   setQuality(quality) {
     if (quality === this.quality) return;
@@ -1122,7 +1128,7 @@ export class World {
     // builds a fresh scene, so no weather state leaks into the next bout.
     this.weather = new Weather(this.stage.group, stage, this.lights, this.quality.id, weather);
     this.scenery = new Scenery(this.stage.group, stage, this.quality.id);
-    this.focus = new Focus(this.r, scene, camera, this.quality.id);
+    this.focus = new Focus(this.r, scene, camera, this.quality.id, this.rayTracing);
     this.fx = new Effects(scene);
     this.snacks = new Snacks(scene);
     this.love = new Love(scene);
@@ -1153,6 +1159,9 @@ export class World {
     this.scenery.clear();
     this.snacks.burst = null;
     this.rigs.forEach((rig, i) => {
+      // A short rest uses no combat clock. Explicitly reset the previous
+      // stride after restoring its bone sample, even at the same spawn.
+      if (rig.gait) rig.gait.newRound = true;
       rig.rot = match.players[i].dir;
       rig.step = 0;
       rig.turnStart = rig.tumble = 0;
@@ -1218,7 +1227,7 @@ export class World {
     }
     this.props.update(transition, actors, halfWidth);
   }
-  render(dt, intro, end, answer = 0, rest = -1, transition = null) {
+  render(dt, intro, end, answer = 0, rest = -1, transition = null, calls = null) {
     const { cam, scene, match, rigs } = this;
     const width = this.view.width,
       height = min(this.view.height, Math.round(width * 1.13));
@@ -1326,7 +1335,8 @@ export class World {
       // Let the impact read, then land and catch a breath. Reserve the celebration for the deciding round.
       if (rest >= 0.12) {
         const y = max(0, p.y - 9.8 * (rest - 0.12) ** 2);
-        p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won, stun: 0, flash: 0, parry: 0, purr: 0 };
+        p = { ...p, y, vy: 0, walk: 0, dash: 0, flip: 0, move: null, guard: false, duck: !won,
+          thrust: 0, brake: 0, landing: 0, charge: 0, stun: 0, flash: 0, parry: 0, purr: 0 };
       }
       const finish = finale?.players[i];
       if (finish) {
@@ -1336,7 +1346,10 @@ export class World {
           x: finish.x, y: finish.y, vy: 0, thrust: 0, brake: 0, landing: 0,
           guard: false, duck: false, stun: 0, flash: 0, move: null, flip: 0 };
       }
-      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, finish);
+      // Freeze the body springs during hit-stop. Celebrations and rests use
+      // the animation clock because the match clock has already stopped.
+      rig.gaitTime = rest >= .12 || finish ? undefined : match.time;
+      pose(rig, p, t, dt, intro, end, won, answer, finishingHa, finish, false, calls?.[i]);
       if (finish && end < .36) {
         const mix = 1 - ease(0, .36, end);
         rig.model.quaternion.slerp(rig.arrival.root, mix);

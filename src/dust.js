@@ -233,8 +233,8 @@ export class Dust extends DustField {
   update(u) {
     const reduced = this.motion?.matches;
     this.clock.value.set(u, reduced ? 0 : 1);
-    // A quality change while paused can replace both the projection
-    // material and the analytic contact patches underneath the feet.
+    // A quality change while paused can replace the projection material.
+    // The contact patches retain their current scale through the switch.
     this.attach(this.lights?.mask?.project, true);
     for (const shadow of this.lights?.shadows ?? [])
       shadow.scale.setScalar(1 - T.MathUtils.smoothstep(u,.22,.48));

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { stages } from './arenas.js';
+import { Cinema } from './cinema.js';
 
 // Draw only the arena through an inexpensive lens pass. Its depth buffer controls
 // the blur radius. The playing strip, feet and foreground effects remain sharp.
@@ -57,7 +58,7 @@ const fragmentShader = `
   }`;
 
 export class Focus {
-  constructor(renderer, scene, camera, quality = 'max') {
+  constructor(renderer, scene, camera, quality = 'max', rayTracing = false) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
@@ -66,15 +67,21 @@ export class Focus {
     this.hide = (o) => {
       if (o.isMesh || o.isLine || o.isPoints || o.isSprite) this.hidden.push(o);
     };
-    this.setQuality(quality);
+    this.setQuality(quality, rayTracing);
   }
 
-  setQuality(quality) {
+  setRayTracing(enabled) {
+    this.setQuality(this.quality, !!enabled);
+  }
+
+  setQuality(quality, rayTracing = this.rayTracing) {
     if (quality !== 'low' && quality !== 'medium') quality = 'max';
-    if (quality === this.quality) return;
+    if (quality === this.quality && rayTracing === this.rayTracing) return;
     this.dispose();
     this.quality = quality;
-    // Low draws the stage and fighters together, with no offscreen attachments.
+    this.rayTracing = rayTracing;
+    // Low keeps its single direct draw unless the player requests tracing.
+    if (quality !== 'low' || rayTracing) this.cinema = new Cinema(quality, rayTracing);
     if (quality === 'low') return;
     this.target = new T.WebGLRenderTarget(1, 1, {
       depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
@@ -106,6 +113,18 @@ export class Focus {
   }
 
   render(amount = 1, output = null) {
+    const { cinema, renderer, camera } = this;
+    if (!cinema || renderer.getRenderTarget()) return this.draw(amount, output);
+    renderer.getDrawingBufferSize(this.size);
+    if (this.size.x <= 0 || this.size.y <= 0) return;
+    cinema.resize(this.size.x, this.size.y);
+    // The arena and fighters have independent depth buffers when the lens
+    // is active. Never read last frame's arena during a sharp camera cut.
+    const backgroundDepth = this.draw(amount, cinema.frame);
+    cinema.present(renderer, camera, backgroundDepth, output);
+  }
+
+  draw(amount, output) {
     const { renderer, scene, camera, target, hidden, uniforms } = this;
     const arena = target && scene.children.find((o) => stageNames.has(o.name));
     if (!arena?.visible || amount <= 0 || renderer.getRenderTarget()) {
@@ -154,6 +173,7 @@ export class Focus {
       arena.visible = false;
       for (const mesh of hidden) mesh.visible = true;
       renderer.render(scene, camera);
+      return target.depthTexture;
     } finally {
       renderer.setRenderTarget(null);
       renderer.autoClear = auto;
@@ -165,6 +185,8 @@ export class Focus {
   }
 
   dispose() {
+    this.cinema?.dispose();
+    this.cinema = null;
     this.target?.dispose();
     this.blit?.geometry.dispose();
     this.blit?.material.dispose();

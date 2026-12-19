@@ -17,17 +17,21 @@ function pair(id, other, crossed = false) {
   return { rigs, sample: (kind, t, winner = 0) => celebration(kind, t, players, winner, rigs) };
 }
 
-test('every finish lands on the same side it started and rests before the screensaver cut', () => {
+test('every finish lands on the same side it started and holds still before the screensaver cut', () => {
   for (const { id } of pets) {
     const { sample } = pair(id, id, true);
     for (const kind of celebrations) {
       assert.equal(sample(kind, 0).players[1].y, 1.3);
       const end = sample(kind, 3.79, 1);
       assert.equal(end.left, 1);
-      assert.equal(end.players[0].sleep, 1);
+      // Only the nuzzle is a cuddle. The other endings finish standing, awake.
+      const cuddle = kind === 'nuzzle';
+      assert.equal(end.players[0].sleep, cuddle ? 1 : 0);
       assert.equal(end.contact, 0);
       for (const [i, a] of end.players.entries()) {
-        assert.equal(a.action, 'nap');
+        assert.equal(a.action, cuddle ? 'nap' : 'idle');
+        // A napping pair keeps breathing. A standing pair holds its pose.
+        if (!cuddle) assert.deepEqual(a, sample(kind, 60, 1).players[i]);
         assert.equal(a.y, 0);
         assert.ok(i === 1 ? a.x < 0 : a.x > 0);
         assert.equal(a.x, sample(kind, 60, 1).players[i].x);

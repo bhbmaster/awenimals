@@ -123,7 +123,7 @@ function clap(a, id, d, u, mark) {
   a.sleep = .67 * max(0, 1 - abs(u - .5) * 13);
 }
 
-function settle(a, id, d, won, t, start, finish, pivot) {
+function settle(a, id, d, won, t, start, finish) {
   const [width, depth] = nest[id] ?? [.80, .8];
   const touch = ease(start, finish, t);
   const rest = ease(start + .13, 3.62, t);
@@ -147,9 +147,9 @@ function settle(a, id, d, won, t, start, finish, pivot) {
   a.sleep = won ? close * (1 - .86 * ease(finish + .15, 4.05, t)) : ease(start + .34, 3.49, t);
   a.walk = walk;
   if (touch < .72) {
-    // Pivot out of a high five before taking another step. Stride extends
-    // the neck forward and would put both noses through the center plane.
-    a.action = walk > .10 && (!pivot || touch > .30) ? 'stride' : 'idle';
+    // Stride extends the neck forward. Switch to the nap clip before the
+    // noses would reach the center plane.
+    a.action = walk > .10 ? 'stride' : 'idle';
     a.phase = null;
   } else {
     a.action = 'nap';
@@ -185,8 +185,10 @@ export function celebration(kind, t, players, winner, rigs) {
       jump(a, t, 1.98 + delay, .64, .79 / size);
     }
     if (contact) clap(a, id, d, contact, mark);
-    const start = circle ? 3.03 : jumps ? 2.83 : five ? 2.62 : 1.08;
-    if (t >= start) settle(a, id, d, won, t, start, start > 2 ? 3.51 : 2.04, five);
+    // Only the nuzzle ends in a cuddle. The lap, the jumps and the high five
+    // are complete endings of their own: the pair stays standing where the
+    // routine left them, facing each other, until the exit or result menu.
+    if (!circle && !jumps && !five && t >= 1.08) settle(a, id, d, won, t, 1.08, 2.04);
     return a;
   });
   if (!circle && !jumps && !five) {
@@ -198,6 +200,10 @@ export function celebration(kind, t, players, winner, rigs) {
     poses[left].x += lean;
     poses[1 - left].x -= lean;
   }
-  const distance = 4.55 + (circle ? 2.58 : jumps ? 1.72 : five ? .95 : .47) * (1 - ease(2.67, 3.76, t));
+  // Pull in for the cuddle. Standing endings keep enough room to frame a
+  // pair that finished a lap or the jumps a full radius from the center.
+  const wide = circle ? 2.58 : jumps ? 1.72 : five ? .95 : .47;
+  const stand = circle || jumps ? 1.1 : five ? .4 : 0;
+  const distance = 4.55 + stand + (wide - stand) * (1 - ease(2.67, 3.76, t));
   return { players: poses, left, distance, contact };
 }

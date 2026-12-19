@@ -155,7 +155,7 @@ Press **M** on the roster or select **Mode**. Choose a mode, set each player’s
 
 On the roster, open **Mode → Celebration**, cycle to the ending you want and choose **Apply**. Your browser remembers your choice. The default **Shuffle** avoids showing the same ending twice in a row. Training has no final bell, so its celebration control is disabled.
 
-The celebration happens before the exit animation. For example, the pair can high-five and then run off after a squirrel. Choose a pair below to watch their celebration right away. Screensaver moves on to a new matchup after the preview. It leaves your stats alone.
+The celebration happens before the exit animation. Only Nuzzle ends in a cuddle. Chase, Jumps and High five finish with the pair standing face to face. For example, the pair can high-five and then run off after a squirrel. Choose a pair below to watch their celebration right away. Screensaver moves on to a new matchup after the preview. It leaves your stats alone.
 
 | Celebration | Watch for | Watch now |
 | --- | --- | --- |

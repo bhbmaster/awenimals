@@ -6,7 +6,7 @@
 
 Sixteen pets, nine arenas and a high five after the final bell. Emmy uses a hind paw.
 
-**[v1.3.1](https://github.com/bhbmaster/awenimals/tree/v1.3.1)** · Open **Graphics → Show FPS** for a persistent frame counter. To [share what you’re playing](#share-a-matchup), copy the address bar in any of the six modes.
+**[v1.3.2](https://github.com/bhbmaster/awenimals/tree/v1.3.2)** · Only [Nuzzle](#celebrate-together) ends in a cuddle now. Chase, Jumps and High five finish with the pair standing face to face before the exit. [v1.3.1](https://github.com/bhbmaster/awenimals/tree/v1.3.1) added **Graphics → Show FPS** and [sharing from the address bar](#share-a-matchup) in all six modes.
 
 ## New sounds and lighting
 

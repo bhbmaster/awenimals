@@ -154,7 +154,7 @@ export function modeGuide(current) {
       <p>Turn on <b>Ray tracing</b> at any quality to see light bounce off visible surfaces. If play slows down, switch it off first.</p>
       <p>Turn on <b>Show FPS</b> to see frames per second at the top left. The first reading takes a second. During a fight, look just under the left health bar. Your browser remembers each graphics setting separately.</p></section>
     <section><strong>Celebrations</strong>
-      <p>Choose <b>Mode → Celebration</b> before the battle. Shuffle avoids repeats. Pick Nuzzle for a slow blink and a nap, Chase for a victory lap, Jumps for two bounces or High five for a paw tap. Emmy uses her hind foot.</p></section>
+      <p>Choose <b>Mode → Celebration</b> before the battle. Shuffle avoids repeats. Pick Nuzzle for a slow blink and a nap, Chase for a victory lap, Jumps for two bounces or High five for a paw tap. Emmy uses her hind foot. Only Nuzzle ends in a cuddle.</p></section>
     <section><strong>Transitions</strong>
       <p>Next rival and tournament advances pick a random exit. Screensaver cycles through ten exits in order. First come the broom, tornado, food comet, fan, balloons, trampoline and squirrel chase.</p>
       <p><b>Dust</b> scatters both pets on the breeze. <b>Black Hole</b> stretches the whole arena into glowing ribbons. <b>Hole</b> shrinks the scene to a pinpoint against black.</p>

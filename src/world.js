@@ -1380,7 +1380,8 @@ export class World {
     // Keep the lap and jump silhouettes clear. The hearts arrive with
     // the clap or the settling pair, instead of floating between runners.
     if (done) this.love.update(celebrationFXTime(match.celebration, end),
-      rigs[match.winner], rigs[1 - match.winner], palmHeight, end - 2);
+      rigs[match.winner], rigs[1 - match.winner], palmHeight, end - 2,
+      match.celebration === 'nuzzle');
     this.focus.render(blur + 0.41 * close);
   }
   clear() {

@@ -246,7 +246,9 @@ export class Love {
     this.seeds = Array.from({ length: 128 }, () => [rand(), rand(), rand(), rand(), rand()]);
   }
 
-  update(t, winnerXYZ, loserXYZ, palmHeight, sinceClap) {
+  // `nap` is true only for the nuzzle. Falling down and the sleep glyphs
+  // belong to the cuddle, not to a pair that ends a routine standing.
+  update(t, winnerXYZ, loserXYZ, palmHeight, sinceClap, nap = true) {
     const { light, hearts, down, seeds } = this;
     light.begin();
     hearts.begin();
@@ -359,7 +361,7 @@ export class Love {
         light.add(gleam, i % 3 ? gold : peach, w, xx, yy, z + a4 - 0.18, 0.055 + 0.079 * w, 2 * u);
       }
     }
-    if (t >= 3.32) {
+    if (nap && t >= 3.32) {
       const now = t - 3.32;
       for (let i = 0; i < 27; i++) {
         const [a1, a2, a3, a4, a5] = seeds[99 + i];
@@ -389,7 +391,7 @@ export class Love {
         light.add(halo, peach, 0.28 * strength, xx, yy, zz - 0.028, 0.284);
       }
     }
-    if (t >= 3.5) {
+    if (nap && t >= 3.5) {
       const now = t - 3.5;
       for (let i = 0; i < 3; i++) {
         const age = now - i * 0.27;

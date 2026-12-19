@@ -1813,8 +1813,9 @@ function advance(dt) {
     for (const [at, cue] of finishCues[match.celebration]) {
       if (before < at && end >= at) sound(cue, wi);
     }
-    if (wi === 8 && before < 1.05 && end >= 1.05) sound('purr', wi);
-    if (before < 3.35 && end >= 3.35) sound('snore');
+    if (match.celebration === 'nuzzle' && wi === 8 && before < 1.05 && end >= 1.05) sound('purr', wi);
+    // The purr and the snore belong to the cuddle. Other endings stay awake.
+    if (match.celebration === 'nuzzle' && before < 3.35 && end >= 3.35) sound('snore');
     if (saver() && end >= 3.8) startExit();
     else if (end >= 5.16) result();
   } else if (phase === 'exit' || phase === 'drop') {
